@@ -25,20 +25,30 @@ export default async function handler(
   }
 
   try {
-    // Test asset API access
-    const res = await fetch(`https://apis.roblox.com/assets/v1/assets?assetType=Decal&limit=1`, {
+    // The Assets API has no "list assets" endpoint, and GET /assets/{id} requires
+    // a read scope that upload-only keys don't have. Polling a deliberately fake
+    // operation ID validates the key with no side effects:
+    //   401 -> invalid key, 403 -> missing Assets permission, 404 -> key is valid.
+    const res = await fetch(`https://apis.roblox.com/assets/v1/operations/00000000-0000-0000-0000-000000000000`, {
       method: 'GET',
       headers: {
         'x-api-key': apiKey,
       }
     });
 
-    if (!res.ok) {
+    if (res.status === 401) {
+      return response.status(400).json({ error: 'Invalid API key' });
+    }
+    if (res.status === 403) {
+      return response.status(400).json({ error: 'API key does not have Assets permission' });
+    }
+    if (res.status !== 404 && !res.ok) {
       return response.status(400).json({ 
         error: `API error: ${res.status}`,
         details: await res.text()
       });
     }
+    // 404 means the key authenticated but the fake operation doesn't exist — key is valid.
 
     // Get user info
     let displayName = null;

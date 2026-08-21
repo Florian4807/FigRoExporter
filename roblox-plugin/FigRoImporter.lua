@@ -723,8 +723,10 @@ local function buildUI(node, parentInstance, parentW, parentH, childIndex)
     end
     
     -- Strokes (Borders)
+    -- Image nodes are flattened PNGs, so any Figma stroke is already baked into
+    -- the image itself. Re-applying a UIStroke would double it, so skip it.
     local stroke = node.strokes and node.strokes[1]
-    if stroke and node.strokeWeight > 0 then
+    if not node.isImage and stroke and node.strokeWeight > 0 then
         local uiStroke = Instance.new("UIStroke")
         uiStroke.Transparency = 1 - ((stroke.opacity or 1) * baseOpacity)
         

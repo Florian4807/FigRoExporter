@@ -526,6 +526,24 @@ function extractAssetId(data: any): string | null {
     return null;
 }
 
+const UPLOAD_TIMEOUT_MS = 90000;      // max time for a single HTTP request (upload or poll)
+const UPLOAD_RETRIES = 3;             // attempts per image before marking it failed
+const UPLOAD_RETRY_DELAY_MS = 2000;   // base backoff between retries (doubles per attempt)
+const POLL_INTERVAL_MS = 2000;        // how long to wait between operation polls
+const POLL_MAX_ATTEMPTS = 30;         // up to 60s of operation polling
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+        const timer = setTimeout(() => {
+            reject(new Error(`${label} timed out after ${timeoutMs}ms`));
+        }, timeoutMs);
+        promise.then(
+            (value) => { clearTimeout(timer); resolve(value); },
+            (error) => { clearTimeout(timer); reject(error); }
+        );
+    });
+}
+
 async function uploadToRoblox(fileName: string, bytes: Uint8Array, apiKey: string, userId: string): Promise<string | null> {
     const key = apiKey.trim();
     const url = 'https://figro-proxy.florian-10d.workers.dev/assets/v1/assets';
@@ -539,57 +557,70 @@ async function uploadToRoblox(fileName: string, bytes: Uint8Array, apiKey: strin
         }
     });
 
-    const boundary = '----FigmaToRobloxBoundary' + Date.now();
-    const body = buildMultipartBody(boundary, requestPayload, bytes, fileName);
-
-    const headers: Record<string, string> = {
-        'Content-Type': `multipart/form-data; boundary=${boundary}`
-    };
-
     // OAuth tokens start with "eyJ", API keys start with "RBX-"
-    if (key.startsWith('eyJ')) {
-        headers['Authorization'] = `Bearer ${key}`;
-        console.log(`[FigmaToRoblox] Using Bearer auth, key prefix: ${key.substring(0, 20)}...`);
-    } else {
-        headers['x-api-key'] = key;
-        console.log(`[FigmaToRoblox] Using x-api-key, key prefix: ${key.substring(0, 20)}...`);
-    }
+    for (let attempt = 1; attempt <= UPLOAD_RETRIES; attempt++) {
+        // Fresh boundary + body per attempt so retries never reuse a partially-sent body
+        const boundary = '----FigmaToRobloxBoundary' + Date.now() + '_' + attempt + '_' + Math.floor(Math.random() * 1e6);
+        const body = buildMultipartBody(boundary, requestPayload, bytes, fileName);
 
-    try {
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: headers,
-            body: body
-        });
-
-        if (!response.ok) {
-            const text = await response.text();
-            console.error(`[FigmaToRoblox] Upload failed: ${response.status} ${text}`);
-            figma.ui.postMessage({ type: 'log', message: `Upload failed: ${response.status} - Key starts with: ${key.substring(0, 10)}...`, logType: 'e' });
-            return null;
+        const headers: Record<string, string> = {
+            'Content-Type': `multipart/form-data; boundary=${boundary}`
+        };
+        if (key.startsWith('eyJ')) {
+            headers['Authorization'] = `Bearer ${key}`;
+            console.log(`[FigmaToRoblox] Using Bearer auth, key prefix: ${key.substring(0, 20)}...`);
+        } else {
+            headers['x-api-key'] = key;
+            console.log(`[FigmaToRoblox] Using x-api-key, key prefix: ${key.substring(0, 20)}...`);
         }
 
-        const data = await response.json();
-        console.log(`[FigmaToRoblox] Upload response for ${fileName}:`, JSON.stringify(data));
+        try {
+            const response = await withTimeout(
+                fetch(url, { method: 'POST', headers: headers, body: body }),
+                UPLOAD_TIMEOUT_MS,
+                `Upload ${fileName}`
+            );
 
-        const assetId = extractAssetId(data);
-        if (assetId) return assetId;
+            if (!response.ok) {
+                const text = await withTimeout(response.text(), UPLOAD_TIMEOUT_MS, `Upload error body for ${fileName}`);
+                console.error(`[FigmaToRoblox] Upload failed (attempt ${attempt}/${UPLOAD_RETRIES}): ${response.status} ${text}`);
+                figma.ui.postMessage({ type: 'log', message: `Upload failed: ${response.status} (attempt ${attempt}/${UPLOAD_RETRIES})`, logType: 'e' });
 
-        if (data.path && data.path.startsWith('operations/')) {
-            return await pollOperation(key, data.path);
+                // Only retry transient failures (rate limits, server errors, timeouts)
+                const retryable = response.status === 408 || response.status === 429 || response.status >= 500;
+                if (!retryable) return null;
+            } else {
+                const data = await withTimeout(response.json(), UPLOAD_TIMEOUT_MS, `Upload response for ${fileName}`);
+                console.log(`[FigmaToRoblox] Upload response for ${fileName}:`, JSON.stringify(data));
+
+                const assetId = extractAssetId(data);
+                if (assetId) return assetId;
+
+                if (data.path && data.path.startsWith('operations/')) {
+                    return await pollOperation(key, data.path);
+                }
+
+                console.warn('[FigmaToRoblox] Could not extract assetId from response:', JSON.stringify(data));
+                return null;
+            }
+        } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            console.error(`[FigmaToRoblox] Upload error (attempt ${attempt}/${UPLOAD_RETRIES}):`, err);
+            figma.ui.postMessage({ type: 'log', message: `Upload error: ${message} (attempt ${attempt}/${UPLOAD_RETRIES})`, logType: 'e' });
         }
 
-        console.warn('[FigmaToRoblox] Could not extract assetId from response:', JSON.stringify(data));
-        return null;
-    } catch (err) {
-        console.error('[FigmaToRoblox] Upload error:', err);
-        return null;
+        if (attempt < UPLOAD_RETRIES) {
+            const delay = UPLOAD_RETRY_DELAY_MS * attempt;
+            console.log(`[FigmaToRoblox] Retrying ${fileName} in ${delay / 1000}s...`);
+            await new Promise(r => setTimeout(r, delay));
+        }
     }
+    return null;
 }
 
 async function pollOperation(key: string, operationPath: string): Promise<string | null> {
     const url = `https://figro-proxy.florian-10d.workers.dev/assets/v1/${operationPath}`;
-    const maxAttempts = 15;
+    const maxAttempts = POLL_MAX_ATTEMPTS;
     
     const pollHeaders: Record<string, string> = {};
     if (key.startsWith('eyJ')) {
@@ -599,10 +630,10 @@ async function pollOperation(key: string, operationPath: string): Promise<string
     }
     
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        await new Promise(r => setTimeout(r, 1000));
+        await new Promise(r => setTimeout(r, POLL_INTERVAL_MS));
         try {
-            const res = await fetch(url, { headers: pollHeaders });
-            const data = await res.json();
+            const res = await withTimeout(fetch(url, { headers: pollHeaders }), UPLOAD_TIMEOUT_MS, `Poll ${operationPath}`);
+            const data = await withTimeout(res.json(), UPLOAD_TIMEOUT_MS, `Poll body ${operationPath}`);
             console.log(`[FigmaToRoblox] Poll attempt ${attempt}:`, JSON.stringify(data));
             if (data.done) {
                 const assetId = extractAssetId(data);
@@ -805,21 +836,33 @@ figma.ui.onmessage = async (msg) => {
                 headers['x-api-key'] = apiKey.trim();
             }
 
-            const res = await fetch(`https://figro-proxy.florian-10d.workers.dev/assets/v1/assets?assetType=Image&limit=1`, {
+            // The Assets API has no "list assets" endpoint, and GET /assets/{id}
+            // needs a read scope that upload-only keys don't have. Polling a fake
+            // operation ID validates the key with no side effects:
+            //   401 -> invalid key, 403 -> missing permission, 404 -> key is valid.
+            const res = await fetch(`https://figro-proxy.florian-10d.workers.dev/assets/v1/operations/00000000-0000-0000-0000-000000000000`, {
                 method: 'GET',
                 headers,
             });
 
-            if (res.ok) {
+            if (res.status === 401) {
+                figma.ui.postMessage({ type: 'connection-result', success: false, error: 'Invalid API key' });
+                return;
+            }
+            if (res.status === 403) {
+                figma.ui.postMessage({ type: 'connection-result', success: false, error: 'API key does not have Assets permission' });
+                return;
+            }
+            if (res.status === 404 || res.ok) {
                 figma.ui.postMessage({
                     type: 'connection-result',
                     success: true,
                     userId,
                 });
-            } else {
-                const text = await res.text();
-                figma.ui.postMessage({ type: 'connection-result', success: false, error: `API error: ${res.status} ${text}` });
+                return;
             }
+            const text = await res.text();
+            figma.ui.postMessage({ type: 'connection-result', success: false, error: `API error: ${res.status} ${text}` });
         } catch (err) {
             figma.ui.postMessage({ type: 'connection-result', success: false, error: 'Connection failed' });
         }
@@ -1094,8 +1137,9 @@ figma.ui.onmessage = async (msg) => {
         let uploadCache: { [hash: string]: string } = (await figma.clientStorage.getAsync('uploadCache')) || {};
 
         let skippedCount = 0;
+        let processedCount = 0;
 
-        const batchSize = 5;
+        const batchSize = 3;
         for (let batchStart = 0; batchStart < total; batchStart += batchSize) {
             const batch = imageNames.slice(batchStart, batchStart + batchSize);
             
@@ -1108,11 +1152,13 @@ figma.ui.onmessage = async (msg) => {
                     skippedCount++;
                     figma.ui.postMessage({ type: 'upload-progress', status: `Cached: ${name}` });
                     figma.ui.postMessage({ type: 'log', message: `Cached: ${name} → ${uploadCache[name]}` });
+                    delete storedImageBytes[name];
+                    processedCount++;
                     return null;
                 }
 
-                figma.ui.postMessage({ type: 'upload-progress', status: `Uploading: ${name}` });
-                figma.ui.postMessage({ type: 'log', message: `Uploading: ${name}` });
+                figma.ui.postMessage({ type: 'upload-progress', status: `Uploading: ${name} (${processedCount + 1}/${total})` });
+                figma.ui.postMessage({ type: 'log', message: `Uploading: ${name} (${processedCount + 1}/${total})` });
 
                 const assetId = await uploadToRoblox(name, bytes, apiKey, userId);
                 if (assetId) {
@@ -1123,13 +1169,37 @@ figma.ui.onmessage = async (msg) => {
                     figma.ui.postMessage({ type: 'upload-progress', status: `Failed: ${name}` });
                     figma.ui.postMessage({ type: 'log', message: `Failed: ${name}` });
                 }
+                // Free image bytes as soon as they're no longer needed
+                delete storedImageBytes[name];
+                processedCount++;
                 return null;
             });
 
             await Promise.all(uploadPromises);
+            figma.ui.postMessage({ type: 'log', message: `Progress: ${processedCount}/${total} images processed.` });
         }
 
-        await figma.clientStorage.setAsync('uploadCache', uploadCache);
+        // clientStorage has size limits; trim the cache and never let a save
+        // failure block the upload-complete message.
+        try {
+            let cacheSize = 0;
+            for (const _ in uploadCache) cacheSize++;
+            if (cacheSize > 2000) {
+                const trimmed: { [hash: string]: string } = {};
+                let index = 0;
+                for (const name in uploadCache) {
+                    if (index >= cacheSize - 2000) {
+                        trimmed[name] = uploadCache[name];
+                    }
+                    index++;
+                }
+                uploadCache = trimmed;
+            }
+            await figma.clientStorage.setAsync('uploadCache', uploadCache);
+        } catch (e) {
+            console.error('[FigmaToRoblox] Failed to save upload cache:', e);
+            figma.ui.postMessage({ type: 'log', message: 'Warning: could not save upload cache.', logType: 'e' });
+        }
 
         if (currentSchema) {
             hydrateSchemaWithAssetIds(currentSchema.root, assetMap);
