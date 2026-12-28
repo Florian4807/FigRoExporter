@@ -1,4 +1,5 @@
 const paths = {
+  device: 'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm15 5v4',
   frame: 'M5 3v18M19 3v18M3 6h18M3 18h18',
   layers: 'm12 3 10 5-10 5L2 8 12 3Zm-9 9 9 5 9-5M3 16l9 5 9-5',
   down: 'm6 9 6 6 6-6',

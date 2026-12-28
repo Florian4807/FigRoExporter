@@ -508,6 +508,133 @@ nav small {
   box-shadow: 0 10px 26px #0003;
   transform-origin: 0 0;
 }
+#screen-image,
+#viewport,
+#guides {
+  position: absolute;
+}
+#viewport,
+#guides {
+  inset: 0;
+}
+#viewport.simulated {
+  background: #0c0d11;
+  outline: 1px solid #68697b;
+  overflow: hidden;
+}
+#guides {
+  pointer-events: none;
+}
+#guides svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: #f5f5fbad;
+}
+#guides .touch-zone {
+  stroke: #f5f5fbbb;
+  stroke-width: 2;
+  fill: #0b0d1aad;
+}
+#guides .risk {
+  fill: #ff9e3724;
+  stroke: var(--warn);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+#device-result {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 18px);
+  white-space: nowrap;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  height: 28px;
+}
+#device-result.warn {
+  border-color: #765536;
+  background: #332820;
+  color: var(--warn);
+}
+#device-result:hover {
+  border-color: currentColor;
+}
+#device-choice {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+#device-choice span {
+  position: absolute;
+  display: flex;
+  pointer-events: none;
+  left: 7px;
+  color: var(--dim);
+}
+#device-choice span:last-of-type {
+  left: auto;
+  right: 5px;
+}
+#device {
+  width: 120px;
+  height: 30px;
+  padding: 0 19px 0 28px;
+  border: 0;
+  font-size: 12px;
+  color: var(--text);
+}
+#device:hover,
+#device:focus {
+  background: var(--hover);
+}
+.device-review h3 {
+  margin: 12px 0 6px;
+}
+.device-review h3:first-child {
+  margin-top: 0;
+}
+.device-review p {
+  margin-bottom: 10px;
+}
+.device-review p:last-child {
+  margin-top: 12px;
+  margin-bottom: 0;
+}
+.device-row,
+.control-report {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  height: auto;
+  padding: 10px 6px;
+  border-width: 0 0 1px;
+  border-color: var(--line);
+  border-radius: 0;
+  gap: 10px;
+  text-align: left;
+  color: var(--dim);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.device-row b,
+.control-report b {
+  color: var(--text);
+}
+.device-row .warn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.control-report small {
+  display: block;
+  margin-top: 3px;
+}
+.device-row[aria-current='true'] > svg:first-child {
+  color: var(--accent);
+}
 #dimensions {
   position: absolute;
   top: -23px;
@@ -635,10 +762,11 @@ nav small {
   color: var(--dim);
   border-radius: 5px;
 }
-.segments button.on {
-  color: var(--text);
-  background: var(--hover);
-  box-shadow: 0 2px 4px #0001;
+.segments button.on,
+.segments button.on:hover:not(:disabled) {
+  color: #dfd4ff;
+  background: #39324f;
+  box-shadow: inset 0 0 0 1px #67578c;
 }
 .surface {
   flex: 1;

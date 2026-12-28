@@ -1,5 +1,6 @@
 import { $, all, esc, icon, role, send, state, selection, top } from './panel-state';
-import { clearArt, position } from './canvas';
+import { chooseDevice, clearArt, position, refreshDevices } from './canvas';
+import { touchTarget } from './devices.mjs';
 
 function renderTree() {
   let html = '';
@@ -129,6 +130,9 @@ export function showInspection(scroll = false) {
       $('#' + mode).onclick = () => {
         state.positionMode = mode;
         update();
+        refreshDevices();
+        position();
+        if (state.tab === 'review') review();
       };
     }
   };
@@ -199,17 +203,100 @@ function assets() {
   );
   all('[data-thumb]').forEach((el) => observer.observe(el));
 }
+function deviceReview() {
+  const current = state.projections[state.device];
+  const allDevices = Object.entries(state.projections)
+    .map(([id, row]) => {
+      const { label, width, height } = row.profile;
+      return (
+        '<button class="device-row" data-device="' +
+        id +
+        '" aria-current="' +
+        (id === state.device) +
+        '" aria-label="Preview ' +
+        label +
+        (row.issues ? ', ' + row.issues + ' to check' : '') +
+        '">' +
+        icon('device') +
+        '<b>' +
+        label +
+        '</b><small>' +
+        width +
+        ' × ' +
+        height +
+        '</small><span class="spacer"></span>' +
+        (row.issues ? '<span class="warn">' + icon('alert', 14) + ' ' + row.issues + '</span>' : '') +
+        icon('right', 14) +
+        '</button>'
+      );
+    })
+    .join('');
+  let detail = '';
+  if (current) {
+    const { controls, clipped, profile } = current;
+    detail =
+      '<h3 id="device-detail">' +
+      profile.label +
+      ' estimate</h3>' +
+      (clipped
+        ? '<p class="warn">The fixed-size screen extends outside this viewport. Try Scale under Screen sizing.</p>'
+        : '') +
+      (!controls.length ? '<p>No visible buttons or text inputs on this screen.</p>' : '') +
+      [...controls]
+        .sort((a, b) => b.warnings.length - a.warnings.length)
+        .map(({ layer, width, height, warnings }) => {
+          const name =
+            layer.parent && layer.parent !== state.root ? layer.parent.name + ' / ' + layer.name : layer.name;
+          const dimension = (n) =>
+            n < touchTarget && +n.toFixed(1) === touchTarget
+              ? '&lt;' + touchTarget
+              : parseFloat(n.toFixed(1));
+          const dimensions = dimension(width) + ' × ' + dimension(height) + ' px';
+          return (
+            '<button class="control-report" data-control="' +
+            esc(layer.id) +
+            '">' +
+            role(layer.role) +
+            '<span class="grow"><b class="wrap">' +
+            esc(name) +
+            '</b><small>' +
+            dimensions +
+            '</small>' +
+            (warnings.length ? '<small class="warn">' + esc(warnings.join(' · ')) + '</small>' : '') +
+            '</span>' +
+            icon('inspect') +
+            '</button>'
+          );
+        })
+        .join('');
+  }
+  return (
+    '<section class="device-review"><h3>Check screen sizes</h3>' +
+    '<p>These estimates use landscape viewports. On touch screens, look for controls under ' +
+    touchTarget +
+    ' px and overlaps with the default thumbstick or jump button.</p>' +
+    allDevices +
+    detail +
+    '<p>Verify in Studio. Scrolling, auto layout, rotation and custom controls can change the result.</p></section>'
+  );
+}
+
 function review() {
   const issues = state.layers.filter((n) => n.warning);
+  const notes = [];
+  if (issues.length) notes.push(issues.length + (issues.length === 1 ? ' layer note' : ' layer notes'));
+  if (state.deviceIssues)
+    notes.push(state.deviceIssues + (state.deviceIssues === 1 ? ' device warning' : ' device warnings'));
   $('#review').innerHTML =
     '<div class="stack"><div><h3>Before you export</h3><p>Check any differences between your design and Studio.</p></div>' +
     '<div class="hint ' +
-    (issues.length ? '' : 'good') +
+    (notes.length ? 'warning' : 'good') +
     '">' +
-    (issues.length ? issues.length + ' layer notes' : 'No layer warnings') +
+    (notes.join(' · ') || 'No warnings') +
     ' · ' +
     state.counts.upload +
-    ' images to prepare</div><div>' +
+    (state.counts.upload === 1 ? ' image to prepare' : ' images to prepare') +
+    '</div><div>' +
     issues
       .map(
         (n) =>
@@ -226,7 +313,9 @@ function review() {
           '</div>',
       )
       .join('') +
-    '</div><p>Fonts and gradients may look different in Studio. Check the result on your target devices.</p><details><summary>Recent activity</summary><pre>' +
+    '</div>' +
+    deviceReview() +
+    '<p>Fonts and gradients may look different in Studio.</p><details><summary>Recent activity</summary><pre>' +
     esc(state.log.join('\n') || 'No exports this session') +
     '</pre></details></div>';
 }
@@ -250,6 +339,7 @@ export function renderScreen(msg) {
   $('main').hidden = !state.root;
   $('#welcome').hidden = !!state.root;
   state.layers = [];
+  state.projections = {};
   state.assets.clear();
   for (const url of state.thumbs.values()) if (url) URL.revokeObjectURL(url);
   state.thumbs.clear();
@@ -269,12 +359,19 @@ export function renderScreen(msg) {
     node.children.forEach((child) => visit(child, node));
   }
   visit(state.root, null);
+  if (previous?.id !== state.root.id && state.layers.length > 35) {
+    for (const child of state.root.children) if (child.children.length) state.collapsed.add(child.id);
+    let parent = state.layers.find((layer) => layer.id === state.focused)?.parent;
+    while (parent) {
+      state.collapsed.delete(parent.id);
+      parent = parent.parent;
+    }
+  }
   $('#pinned').innerHTML =
     icon('pin', 14) + '<span class="ellipsis">Pinned · ' + esc(state.root.name) + '</span>';
   $('#layer-count').textContent = state.layers.length;
   $('#image-count').textContent = state.counts.images;
-  $('#issue-count').textContent = state.counts.issues;
-  $('#issue-count').classList.toggle('warn', !!state.counts.issues);
+  refreshDevices();
   renderTree();
   showInspection();
   changeTab(state.tab);
@@ -308,10 +405,19 @@ export function initInspector() {
   $('#refresh').onclick = () => send('refresh');
   for (const id of ['#images', '#review']) {
     $(id).onclick = (e) => {
+      const device = e.target.closest('[data-device]');
+      const control = e.target.closest('[data-control]');
+      if (device || control) {
+        changeTab('preview');
+        if (device) chooseDevice(device.dataset.device);
+        if (control) send('inspect', { id: control.dataset.control });
+        return;
+      }
       const row = e.target.closest('[data-inspect]');
       if (row) send('inspect', { id: row.dataset.inspect });
     };
     $(id).onkeydown = (e) => {
+      if (e.target.closest('button')) return;
       if (e.key === 'Enter' || e.key === ' ') e.target.click();
     };
   }

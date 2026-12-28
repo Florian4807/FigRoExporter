@@ -1,12 +1,12 @@
 {
   "name": "figro-figma",
-  "version": "2.1.0-rc.1",
+  "version": "2.1.0-rc.2",
   "description": "Editable Roblox UI from Figma",
   "main": "code.js",
   "scripts": {
     "build": "tsc --noEmit && node ../scripts/build.mjs",
     "test": "npm run build && node --test tests/*.test.cjs",
-    "format": "cd .. && prettier --write \"figma-plugin/{code.ts,src/**/*.{js,ts,css,html},tests/*.cjs}\" \"backend/{src,tests,api}/*.mjs\" backend/server.mjs backend/index.html \"tests/*.mjs\" \"scripts/*.mjs\" samples/designs.mjs docs/start.html && stylua roblox-plugin/src roblox-plugin/tests scripts/examples.luau"
+    "format": "cd .. && prettier --write \"figma-plugin/{code.ts,src/**/*.{js,mjs,ts,css,html},tests/*.cjs}\" \"backend/{src,tests,api}/*.mjs\" backend/server.mjs backend/index.html \"tests/*.mjs\" \"scripts/*.mjs\" samples/designs.mjs docs/start.html && stylua roblox-plugin/src roblox-plugin/tests scripts/examples.luau"
   },
   "keywords": [],
   "author": "",

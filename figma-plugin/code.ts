@@ -4,6 +4,7 @@ import { applyMetadata, classes, tree, validRoot } from './src/layers';
 import { sourceDocumentId } from './src/identity';
 import { clearCache, exportScreen } from './src/export';
 import { createSample } from './src/starter';
+import { reviseSample } from './src/sample-revision';
 
 figma.showUI(__html__, { width: 1040, height: 684, title: 'FigRo' });
 let page = figma.currentPage;
@@ -135,7 +136,7 @@ figma.ui.onmessage = async (msg) => {
       return;
     }
     if (busy) throw new Error('Wait for the current operation to finish.');
-    if (msg.type === 'export' || msg.type === 'sample') {
+    if (msg.type === 'export' || msg.type === 'sample' || msg.type === 'revise-sample') {
       busy = true;
       try {
         if (msg.type === 'sample') {
@@ -143,6 +144,12 @@ figma.ui.onmessage = async (msg) => {
           inspected = pinned.id;
           needsRefresh = true;
           emit('sample-ready');
+        } else if (msg.type === 'revise-sample') {
+          if (msg.confirmed !== true || !pinned || pinned.removed || pinned.id !== msg.rootId)
+            throw new Error('Confirm the update on the original sample shop.');
+          needsRefresh = true;
+          await reviseSample(pinned);
+          emit('sample-revised');
         } else {
           if (!pinned || pinned.removed) throw new Error('Select a screen to export.');
           await exportScreen(pinned, msg);

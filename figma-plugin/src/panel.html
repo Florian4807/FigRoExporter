@@ -78,12 +78,26 @@
           <div id="view">
             <div id="art">
               <div id="dimensions"></div>
-              <img alt="Figma selection" id="picture" draggable="false" />
-              <div id="outline" hidden></div>
+              <div id="viewport">
+                <div id="screen-image">
+                  <img alt="Figma selection" id="picture" draggable="false" />
+                  <div id="outline" hidden></div>
+                </div>
+                <div id="guides" aria-hidden="true"></div>
+              </div>
             </div>
             <div id="preview-status">Preparing preview…</div>
           </div>
+          <button id="device-result" hidden aria-live="polite"></button>
           <div id="zoom">
+            <div id="device-choice">
+              <span data-icon="device"></span>
+              <select id="device" aria-label="Preview device" title="Preview screen sizes and touch controls">
+                <option value="canvas">Canvas</option>
+              </select>
+              <span data-icon="down"></span>
+            </div>
+            <span class="divider"></span>
             <button class="square" id="out" data-icon="minus" title="Zoom out" aria-label="Zoom out"></button>
             <span id="percent"></span>
             <button class="square" id="in" data-icon="add" title="Zoom in" aria-label="Zoom in"></button>

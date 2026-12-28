@@ -54,6 +54,15 @@ The release candidate importer with SHA-256 `a4c5e18fcabaf1a915668dbdc3e21f74bf4
 
 Both samples passed 30 landscape presets in Studio Play mode. [Measurements and tablet screenshot](device-checks.md) include the actual viewport after device insets. These are simulator checks using the default controls. Verify custom controls and interactions on your target devices.
 
+### Figma desktop and Studio clipboard on 28 December 2026
+
+The 2.1.0-rc.2 local plugin pair was tested with a fresh blank place, without Connect or Roblox uploads. The importer SHA-256 was `9b2e5a1dee5768d6adcdc4436c37beaaee060d57a0b06c30bae78e8175e38569`. Figma reported a sync warning. These checks cover the local canvas and the saved Studio file.
+
+1. The 2.0 shop flagged three controls across devices and two collisions on Tablet. Selecting a warning selected the corresponding Buy button in Figma and kept the shop pinned. A fresh 117-layer shop showed no warnings or images.
+2. **Copy for Studio** delivered a 34,328-byte layout. The dock listed 218 objects. StarterGui stayed empty until **Create**. Renamed the Speed tonic button to SelectTonic and attached a local test script, a custom attribute and an ObjectValue reference.
+3. **Try second import → Change sample in Figma** changed the caption, price and two accents. The new 34,284-byte layout proposed four edits and one kept name. Skipping the caption applied the two colors and price. The caption stayed unchanged. A broken paste produced a visible error and **Clear** removed the error and the draft. Repeating the valid paste offered just the skipped caption.
+4. Applied the caption and saved the place locally. One shop remained, with its original button, script, reference and attribute. Clicking it in Play displayed “Selected for 325”. The transferred shop passed the 30 landscape presets with a minimum side of 44.5 px and minimum control clearance of 12.3 px. The test script is separate from the distributed samples.
+
 ## Before public release
 
 Use private development files, an isolated Studio test place and authorized test accounts. Record the exact build and any issues. Keep credentials, pairing codes and design contents out of public test reports.

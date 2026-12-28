@@ -1,8 +1,9 @@
 import { example } from '../../samples/designs.mjs';
 import { applyMetadata } from './layers';
 import type { NodeSchema } from './serialize';
+import { prepareRevision, type SampleLayer } from './sample-revision';
 
-function draw(data: NodeSchema, parent: PageNode | FrameNode) {
+function draw(data: NodeSchema, parent: PageNode | FrameNode, layers: Map<string, SampleLayer>) {
   const node =
     data.type === 'TEXT'
       ? figma.createText()
@@ -25,13 +26,14 @@ function draw(data: NodeSchema, parent: PageNode | FrameNode) {
         node.clipsContent = false;
         node.cornerRadius = data.cornerRadius || 0;
         if (data.robloxClass === 'TextButton') applyMetadata(node, 'class', 'TextButton');
-        for (const child of data.children) draw(child, node);
+        for (const child of data.children) draw(child, node, layers);
       }
     }
     node.resize(data.width, data.height);
     node.x = data.x;
     node.y = data.y;
     node.name = data.name;
+    layers.set(data.id, node);
     return node;
   } catch (err) {
     node.remove();
@@ -43,7 +45,8 @@ export async function createSample(key: string) {
   const root = example(key).root as unknown as NodeSchema;
   await Promise.all(['Bold', 'Medium'].map((style) => figma.loadFontAsync({ family: 'Inter', style })));
   if (page !== figma.currentPage) throw new Error('The page changed. Try again on this page.');
-  const node = draw(root, page);
+  const layers = new Map<string, SampleLayer>();
+  const node = draw(root, page, layers);
   const center = figma.viewport.center;
   node.y = Math.round(center.y - node.height / 2);
   let x = Math.round(center.x - node.width / 2);
@@ -57,6 +60,7 @@ export async function createSample(key: string) {
       x = Math.ceil(box.x + box.width + 64);
   }
   node.x = x;
+  prepareRevision(key, root, layers);
   page.selection = [node];
   figma.viewport.scrollAndZoomIntoView([node]);
   return node;

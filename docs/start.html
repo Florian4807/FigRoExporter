@@ -147,6 +147,79 @@
         grid-template-columns: 1fr 1fr;
         gap: 40px;
       }
+      .walkthrough {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr);
+      }
+      figure,
+      fieldset {
+        margin: 0;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+      }
+      legend,
+      figcaption {
+        padding: 0;
+        color: var(--dim);
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      figcaption {
+        margin-top: 10px;
+      }
+      figure a {
+        display: block;
+      }
+      .compare input {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+      }
+      .compare label {
+        display: inline-block;
+        margin: 8px 4px 16px 0;
+        padding: 6px 13px;
+        font-size: 14px;
+        font-weight: 600;
+        background: #262730;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      .compare input:checked + label {
+        background: var(--accent);
+        color: #161329;
+      }
+      .compare input:focus-visible + label,
+      a:focus-visible,
+      summary:focus-visible {
+        outline: 2px solid #77ebca;
+        outline-offset: 4px;
+      }
+      .compare figure {
+        display: none;
+      }
+      #figma:checked ~ .figma,
+      #studio:checked ~ .studio {
+        display: block;
+      }
+      .compare img {
+        width: 100%;
+        aspect-ratio: 1.52;
+        object-fit: contain;
+        background: #0e0f14;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      .review img {
+        margin: auto;
+        width: min(100%, 320px);
+        border: 1px solid var(--line);
+      }
+      .review figcaption {
+        max-width: 320px;
+        margin-inline: auto;
+      }
       code {
         color: #d7ccff;
         font-size: 0.88em;
@@ -268,7 +341,7 @@
         </p>
       </section>
       <section id="try">
-        <div class="split">
+        <div class="split walkthrough">
           <div>
             <h2>Try your first import</h2>
             <ol>
@@ -276,33 +349,106 @@
                 In an empty area of a Figma file, open FigRo and choose <b>Try sample shop</b>. If a frame is
                 already pinned, open the question mark to find the sample.
               </li>
-              <li>Choose <b>Export Item shop → Copy for Studio</b>. No account or service is required.</li>
               <li>
-                In Studio, paste into FigRo. Choose <b>Review import</b>, then <b>Create Item shop</b>. Use
-                the layout file for large screens.
+                Choose <b>Tablet</b> below the preview. Click the estimate to see which buttons were checked.
+                Choose a button to find its Figma layer. The whole shop stays pinned.
               </li>
               <li>
-                Rename the <b>Buy</b> button under <b>Speed tonic</b> in Explorer. Change the price in the
-                original Figma frame, then export it again.
+                Choose <b>Export Item shop → Copy for Studio</b>. Leave the result open for the next step.
               </li>
               <li>
-                Compare the prices under <b>Changes</b>. Check your renamed button under <b>Kept</b>, then
-                choose <b>Apply 1 change</b>. The new price appears on the same button. Try Studio Undo.
+                Click <b>Paste here</b> in the FigRo window in Studio. Paste the layout, choose
+                <b>Review import</b>, then <b>Create Item shop</b>. For large screens, use
+                <b>Download layout</b> instead.
               </li>
             </ol>
           </div>
+          <fieldset class="compare">
+            <legend>Compare the tablet views</legend>
+            <input type="radio" name="view" id="figma" checked /><label for="figma">Figma preview</label>
+            <input type="radio" name="view" id="studio" /><label for="studio">Studio Play</label>
+            <figure class="figma">
+              <a href="Examples/figma-panel.png"
+                ><img
+                  src="Examples/figma-panel.png"
+                  alt="Open the FigRo tablet preview with thumbstick and jump guides at full size"
+              /></a>
+              <figcaption>
+                FigRo estimates where the default controls sit. Review flags small buttons, overlaps and
+                clipping in landscape.
+              </figcaption>
+            </figure>
+            <figure class="studio">
+              <a href="Examples/shop-touch.jpg"
+                ><img
+                  src="Examples/shop-touch.jpg"
+                  alt="Open the shop in the Studio tablet simulator at full size"
+              /></a>
+              <figcaption>
+                Studio Play on the Galaxy Tab A8 preset. Check your actual controls in Studio, especially with
+                scrolling, rotation or auto layout.
+              </figcaption>
+            </figure>
+          </fieldset>
+        </div>
+      </section>
+      <section id="update">
+        <div class="split walkthrough">
           <div>
-            <img loading="lazy" src="Examples/quests.jpg" alt="Daily quests sample in Studio" />
+            <h2>Update the same shop</h2>
+            <ol>
+              <li>
+                In Studio's Explorer, rename <b>Buy</b> under <b>Speed tonic</b> to <b>SelectTonic</b>. In
+                FigRo, choose <b>Import another screen</b>.
+              </li>
+              <li>
+                In Figma, choose <b>Try second import → Change sample in Figma</b>. The price drops from 400
+                to 325, the caption changes and two accents turn blue. Export the same frame again and paste
+                it into Studio.
+              </li>
+              <li>
+                Choose <b>Review import</b>. Find the new name under <b>Kept</b>. Under <b>Changes</b>, skip
+                the caption, then choose <b>Apply 3 changes</b>. Check the price on your renamed button.
+              </li>
+              <li>
+                Paste the revision again. Only the caption should remain. Apply it, then try Studio Undo.
+              </li>
+            </ol>
             <p class="note">
-              <b>Only using Studio?</b> Create the Item shop sample, then choose <b>Try second import</b>.
-              Skip the price and apply the other changes. Choose <b>Review again</b> to apply the change from
-              400 to 325. Daily quests is a separate project. These samples demonstrate UI only.
+              <b>Closed the Figma plugin?</b> The guided change is available on the latest unedited sample
+              shop during the same session. You can always edit the original Price layer and export the shop
+              again.
+            </p>
+          </div>
+          <figure class="review">
+            <a href="Examples/studio-review.png"
+              ><img
+                loading="lazy"
+                src="Examples/studio-review.png"
+                alt="Open Studio's change list with text, prices and color swatches at full size"
+            /></a>
+            <figcaption>
+              This example has a locally edited caption. Studio keeps it and offers the three remaining
+              changes.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section id="studio-only">
+        <div class="split">
+          <div>
+            <h2>Only using Studio?</h2>
+            <p>
+              Create the Item shop sample in the Studio plugin, then choose <b>Try second import</b>. Skip the
+              price and apply the other changes. Choose <b>Review again</b> to apply the change from 400 to
+              325. Daily quests is a separate project. These samples demonstrate UI only.
             </p>
             <p class="note">
               Choose one route for each sample. The built-in Studio shop has a different source ID from a shop
               created in Figma. Use a fresh place when switching between them.
             </p>
           </div>
+          <img loading="lazy" src="Examples/quests.jpg" alt="Daily quests sample in Studio" />
         </div>
       </section>
       <section id="transfer">
@@ -333,6 +479,13 @@
       </section>
       <section>
         <h2>Troubleshooting</h2>
+        <details>
+          <summary>Why is Studio waiting for my transfer?</summary>
+          <p>
+            Finish the current review or choose <b>Import another screen</b>. Use <b>Clear</b> beside the
+            paste field if you have an unfinished layout. A paired transfer waits while you edit that field.
+          </p>
+        </details>
         <details>
           <summary>How do I use a ZIP without a key?</summary>
           <p>

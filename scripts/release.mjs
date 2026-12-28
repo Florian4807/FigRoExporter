@@ -43,8 +43,10 @@ for (const name of ['Item shop', 'Item shop v2', 'Daily quests']) {
 }
 for (const name of ['Item shop', 'Daily quests'])
   userFiles['Examples/' + name + '.rbxl'] = await readFile('dist/generated/' + name + '.rbxl');
-for (const name of ['shop', 'quests'])
+for (const name of ['shop', 'quests', 'shop-touch'])
   userFiles['Examples/' + name + '.jpg'] = await readFile('docs/images/studio-' + name + '.jpg');
+for (const name of ['figma-panel', 'studio-review'])
+  userFiles['Examples/' + name + '.png'] = await readFile('docs/images/' + name + '.png');
 userFiles['START HERE.html'] = (await read('docs/start.html'))
   .replaceAll('{{version}}', config.version)
   .replaceAll('{{origin}}', config.origin)

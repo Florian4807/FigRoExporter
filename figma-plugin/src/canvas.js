@@ -1,5 +1,6 @@
-import { $, esc, send, state } from './panel-state';
+import { $, esc, icon, send, state } from './panel-state';
 import { example } from '../../samples/designs.mjs';
+import { deviceIssueCount, profiles, projectScreen } from './devices.mjs';
 
 export function sampleDrawing(key = 'shop') {
   const root = example(key).root;
@@ -83,34 +84,116 @@ let zoom = 1,
   drag;
 const view = $('#view'),
   art = $('#art');
+
+function guides({ profile, flagged }) {
+  const shapes = profile.zones.map(({ x, y, size }, i) => {
+    const mark = i === 0 ? '<circle cx="50" cy="50" r="24" />' : '<path d="M50 21 77 54H60V77H40V54H23Z" />';
+    return (
+      '<g transform="translate(' +
+      x +
+      ' ' +
+      y +
+      ') scale(' +
+      size / 100 +
+      ')"><circle class="touch-zone" cx="50" cy="50" r="49" />' +
+      mark +
+      '</g>'
+    );
+  });
+  for (const { x, y, width, height } of flagged)
+    shapes.push(
+      '<rect class="risk" x="' + x + '" y="' + y + '" width="' + width + '" height="' + height + '" />',
+    );
+  return (
+    '<svg viewBox="0 0 ' +
+    profile.width +
+    ' ' +
+    profile.height +
+    '" preserveAspectRatio="none">' +
+    shapes.join('') +
+    '</svg>'
+  );
+}
+
+export function refreshDevices() {
+  state.projections = {};
+  if (!state.root) return;
+  for (const [id, profile] of Object.entries(profiles))
+    state.projections[id] = projectScreen(state.root, profile, state.positionMode);
+  state.deviceIssues = deviceIssueCount(state.projections);
+  showDevice();
+}
+
+function showDevice() {
+  const current = state.projections[state.device];
+  const result = $('#device-result');
+  const count = state.counts.issues + state.deviceIssues;
+  $('#issue-count').textContent = count;
+  $('#issue-count').classList.toggle('warn', !!count);
+  $('#device').value = state.device;
+  $('#guides').innerHTML = current ? guides(current) : '';
+  $('#viewport').classList.toggle('simulated', !!current);
+  result.hidden = !current;
+  if (!current) return;
+  const { issues, controls, profile } = current;
+  const info = issues
+    ? issues + (issues === 1 ? ' warning' : ' warnings')
+    : controls.length
+      ? controls.length + (controls.length === 1 ? ' control checked' : ' controls checked')
+      : 'No controls detected';
+  result.innerHTML = icon(issues ? 'alert' : 'info', 14) + 'Estimate · ' + info + icon('right', 13);
+  result.classList.toggle('warn', !!issues);
+  result.title = 'Review estimated ' + profile.label.toLowerCase() + ' layout in logical pixels';
+}
+
+export function chooseDevice(id) {
+  if (id !== 'canvas' && !Object.hasOwn(profiles, id)) return;
+  state.device = id;
+  showDevice();
+  fit();
+}
+
 export function position() {
   const { root } = state;
-  if (!root) return;
+  if (!root || !view.clientWidth || !view.clientHeight) return;
+  const projected = state.projections[state.device];
+  const area = projected?.profile || root;
   const w = view.clientWidth,
     h = view.clientHeight;
-  const fit = Math.min((w - 48) / Math.max(1, root.width), (h - 116) / Math.max(1, root.height), 2);
-  scale = fit * zoom;
-  const width = root.width * scale,
-    height = root.height * scale;
+  const fit = Math.min(
+    (w - 48) / Math.max(1, area.width),
+    (h - (projected ? 158 : 116)) / Math.max(1, area.height),
+    2,
+  );
+  const display = Math.max(0.00001, fit * zoom);
+  scale = display * (projected?.factor || 1);
+  const width = area.width * display,
+    height = area.height * display;
   const limitX = (width + w) * 0.5 - 48,
     limitY = (height + h) * 0.5 - 60;
   dx = Math.max(-limitX, Math.min(limitX, dx));
   dy = Math.max(-limitY, Math.min(limitY, dy));
   Object.assign(art.style, {
     left: (w - width) / 2 + dx + 'px',
-    top: (h - height) / 2 - 9 + dy + 'px',
+    top: (h - height) / 2 + (projected ? 8 : -9) + dy + 'px',
     width: width + 'px',
     height: height + 'px',
+  });
+  Object.assign($('#screen-image').style, {
+    left: (width - root.width * scale) / 2 + 'px',
+    top: (height - root.height * scale) / 2 + 'px',
+    width: root.width * scale + 'px',
+    height: root.height * scale + 'px',
   });
   $('#dimensions').innerHTML =
     '<span class="ellipsis">' +
     esc(root.name) +
     '</span><span>' +
-    Math.round(root.width) +
+    Math.round(area.width) +
     ' × ' +
-    Math.round(root.height) +
+    Math.round(area.height) +
     '</span>';
-  $('#percent').textContent = Math.round(scale * 100) + '%';
+  $('#percent').textContent = Math.round(display * 100) + '%';
   $('#in').disabled = zoom >= 6;
   $('#out').disabled = zoom <= 0.25;
   const layer = state.layers.find((n) => n.id === state.focused);
@@ -167,6 +250,12 @@ function change(factor) {
 }
 export function initCanvas() {
   $('#illustration').innerHTML = sampleDrawing();
+  for (const [id, profile] of Object.entries(profiles)) $('#device').add(new Option(profile.label, id));
+  $('#device').onchange = (event) => chooseDevice(event.target.value);
+  $('#device-result').onclick = () => {
+    $('#tab-review').click();
+    $('#device-detail')?.scrollIntoView({ block: 'start' });
+  };
   $('#fit').onclick = fit;
   $('#in').onclick = () => change(1.25);
   $('#out').onclick = () => change(0.8);
@@ -186,7 +275,12 @@ export function initCanvas() {
   };
   view.onpointerup = (e) => {
     if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4 && !art.hidden) {
-      const bounds = art.getBoundingClientRect();
+      const box = art.getBoundingClientRect();
+      if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) {
+        drag = null;
+        return;
+      }
+      const bounds = $('#screen-image').getBoundingClientRect();
       const x = (e.clientX - bounds.left) / scale,
         y = (e.clientY - bounds.top) / scale;
       function pick(node) {

@@ -106,7 +106,7 @@ local function makePanel(host, light, active)
     end
     local mode, compact
     local page, draft, pairMode, pairText, busy = "home", "", "idle", "", false
-    local pending, queued, applied, statusText, statusTone
+    local pending, queued, applied, statusText, statusTone, pasteError
     local expanded, detailPage = "updates", 1
     local advanced, order = false, 0
     local panel, body, foot, paste, reviewButton, receiver
@@ -193,8 +193,9 @@ local function makePanel(host, light, active)
         return line
     end
     local half = UDim2.new(0.5, -4, 0, 36)
-    local function report(text, tone)
+    local function report(text, tone, from)
         statusText, statusTone = text, tone
+        pasteError = from == "Clipboard"
     end
     local function notice(parent)
         if statusText then
@@ -338,7 +339,22 @@ local function makePanel(host, light, active)
         local box = card(body, "Manual")
         caption(box, "Title", "Open a layout", 16, colors.text, true)
         button(box, "Open", "Choose .figro.json file", openFile)
-        caption(box, "PasteLabel", "Or paste a layout from Figma", 13, colors.dim)
+        local pasteHeader = frame(box, "PasteHeader", 26)
+        local pasteLabel = caption(
+            pasteHeader,
+            "PasteLabel",
+            if compact then "Paste" else "Or paste a layout from Figma",
+            13,
+            colors.dim,
+            false,
+            26
+        )
+        pasteLabel.Size = UDim2.new(1, -58, 0, 26)
+        local clear = button(pasteHeader, "ClearPaste", "Clear", function()
+            paste.Text = ""
+        end, "accent", UDim2.fromOffset(54, 26))
+        clear.Position = UDim2.new(1, -54, 0, 0)
+        clear.Visible = draft ~= ""
         paste = create("TextBox", box, "Layout", {
             LayoutOrder = nextOrder(),
             Size = UDim2.new(1, 0, 0, 54),
@@ -361,7 +377,16 @@ local function makePanel(host, light, active)
         corners(paste, 7)
         padding(paste, 10, 7)
         paste:GetPropertyChangedSignal("Text"):Connect(function()
-            draft = paste.Text
+            draft = if paste.Text:match("%S") then paste.Text else ""
+            clear.Visible = paste.Text ~= ""
+            -- Keep focus and selection intact when correcting a bad paste.
+            if pasteError then
+                report(nil)
+                local message = body:FindFirstChild("Notice")
+                if message then
+                    message.Visible = false
+                end
+            end
             if reviewButton then
                 reviewButton.Text = if draft == "" then "Review pasted layout" else "Review import"
                 reviewButton.BackgroundColor3 = if draft == "" then colors.field else colors.accent
@@ -807,7 +832,7 @@ local function makePanel(host, light, active)
         end)
         busy = false
         if not ok then
-            report(friendly(result), "danger")
+            report(friendly(result), "danger", from)
             render()
             return
         end

@@ -85,6 +85,132 @@ test('both editable Figma samples export offline with unique stable IDs', async 
     assert.equal(h.calls.length, 0);
   }
 });
+async function sampleTrial() {
+  const h = harness();
+  await h.open();
+  await h.message('sample', { key: 'shop' });
+  const shop = h.page.children[0];
+  const tonic = shop.children.find((n) => n.name === 'Speed tonic');
+  const caption = shop.children.find((n) => n.name === 'Caption');
+  const buy = tonic.children.find((n) => n.name === 'Buy');
+  const price = buy.children[0];
+  const first = () => h.message('export', { rootId: shop.id, action: 'copy' });
+  const revise = async (fields) => {
+    const start = h.messages.length;
+    await h.message('revise-sample', { rootId: shop.id, confirmed: true, ...fields });
+    return h.messages.slice(start).find((m) => m.type === 'sample-revised' || m.type === 'error');
+  };
+  return { h, shop, tonic, caption, buy, price, first, revise };
+}
+test('a confirmed shop revision updates four original layers in one undo step without sending anything', async () => {
+  const { h, shop, first, revise } = await sampleTrial();
+  let boundaries = 0;
+  h.figma.commitUndo = () => boundaries++;
+  assert.equal((await revise()).type, 'error');
+  const start = await first();
+  assert.equal(start.revisionRoot, shop.id);
+  assert.equal((await revise({ confirmed: false })).type, 'error');
+  assert.equal((await revise({ rootId: 'other' })).type, 'error');
+  assert.equal(boundaries, 0);
+  await revise();
+  assert(h.last('sample-revised'));
+  assert.equal(boundaries, 2);
+  const second = await first();
+  assert.equal(second.revisionRoot, undefined);
+  const original = JSON.parse(start.json),
+    updated = JSON.parse(second.json);
+  assert.equal(original.documentId, updated.documentId);
+  const edits = [];
+  function compare(a, b) {
+    const { children: before, ...left } = a;
+    const { children: after, ...right } = b;
+    assert.equal(a.id, b.id);
+    assert.equal(before.length, after.length);
+    for (const key of new Set([...Object.keys(left), ...Object.keys(right)])) {
+      if (JSON.stringify(left[key]) !== JSON.stringify(right[key])) edits.push(a.name + '.' + key);
+    }
+    before.forEach((node, i) => compare(node, after[i]));
+  }
+  compare(original.root, updated.root);
+  assert.deepEqual(edits.sort(), [
+    'Buy.fills',
+    'Caption.characters',
+    'Category.textColor',
+    'Price.characters',
+  ]);
+  assert.equal((await revise()).type, 'error');
+  assert.equal(h.calls.length, 0);
+});
+test('changing, removing, styling, locking or moving a target cancels the entire guided edit', async () => {
+  for (const modify of [
+    ({ price }) => {
+      price.characters = 'Gift';
+    },
+    ({ price }) => price.remove(),
+    ({ buy }) => {
+      buy.fillStyleId = 'local';
+    },
+    ({ buy }) => {
+      buy.fills = [];
+    },
+    ({ tonic }) => {
+      tonic.locked = true;
+    },
+    ({ shop, price }) => shop.appendChild(price),
+    ({ h, price }) => {
+      h.figma.loadFontAsync = async () => {
+        price.characters = 'After click';
+      };
+    },
+    ({ h }) => {
+      h.figma.loadFontAsync = async () => {
+        h.figma.currentPage = layer('other', 'Other page');
+      };
+    },
+  ]) {
+    const t = await sampleTrial();
+    assert.equal((await t.first()).revisionRoot, t.shop.id);
+    modify(t);
+    await t.revise();
+    assert.match(t.h.last('error').message, /sample changed/);
+    assert.equal(t.caption.characters, 'Fresh picks for your next run');
+    assert.notEqual(t.price.characters, '325');
+    assert.equal(t.h.last('sample-revised'), undefined);
+  }
+});
+test('revision is never offered for an arbitrary shop, an old shop, quests or a package', async () => {
+  const { h, shop, first, revise } = await sampleTrial();
+  assert.equal((await h.message('export', { rootId: shop.id, action: 'zip' })).revisionRoot, undefined);
+  assert.equal((await revise()).type, 'error');
+  await first();
+  await h.message('sample', { key: 'quests' });
+  const quest = h.page.children[1];
+  assert.equal((await h.message('export', { rootId: quest.id, action: 'file' })).revisionRoot, undefined);
+  h.select(shop);
+  await h.message('pin', { id: shop.id });
+  assert.equal((await first()).revisionRoot, undefined);
+  assert.equal((await revise()).type, 'error');
+  const other = harness();
+  await other.open(shop);
+  assert.equal((await other.message('export', { rootId: shop.id, action: 'copy' })).revisionRoot, undefined);
+  await other.message('revise-sample', { rootId: shop.id, confirmed: true });
+  assert.equal(other.last('error').action, 'revise-sample');
+});
+test('a rejected sample setter restores any earlier changes', async () => {
+  const { h, caption, buy, price, first, revise } = await sampleTrial();
+  const initial = buy.fills;
+  await first();
+  Object.defineProperty(price, 'characters', {
+    get: () => '400',
+    set: () => {
+      throw new Error('Read only');
+    },
+  });
+  await revise();
+  assert.match(h.last('error').message, /original values were restored/);
+  assert.equal(caption.characters, 'Fresh picks for your next run');
+  assert.deepEqual(buy.fills, initial);
+});
 test('pair, send, disconnect without credentials or access to the receiver', async () => {
   const h = harness();
   await h.open(layer('s', 'Menu'));

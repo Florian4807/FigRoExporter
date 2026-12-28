@@ -99,7 +99,8 @@ try {
   });
   await page.goto(pathToFileURL(resolve('figma-plugin/ui.html')).href);
   const screenshot = async (name) => {
-    await page.screenshot({ path: 'test-results/' + name + '.png' });
+    await page.mouse.move(5, 5);
+    await page.screenshot({ path: 'test-results/' + name + '.png', animations: 'disabled' });
     assert.equal(
       await page.evaluate(() => document.body.scrollWidth > innerWidth),
       false,
@@ -129,6 +130,43 @@ try {
   await page.locator('#toast').waitFor({ state: 'hidden', timeout: 6000 });
   await screenshot('figma-workspace');
   assert.equal(await page.locator('#image-count').textContent(), '0');
+  await click('#offset');
+  const deviceCount = Number(await page.locator('#issue-count').textContent());
+  assert(deviceCount > 0 && deviceCount <= 4);
+  await click('#tab-review');
+  assert.match(
+    await page.locator('#review .hint.warning').textContent(),
+    new RegExp(deviceCount + ' device warning'),
+  );
+  await click('[data-device="desktop"]');
+  assert.equal(Number(await page.locator('#issue-count').textContent()), deviceCount);
+  assert.match(await page.locator('#device-result').textContent(), /3 controls checked/);
+  await click('#scale');
+  await page.selectOption('#device', 'tablet');
+  await visible('#device-result');
+  assert.match(await page.locator('#device-result').textContent(), /3 controls checked/);
+  assert.equal(await page.locator('.touch-zone').count(), 2);
+  assert.equal(await page.locator('#scale').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#offset').getAttribute('aria-pressed'), 'false');
+  await screenshot('figma-tablet');
+  await click('#device-result');
+  assert.equal(await page.locator('.control-report').count(), 3);
+  await screenshot('figma-review');
+  await click('[data-device="phone"]');
+  await click('#offset');
+  assert.match(await page.locator('#device-result').textContent(), /warning/);
+  await screenshot('figma-phone-pixels');
+  await click('#device-result');
+  await visible('.device-review p.warn');
+  await click('#scale');
+  await page.getByRole('button', { name: /Speed tonic \/ Buy/ }).click();
+  await page.waitForFunction(() => document.querySelector('#name')?.value === 'Buy');
+  assert.equal(await page.locator('#issue-count').textContent(), '0');
+  const outline = await page.locator('#outline').boundingBox();
+  assert(outline.width > 0 && outline.height > 0);
+  await page.mouse.click(outline.x + outline.width / 2, outline.y + outline.height / 2);
+  await page.waitForFunction(() => document.querySelector('#name')?.value === 'Price');
+  await page.selectOption('#device', 'canvas');
   await click('#find');
   await page.fill('#search', 'buy');
   await page.locator('.inspect').first().click();
@@ -142,6 +180,12 @@ try {
   assert((await page.locator('#view').boundingBox()).height > 400);
   await page.setViewportSize({ width: 680, height: 480 });
   await screenshot('figma-minimum');
+  await page.selectOption('#device', 'wide');
+  await screenshot('figma-minimum-phone');
+  const canvas = await page.locator('#preview').boundingBox();
+  const zoom = await page.locator('#zoom').boundingBox();
+  assert(zoom.x >= canvas.x && zoom.x + zoom.width <= canvas.x + canvas.width);
+  await page.selectOption('#device', 'canvas');
   await page.setViewportSize({ width: 1040, height: 684 });
   await click('#export');
   await screenshot('figma-export');
@@ -217,7 +261,31 @@ try {
     await page.locator('#modal').evaluate((el) => el.scrollWidth <= el.clientWidth),
     'Help dialog overflowed',
   );
-  await click('#close');
+  await click('#shop');
+  await page.waitForFunction(() => document.querySelector('#image-count').textContent === '0');
+  await click('#export');
+  await click('#copy');
+  await visible('#try-revision');
+  const original = JSON.parse(await page.locator('textarea').inputValue());
+  await click('#try-revision');
+  await screenshot('figma-second-import');
+  await click('#cancel-revision');
+  await click('#export');
+  await click('#copy');
+  assert.deepEqual(JSON.parse(await page.locator('textarea').inputValue()), original);
+  await click('#try-revision');
+  await click('#revise-sample');
+  await page.locator('#dialog').waitFor({ state: 'hidden' });
+  assert.match(await page.locator('#toast').textContent(), /325/);
+  await click('#export');
+  await click('#copy');
+  await visible('#done');
+  const edited = JSON.parse(await page.locator('textarea').inputValue());
+  assert.equal(edited.root.id, original.root.id);
+  assert.equal(edited.documentId, original.documentId);
+  assert(JSON.stringify(edited).includes('"characters":"325"'));
+  assert.equal(await page.locator('#try-revision').count(), 0);
+  await click('#done');
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   console.log(

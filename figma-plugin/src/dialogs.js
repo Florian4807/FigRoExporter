@@ -280,7 +280,7 @@ function help() {
     'Your first import',
     '<ol><li>Select one frame in Figma, or create an editable sample below.</li><li>Check <b>Layers</b> and <b>Images</b>. The pinned screen stays selected for export as you inspect children.</li>' +
       '<li>Choose <b>Export</b>, then <b>Copy for Studio</b>. For large screens, download the layout file.</li><li>In Studio, open <b>Plugins → FigRo</b>, paste the layout or choose the file, then review and apply.</li>' +
-      '<li>Change a label in Figma and export the same frame again. Review the update in Studio. Your local scripts stay attached.</li></ol>' +
+      '<li>Change a label or choose <b>Try second import</b> after exporting the sample shop. Export the same frame again and pick which changes to apply in Studio.</li></ol>' +
       '<div class="row">' +
       button('shop', 'Try sample shop', 'soft') +
       button('quests', 'Daily quests', 'soft') +
@@ -409,6 +409,24 @@ function clipboard(textarea) {
     return false;
   }
 }
+function confirmRevision(rootId) {
+  show(
+    'revision',
+    'Try a second import',
+    '<p>First, create the shop in Studio. Try renaming the <b>Buy</b> button under <b>Speed tonic</b> there to see FigRo keep your change.</p>' +
+      '<div class="hint">On your Figma canvas, this changes the shop caption, lowers the Speed tonic price from <b>400 to 325</b> and turns its category and button blue.</div>' +
+      '<p>Export the same shop again to review the changes in Studio. You can undo this edit in Figma.</p>' +
+      button('revise-sample', 'Change sample in Figma') +
+      button('cancel-revision', 'Cancel', 'soft'),
+  );
+  $('#cancel-revision').onclick = close;
+  $('#revise-sample').onclick = () => {
+    state.busy = true;
+    top();
+    show('working', 'Updating the sample', '<p>Checking the original layers…</p>');
+    send('revise-sample', { rootId, confirmed: true });
+  };
+}
 function complete(msg) {
   state.busy = false;
   top();
@@ -443,7 +461,7 @@ function complete(msg) {
         'Sent to Studio',
         '<p>Open the paired FigRo window in Studio. Review <b>' +
           esc(rootName) +
-          '</b> and choose Create or Update.</p>' +
+          '</b> and choose Create or Apply.</p>' +
           '<small>Uncollected layouts expire in five minutes. Sending never edits your place automatically.</small>' +
           button('done', 'Done'),
       );
@@ -480,6 +498,10 @@ function complete(msg) {
       $('#get-file').onclick = file;
       if (copying) copy();
       else $('#raw').open = false;
+    }
+    if (msg.revisionRoot && msg.revisionRoot === state.root?.id) {
+      $('#done').insertAdjacentHTML('beforebegin', button('try-revision', 'Try second import', 'soft'));
+      $('#try-revision').onclick = () => confirmRevision(msg.revisionRoot);
     }
     $('#done').onclick = close;
   } catch {
@@ -570,6 +592,17 @@ export function handle(msg) {
       break;
     case 'error':
       if (msg.action === 'health' && state.screen !== 'connect') break;
+      if (msg.action === 'revise-sample') {
+        state.busy = false;
+        top();
+        show(
+          'failed',
+          'Could not change the sample',
+          '<p>' + esc(msg.message) + '</p>' + button('done', 'Close'),
+        );
+        $('#done').onclick = close;
+        break;
+      }
       if (msg.action === 'sample') {
         state.busy = false;
         top();
@@ -585,6 +618,13 @@ export function handle(msg) {
       state.busy = false;
       top();
       toast('Sample added to your Figma page');
+      break;
+    case 'sample-revised':
+      state.busy = false;
+      top();
+      close();
+      changeTab('preview');
+      toast('Price changed to 325. Export the shop again to review all four changes in Studio.');
       break;
     case 'cache-cleared':
       toast('Image history cleared');

@@ -95,8 +95,21 @@ try {
     ),
   );
   await page.screenshot({ path: 'test-results/guide.png' });
-  await page.setViewportSize({ width: 375, height: 786 });
-  assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+  assert.match(await page.locator('#update').innerText(), /Change sample in Figma/);
+  for (const width of [1250, 780, 375, 320]) {
+    await page.setViewportSize({ width, height: 840 });
+    for (const id of ['figma', 'studio']) {
+      await page.locator('label[for="' + id + '"]').click();
+      assert(await page.locator('#' + id).isChecked());
+      assert(await page.locator('figure.' + id + ' img').isVisible());
+      assert.equal(await page.locator('.compare figure:visible').count(), 1);
+      assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth), 'Overflow at ' + width);
+    }
+    if (width === 1250 || width === 375) {
+      await page.locator('#try').screenshot({ path: 'test-results/guide-preview-' + width + '.png' });
+      await page.locator('#update').screenshot({ path: 'test-results/guide-review-' + width + '.png' });
+    }
+  }
   assert.deepEqual(network, []);
   console.log('Offline setup guide passed on desktop and mobile.');
 } finally {

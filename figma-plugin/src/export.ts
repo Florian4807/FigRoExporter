@@ -4,6 +4,7 @@ import { uploader } from './account';
 import { sourceDocumentId } from './identity';
 import { fileStem, tree } from './layers';
 import { serialize, type Render, type Settings } from './serialize';
+import { offerRevision } from './sample-revision';
 
 const CACHE_KEY = 'figro.uploads.v2';
 const CACHE_LIMIT = 2000;
@@ -182,6 +183,7 @@ export async function exportScreen(source: SceneNode, options: Options) {
     json: action === 'send' ? undefined : JSON.stringify(layout),
     images: zip ? images : undefined,
     rootName: root.name,
+    revisionRoot: action !== 'zip' && offerRevision(source) ? source.id : undefined,
     fileName: fileStem(root.name) + '.figro',
     successCount: renders.length,
     totalCount: counts.images,

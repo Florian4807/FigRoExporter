@@ -11,12 +11,23 @@ Open **START HERE.html** from an extracted release. It includes setup instructio
 | Goal | How to get there |
 | --- | --- |
 | Try an example in Figma | Open FigRo with nothing selected and choose **Try sample shop** or **Daily quests**. Both are also in Help. |
+| Check controls before exporting | Choose **Phone**, **Wide phone**, **Tablet** or **Desktop** below the preview. Click the estimate to inspect a warning and locate the control in Figma. |
 | Import without signing in | Select an image-free frame. Choose **Export → Copy for Studio**, paste in FigRo, then review and create. For larger layouts choose **Download layout**. |
 | Update an existing screen | Export the original frame again. Compare values under **Changes**, skip any you want to revisit, check **Kept**, then apply the selection. See [Reimport rules](REIMPORT.md). |
 | Send directly | Start FigRo Connect for the local edition. Choose **Pair with Figma** in Studio and **Pair Studio** in Figma. Enter the code, then **Export → Send to Studio**. |
 | Use images | Inspect **Images**, link existing Roblox IDs or connect an account with upload access. Confirm the user or group receiving new images. **Download package** saves PNGs for manual upload. |
 
 Selecting or inspecting a child does not move the export root. To change screens, select another frame and choose **Use … as screen**. Class, name and image choices are stored as plugin data. The original Figma layer names remain intact.
+
+### Try an update from Figma
+
+Create the sample shop in Figma, copy the layout and create it in a blank Studio place. Rename **Buy** under **Speed tonic** in Explorer. Return to the Figma export result and choose **Try second import → Change sample in Figma**. This edits the caption, price and two colors on the original canvas. Copy the same frame again. In Studio, choose **Import another screen**, paste and review four changes and the retained name. Skip the caption, apply the other three and import the revision again. Only the caption should remain.
+
+The guided change is available on the most recent shop created during this plugin session. Closing the plugin ends the tutorial. You can continue by editing and exporting the original frame yourself.
+
+![FigRo preview with tablet touch guides](docs/images/figma-panel.png)
+
+The estimates use four landscape viewports. **Review** counts affected controls once across devices. It also flags a clipped screen once. The check uses a 44 px touch target and rectangles for the default thumbstick and jump button. Test actual controls and interactions in Studio. See [simulator measurements](docs/device-checks.md).
 
 ### Try an update in Studio
 

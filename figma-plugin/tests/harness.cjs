@@ -13,6 +13,7 @@ function layer(id, name, type = 'FRAME', children = []) {
     x: 0,
     y: 0,
     visible: true,
+    locked: false,
     layoutMode: 'NONE',
     getPluginData: (k) => meta[k] || '',
     setPluginData: (k, v) => (meta[k] = v),
@@ -95,6 +96,7 @@ function harness(options = {}) {
     createEllipse: () => layer('4:' + counter++, 'Ellipse', 'ELLIPSE'),
     createText: () => layer('4:' + counter++, 'Text', 'TEXT'),
     loadFontAsync: async () => {},
+    commitUndo() {},
     clientStorage: {
       getAsync: async (k) => data.get(k),
       setAsync: async (k, v) => data.set(k, v),
