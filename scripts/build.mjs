@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rename, unlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { config } from './config.mjs';
@@ -9,7 +9,26 @@ const root = fileURLToPath(here);
 const localRequire = createRequire(new URL('figma-plugin/package.json', here));
 const { build } = localRequire('esbuild');
 const read = (path) => readFile(new URL(path, here), 'utf8');
-const write = (path, body) => writeFile(new URL(path, here), body.replace(/\r\n/g, '\n').trimEnd() + '\n');
+// Figma watches local plugin files. A truncate-and-write can leave the desktop
+// app holding an empty manifest until the developer reimports the plugin.
+async function write(path, body) {
+  const content = body.replace(/\r\n/g, '\n').trimEnd() + '\n';
+  try {
+    if ((await read(path)) === content) return;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  const pending = new URL(path + '.' + process.pid + '.tmp', here);
+  try {
+    await writeFile(pending, content);
+    await rename(pending, new URL(path, here));
+  } catch (error) {
+    await unlink(pending).catch((cleanup) => {
+      if (cleanup.code !== 'ENOENT') throw cleanup;
+    });
+    throw error;
+  }
+}
 const definition = JSON.stringify(config);
 
 async function bundle(input, target) {
@@ -42,7 +61,7 @@ async function figma() {
       allowedDomains: config.local ? ['https://apis.roblox.com'] : [config.origin, 'https://apis.roblox.com'],
       ...(config.local ? { devAllowedDomains: [config.origin] } : {}),
       reasoning:
-        'Optional Studio pairing and Roblox sign-in, plus image uploads to the selected Roblox owner via FigRo Connect.',
+        'FigRo Connect handles optional Studio pairing, Roblox sign-in and image uploads to the owner you select.',
     },
   };
   const [code, panel, css, html] = await Promise.all([
@@ -54,11 +73,8 @@ async function figma() {
   const result = html
     .replace('/* styles */', () => css)
     .replace('/* script */', () => panel.replace(/<\/script/gi, '<\\/script'));
-  await Promise.all([
-    write('figma-plugin/code.js', code),
-    write('figma-plugin/ui.html', result),
-    write('figma-plugin/manifest.json', JSON.stringify(manifest, null, 2)),
-  ]);
+  await Promise.all([write('figma-plugin/code.js', code), write('figma-plugin/ui.html', result)]);
+  await write('figma-plugin/manifest.json', JSON.stringify(manifest, null, 2));
 }
 const samples = {
   'Item shop': example(),

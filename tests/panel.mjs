@@ -14,7 +14,53 @@ const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.CHROMIUM_PATH || undefined,
 });
+
+// Figma desktop sends sandbox replies from the editor above an intermediate
+// bridge. Exercise browser-provided source/origin values, without contacting Figma.
+async function desktopBridge(origin, trusted) {
+  const host = await browser.newPage();
+  host.setDefaultTimeout(5000);
+  await host.route('**/*', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<iframe></iframe><iframe></iframe>' }),
+  );
+  await host.goto(origin);
+  const [bridge, sibling] = host.mainFrame().childFrames();
+  await bridge.evaluate(
+    (html) => {
+      const frame = document.createElement('iframe');
+      frame.sandbox = 'allow-scripts';
+      frame.srcdoc = html;
+      document.body.appendChild(frame);
+    },
+    await readFile('figma-plugin/ui.html', 'utf8'),
+  );
+  const [panel] = bridge.childFrames();
+  await panel.locator('#pair svg').waitFor({ state: 'attached' });
+  // Record the arrival of each event after the plugin's listener has run.
+  await panel.evaluate(() => {
+    window.addEventListener('message', (event) => {
+      window.lastVersion = event.data?.pluginMessage?.version;
+    });
+  });
+  async function check(sender, version, expected) {
+    await sender.evaluate((version) => {
+      window.top.frames[0].frames[0].postMessage(
+        { pluginMessage: { type: 'init', version, classes: [] } },
+        '*',
+      );
+    }, version);
+    await panel.waitForFunction((v) => window.lastVersion === v, version);
+    assert.equal(await panel.locator('#version').textContent(), expected);
+  }
+  await check(bridge, '7.0.1', '7.0');
+  await check(sibling, '7.1.1', '7.0');
+  await check(host, '7.2.1', trusted ? '7.2' : '7.0');
+  await host.close();
+}
+
 try {
+  await desktopBridge('https://www.figma.com/', true);
+  await desktopBridge('https://www.figma.com.invalid/', false);
   const page = await browser.newPage({ viewport: { width: 1040, height: 684 }, acceptDownloads: true });
   page.setDefaultTimeout(5000);
   const errors = [],

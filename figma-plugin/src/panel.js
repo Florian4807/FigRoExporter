@@ -11,7 +11,10 @@ configureSize();
 top();
 
 window.addEventListener('message', (event) => {
-  if (event.source !== parent) return;
+  // Desktop nests the plugin in a bridge iframe. Replies come directly
+  // from the Figma editor above that bridge, not necessarily from parent.
+  const editor = event.source === window.top && event.origin === 'https://www.figma.com';
+  if (event.source !== parent && !editor) return;
   const msg = event.data?.pluginMessage;
   if (!msg) return;
   switch (msg.type) {

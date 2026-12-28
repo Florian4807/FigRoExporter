@@ -15,6 +15,6 @@
     "devAllowedDomains": [
       "http://localhost:34892"
     ],
-    "reasoning": "Optional Studio pairing and Roblox sign-in, plus image uploads to the selected Roblox owner via FigRo Connect."
+    "reasoning": "FigRo Connect handles optional Studio pairing, Roblox sign-in and image uploads to the owner you select."
   }
 }

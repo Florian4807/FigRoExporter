@@ -1,9 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { config, resolveConfig } from '../scripts/config.mjs';
 const read = (path) => readFile(path, 'utf8');
+
+test('a repeat build leaves files watched by Figma desktop untouched', async () => {
+  const times = () =>
+    Promise.all(
+      ['manifest.json', 'code.js', 'ui.html'].map(async (name) => {
+        const file = await stat('figma-plugin/' + name, { bigint: true });
+        return [file.ino, file.mtimeNs];
+      }),
+    );
+  const before = await times();
+  const build = spawnSync(process.execPath, ['scripts/build.mjs', 'figma'], { windowsHide: true });
+  assert.equal(build.status, 0, build.stderr?.toString());
+  assert.deepEqual(await times(), before);
+});
 
 test('deployment is derived from one origin and explicit plugin ID', () => {
   assert.equal(resolveConfig({}).origin, 'http://localhost:' + config.localPort);

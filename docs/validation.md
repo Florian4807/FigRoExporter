@@ -18,7 +18,7 @@ The GitHub Actions workflow runs on a pull request to main, a version tag or a m
 ## What automated checks cover
 
 - The Figma tests execute the compiled sandbox with simulated document, selection, rendering and storage APIs. They check pinned roots, layer names, manual references, account and owner changes, offline exports, upload failure recovery and image reuse.
-- The browser check drives the compiled HTML and sandbox in Chromium while blocking external requests. The host supplies the sample preview and simulated Roblox responses. It exercises three widths, copy, file, image manager, ZIP, pairing and group confirmation.
+- The browser check drives the compiled HTML and sandbox in Chromium while blocking external requests. It checks replies through a nested Figma desktop bridge and rejects unrelated senders. The host supplies the sample preview and simulated Roblox responses. It exercises three widths, copy, file, image manager, ZIP, pairing and group confirmation.
 - Service tests use real loopback HTTP with fake upstream responses. They check pairing expiry, one-use tickets, owner routing, denial, error redaction and shared-store operations.
 - The Luau tests compile the distributed plugin and exercise the importer with Roblox datatypes through Lune. They check validation, stable identity, protected edits, history cancellation, legacy metadata migration, matching selected decals and sample reloads.
 - The transfer test sends six layouts from the compiled Figma sandbox through local Connect to the Luau receiver and planner. It checks that revised shop artwork and prices preserve a wired button, local position and caption. It reorders 30 inventory cards, keeps one removed card and a local child, and verifies that repeated art uploads once per owner. A simulated group upload failure blocks delivery until retry, which sends only the failed image to the simulated asset service.
@@ -32,7 +32,17 @@ Tested the FigRo 2.0.0 local import engine in Studio Edit mode on temporary copi
 - With a renamed Buy button, an attached LocalScript and a locally edited caption, the update applied three properties. Undo restored the price to 400 and Redo returned it to 325. After saving and reopening, the script, button name and caption remained, and the same revision proposed zero writes.
 - Redrawing Buy with the same name and moving a locally deleted Buy under a new parent each stopped the import before any writes.
 
-These checks ran the generated import code directly. The desktop Figma UI, Studio dock, live plugin pairing and Roblox uploads still need separate checks.
+### Live plugin transfer on 28 December 2026
+
+Used the development manifest in Figma desktop, a local copy of that Studio importer, a blank test place and FigRo Connect on the same Windows computer. The first pass exposed two issues. A rebuild could briefly leave the watched manifest empty. Desktop sandbox replies came from the Figma editor above the bridge iframe. Both fixes are covered by regression tests.
+
+1. Created an editable Item shop on the canvas. The corrected panel opened on the selected frame with 103 editable layers, no images and no reported issues.
+2. Paired through the Studio toolbar and the Figma plugin. **Send to Studio** proposed 194 objects. StarterGui stayed empty until **Create**.
+3. Renamed the tonic button to PurchaseTonic, edited the caption, added an object reference, input binding and a test LocalScript. Clicking the button in Play mode displayed the original price of 400.
+4. Edited the original Price layer in Figma to 325. The pinned export still included the entire shop. The Studio dock proposed one change and two kept edits. After **Update**, the same button, script, binding, reference, Studio name and custom caption remained. Clicking in Play mode displayed 325.
+5. Sent the identical frame again. The review showed zero additions, zero updates and two kept edits. Saved the local test place.
+
+The 2.0 shop fit the desktop, phone and tablet viewports without clipped text. The default jump control overlapped the rightmost purchase button on small phones and tablets. This was a layout issue in the sample. The test did not use real purchases, upload any Roblox assets or publish a place. Upload tests used simulated upstream responses.
 
 ## Before public release
 
