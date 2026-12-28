@@ -1,2 +1,10 @@
-backend/.env
+# Local credentials
+key.md
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
 node_modules/
