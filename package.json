@@ -1,6 +1,6 @@
 {
   "name": "figro",
-  "version": "2.1.0-rc.5",
+  "version": "2.1.0-rc.6",
   "private": true,
   "type": "module",
   "engines": {

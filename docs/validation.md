@@ -108,6 +108,12 @@ Tested 2.1.0-rc.5 in an isolated place. The first build displayed a linked image
 - Returning to image matching at 176 px kept the partial ID and restored the exact scroll offset. The built-in shop opened from review with 218 objects including the screen. **Back** returned to review without applying.
 - Opened the [bundled artwork example](../samples/layouts/Quest%20badges.figro.zip) with the Studio file picker. The [preview](images/studio-preview.png) survived a resize down to 100 px and back to 818 px. The example uses the three original PNGs and thumbnails from the sample in Figma with a separate layout built from the public quest design. It contains no linked Roblox IDs.
 
+### Windows setup on 28 December 2026
+
+Tested the extracted Windows x64 package of 2.1.0-rc.6 with the supplied runtime. A temporary profile covered cancel, first installation, upgrade, restore in both directions, removal and recovery. Separate filesystem tests exercised changed inputs, a damaged backup, duplicate FigRo copies and redirected directories.
+
+With Studio closed, the launcher recognized an existing unversioned importer and saved its exact bytes outside the Plugins folder. Opened a local copy of the packaged Item shop. The **Plugins → FigRo** toolbar button launched 2.1.0-rc.6. Reviewing the original shop offered zero changes and **Preview** displayed the incoming design. The importer SHA-256 was `2a411ac7fb3fbc7db338a203106e06ae6eb23761e1e1547e7a9f50c48280b93e`. **R** restored the previous importer on disk with its original hash. The launcher now omits instructions for the latest preview when restoring an older build.
+
 ## Before public release
 
 Use private development files, an isolated Studio test place and authorized test accounts. Record the exact build and any issues. Keep credentials, pairing codes and design contents out of public test reports.

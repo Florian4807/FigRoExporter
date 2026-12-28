@@ -8,6 +8,10 @@ Design a screen in Figma, import it into Roblox Studio and update the same scree
 
 Open **START HERE.html** from an extracted release. It includes setup instructions, screenshots and a guided revision. The **Examples** folder includes two editable, script-free Studio places, three layouts and a ZIP with sample artwork. You can open the places without installing either plugin.
 
+On **Windows x64**, extract the entire Windows ZIP to a folder you plan to keep. Run **Set up FigRo for Studio.cmd**, check the proposed destination, then type **I** and press Enter. Restart Studio and open **Plugins → FigRo**. In Figma desktop, import **Figma/manifest.json** from the same folder through **Plugins → Development**. In the lightweight ZIP, follow the manual steps in **START HERE.html**.
+
+Setup verifies the importer and saves a copy of any previous version in `%LOCALAPPDATA%\FigRo\Studio backups`. To undo an update, run setup again and choose **R**. A restore is available only when the installed file matches the recorded replacement. **REMOVE** moves a matching installation into backups. Press Enter without typing to leave everything unchanged. You can still install manually if you use a custom Plugins folder.
+
 | Goal | How to get there |
 | --- | --- |
 | Try an example in Figma | Open FigRo with nothing selected and choose **Try sample shop** or **Daily quests**. Both are also in Help. |

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { config } from './config.mjs';
-import { archive, requirePlugin, sha256, title } from './archive.mjs';
+import { archive, read, requirePlugin, sha256, title } from './archive.mjs';
 const { unzipSync } = requirePlugin('fflate');
 if (!config.local) throw Error('A hosted build has no desktop service.');
 const version = '22.23.1';
@@ -49,4 +49,38 @@ files['Connect/Start FigRo.cmd'] = [
   '',
 ].join('\r\n');
 delete files['Connect/Start FigRo.command'];
+files['Studio/Setup.mjs'] =
+  (await read('scripts/studio-setup.mjs')) +
+  "\nawait runSetup('" +
+  sha256(files['Studio/FigRoImporter.lua']) +
+  "');\n";
+files['Set up FigRo for Studio.cmd'] = [
+  '@echo off',
+  'setlocal',
+  'pushd "%~dp0" || exit /b 1',
+  'set "NODE_OPTIONS="',
+  'set "NODE_PATH="',
+  'if not exist "Connect\\runtime\\node.exe" (',
+  '  echo Extract the whole Windows ZIP first. See START HERE.html for manual setup.',
+  '  pause',
+  '  popd',
+  '  exit /b 1',
+  ')',
+  '"Connect\\runtime\\node.exe" "Studio\\Setup.mjs"',
+  'set "status=%errorlevel%"',
+  'echo(',
+  'pause',
+  'popd',
+  'exit /b %status%',
+  '',
+].join('\r\n');
+files['START HERE.html'] = Buffer.from(files['START HERE.html'])
+  .toString('utf8')
+  .replace('<details id="manual-setup" open>', '<details id="manual-setup">')
+  .replace(
+    '<!-- studio-setup -->',
+    '<p>Open <b>Set up FigRo for Studio.cmd</b> in the extracted folder. Check the version and destination. Press <b>I</b>, then Enter to install. Restart Studio and open <b>Plugins → FigRo</b>.</p>' +
+      '<p>To undo an update, open setup again and choose <b>R</b>. To move a matching installation to backups, type <b>REMOVE</b>.</p>' +
+      '<p class="note">Backups stay in <code>%LOCALAPPDATA%\\FigRo\\Studio backups</code>. For manual recovery, close Studio and copy the desired .bak file to the Plugins folder as <code>FigRoImporter.lua</code>. Keep one active copy.</p>',
+  );
 await archive(title + '-Windows', files);

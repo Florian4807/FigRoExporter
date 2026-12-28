@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { once } from 'node:events';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { requirePlugin, sha256, title } from '../scripts/archive.mjs';
 import { config } from '../scripts/config.mjs';
 const { unzipSync } = requirePlugin('fflate');
@@ -13,6 +14,9 @@ const root = resolve('dist', name);
 const archive = await readFile(root + '.zip');
 assert.equal((await readFile(root + '.zip.sha256', 'utf8')).split(' ')[0], sha256(archive));
 const entries = unzipSync(archive);
+const windows = process.argv.includes('--windows');
+assert.equal(!!entries['Set up FigRo for Studio.cmd'], windows);
+assert.equal(!!entries['Studio/Setup.mjs'], windows);
 const sample = unzipSync(entries['Examples/Quest badges.figro.zip']);
 const badges = JSON.parse(Buffer.from(sample['Quest badges.figro.json']).toString('utf8'));
 assert.equal(badges.documentId, 'figro-sample-badges-v2');
@@ -28,6 +32,45 @@ for (const line of Buffer.from(entries['SHA256SUMS.txt']).toString().trim().spli
   const [sum, path] = line.split('  ');
   assert.equal(sum, sha256(entries[path]), path);
   assert.equal(sum, sha256(await readFile(resolve(root, path))), path);
+}
+if (windows && process.platform === 'win32') {
+  const profile = await mkdtemp(resolve(tmpdir(), 'FigRo setup test '));
+  try {
+    const plugins = resolve(profile, 'Roblox', 'Plugins');
+    const dest = resolve(plugins, 'FigRoImporter.lua');
+    const old = Buffer.from('-- FigRo 2.0.0 | earlier version\r\n');
+    const run = (input) => {
+      const proc = spawnSync(process.env.ComSpec, ['/d', '/c', 'Set up FigRo for Studio.cmd'], {
+        cwd: root,
+        windowsHide: true,
+        input: input + '\r\n',
+        timeout: 6000,
+        encoding: 'utf8',
+        env: { SystemRoot: process.env.SystemRoot, LOCALAPPDATA: profile },
+      });
+      if (proc.error) throw proc.error;
+      assert.equal(proc.status, 0, proc.stdout + proc.stderr);
+      return proc.stdout;
+    };
+    await mkdir(plugins, { recursive: true });
+    await writeFile(dest, old);
+    assert.match(run(''), /No changes made/);
+    assert.deepEqual(await readFile(dest), old);
+    assert.match(run('I'), /Installed .*verified/);
+    assert.equal(sha256(await readFile(dest)), sha256(entries['Studio/FigRoImporter.lua']));
+    const restored = run('r');
+    assert.match(restored, /Restored 2.0.0/);
+    assert.doesNotMatch(restored, /then Preview/);
+    assert.deepEqual(await readFile(dest), old);
+    assert.match(run('R'), /Restored .*verified/);
+    assert.match(run('REMOVE'), /Removed FigRo/);
+    assert.deepEqual(await readdir(plugins), []);
+    assert.match(run('R'), /Restored .*verified/);
+    assert.equal(sha256(await readFile(dest)), sha256(entries['Studio/FigRoImporter.lua']));
+    console.log('Packaged Windows launcher passed cancel, update, rollback, removal and recovery.');
+  } finally {
+    await rm(profile, { recursive: true, force: true });
+  }
 }
 const runtime =
   entries['Connect/runtime/node.exe'] && process.platform === 'win32'
@@ -87,6 +130,8 @@ try {
     return route.abort();
   });
   await page.goto(pathToFileURL(resolve(root, 'START HERE.html')).href);
+  assert.equal(await page.locator('#manual-setup').evaluate((el) => el.open), !windows);
+  assert.equal((await page.locator('#install').innerText()).includes('Set up FigRo for Studio.cmd'), windows);
   assert(!/<!-- transfer -->|\{\{/.test(await page.content()));
   const references = await page.evaluate(() =>
     [...document.querySelectorAll('img[src],a[href]')].map(
@@ -121,6 +166,8 @@ try {
     }
     if (width === 1250 || width === 375) {
       await page.locator('#try').screenshot({ path: 'test-results/guide-preview-' + width + '.png' });
+      if (windows)
+        await page.locator('#install').screenshot({ path: 'test-results/guide-install-' + width + '.png' });
       await page.locator('#update').screenshot({ path: 'test-results/guide-review-' + width + '.png' });
       await page.locator('#artwork').screenshot({ path: 'test-results/guide-artwork-' + width + '.png' });
       await page
