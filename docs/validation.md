@@ -22,6 +22,7 @@ The GitHub Actions workflow runs on a pull request to main, a version tag or a m
 - Service tests use real loopback HTTP with fake upstream responses. They check pairing expiry, one-use tickets, owner routing, denial, error redaction and shared-store operations.
 - The Luau tests compile the distributed plugin and exercise the importer with Roblox datatypes through Lune. They check validation, stable identity, protected edits, history cancellation, legacy metadata migration, matching selected decals and sample reloads.
 - The dock test drives the distributed review callbacks with simulated widget events and real Roblox datatypes. It covers widths of 388, 176 and 160 px, both theme callbacks, stale decisions, paste recovery and repeat imports. It checks control state and labels. Actual font rendering and mouse targeting require Studio.
+- The artwork check exports six layers sharing five PNGs, including duplicate names and a non-ASCII layout filename. It runs the built importer against the package, checks damaged and unsupported archives, and verifies that changing one image preserves the other matches through a serialized place reload. The dock checks include cancellation, pagination, invalid IDs and changes after review.
 - The transfer test sends six layouts from the compiled Figma sandbox through local Connect to the Luau receiver and planner. It checks that revised shop artwork and prices preserve a wired button, local position and caption. It reorders 30 inventory cards, keeps one removed card and a local child, and verifies that repeated art uploads once per owner. A simulated group upload failure blocks delivery until retry, which sends only the failed image to the simulated asset service.
 - Package tests verify the ZIP entries, launch the extracted services, send and collect a layout and load the offline guide at desktop and mobile widths.
 
@@ -68,7 +69,25 @@ The 2.1.0-rc.2 local plugin pair was tested with a fresh blank place, without Co
 
 Tested 2.1.0-rc.3 in the 388 px wide Studio dock, using a temporary local copy of the sample shop. Changing the Studio caption after selecting **Use Figma** invalidated that choice and stopped the first apply. Saving **Keep Studio** while skipping all three ordinary edits left the price at 400 and recorded just the caption choice. A later apply combined the three visual edits and a saved choice. Undo and Redo restored the price, colors and decision together.
 
-Reopened the saved place with the updated confirmation labels in importer `c2eedff6d71c9fdf95f666eb5eb6e929608eb2fd82d1b80017ce793f6d9cfe68`. The same revision offered zero changes and showed the local caption and renamed button under **Kept**. Sending the older design reopened the caption conflict. **Use Figma** applied all four changes, retaining the name, script, custom attribute and button reference. The new compact conflict controls still need a native visual check.
+Reopened the saved place with the updated confirmation labels in importer `c2eedff6d71c9fdf95f666eb5eb6e929608eb2fd82d1b80017ce793f6d9cfe68`. The same revision offered zero changes and showed the local caption and renamed button under **Kept**. Sending the older design reopened the caption conflict. **Use Figma** applied all four changes, retaining the name, script, custom attribute and button reference.
+
+In the [176 × 626 Studio dock](images/studio-compact.png), switching from **Use Figma** to **Keep Studio** updated the confirmation counts. Skipping the price, shrinking to 160 px and widening again preserved both choices. The first apply changed two colors and saved the caption choice. Only the price remained on the next review. After applying it, the renamed button retained its script, attribute and reference.
+
+### Daily quests artwork on 28 December 2026
+
+In Figma desktop with 2.1.0-rc.3, created a Daily quests sample and mapped three layers called Badge to ImageLabel. The pinned 760 × 456 frame exported a 10,663-byte layout and three distinct 116 × 116 PNGs. The colors, transparent corners and filename prefixes matched the pixels and file hashes. Figma displayed a sync warning. Only the local export was checked.
+
+Opening the extracted layout before matching images left StarterGui unchanged and reported only one missing badge. Using **Match selected decals** on a folder of three local test decals in reverse order, then reopening the file, offered 46 objects. **Create** assigned the correct test ID to each badge. Reopening proposed zero changes. The PNGs came from Figma. Roblox IDs were placeholders, so this test does not cover uploading, moderation or Roblox delivery.
+
+### Direct ZIP import on 28 December 2026
+
+Tested the 2.1.0-rc.4 candidate in Figma desktop and a blank local place. The [image matcher](images/studio-images.png) showed the three original colors and separate layer paths. Extracting the new ZIP yielded the same JSON and PNG bytes as rc.3. An older archive opened without thumbnails. A temporary ID was rejected. Matching a folder filled an empty field and kept a different typed ID.
+
+With importer `5c70b830993768ce6476529cb2a495974b39ced0459727418e4e21c2d313fbb7`, entered two test IDs, resized to 176 px and used **Find missing**. Studio scrolled to and focused the last field. The review listed 46 objects. **Create** added them and the place was saved with a test script, attribute and object reference on the second badge.
+
+Changed only the second badge from mint to coral in Figma and exported another ZIP. After restarting Studio and opening FigRo from the Plugins toolbar, two matches were ready. The new preview was coral. Entering the third ID proposed exactly one edit. Skipping preserved the old match. Applying the change, Undo and Redo switched the ID and its saved match together. The local script read the new ID in Play, and the reference and attribute survived. A misleading history-sync label when skipping was corrected afterward and is covered by a dock regression test.
+
+These checks used local placeholder IDs. They do not establish successful image delivery from Roblox, moderation, group permissions or production availability.
 
 ## Before public release
 

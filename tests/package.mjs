@@ -97,6 +97,7 @@ try {
   await page.screenshot({ path: 'test-results/guide.png' });
   assert.match(await page.locator('#update').innerText(), /Change sample in Figma/);
   assert.match(await page.locator('#conflicts').innerText(), /Keep Studio[\s\S]*Use Figma/);
+  assert.match(await page.locator('#artwork').innerText(), /Choose layout or ZIP[\s\S]*Review layout/);
   for (const width of [1250, 780, 375, 320]) {
     await page.setViewportSize({ width, height: 840 });
     for (const id of ['figma', 'studio']) {
@@ -109,6 +110,7 @@ try {
     if (width === 1250 || width === 375) {
       await page.locator('#try').screenshot({ path: 'test-results/guide-preview-' + width + '.png' });
       await page.locator('#update').screenshot({ path: 'test-results/guide-review-' + width + '.png' });
+      await page.locator('#artwork').screenshot({ path: 'test-results/guide-artwork-' + width + '.png' });
     }
   }
   assert.deepEqual(network, []);

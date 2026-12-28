@@ -6,7 +6,7 @@ Check Settings in the Figma plugin for the exact FigRo Connect address. The loca
 
 - Previewing, inspecting, assigning classes, creating samples and preparing offline ZIPs run within the Figma plugin. There is no external ZIP library download or automatic sign-in request.
 - On export, FigRo stores a non-secret document identifier in Figma plugin data. Class, Studio name and image overrides are stored on their layers. These values travel with the design according to Figma's own save and sharing behavior.
-- Copy and file exports that have no new uploads need no service. They include layer names, text, geometry, styles, source IDs, settings and image references. Packages may also contain PNG images. Consider these files and your clipboard private design material.
+- Copy and file exports that have no new uploads need no service. They include layer names, text, geometry, styles, source IDs, settings and image references. ZIP packages can contain PNG images and small thumbnails in the ZIP metadata. Consider these files and your clipboard private design material.
 - FigRo does not collect analytics. Recent activity is a short list in the panel for the current session.
 
 ## Optional pairing
@@ -25,6 +25,8 @@ The service queues one layout until pickup or expiry, up to five minutes. It rem
 
 ## Studio and removal
 
-The importer writes UI instances, a source identifier, stable layer IDs and a baseline of imported properties to the selected place. That baseline can include original text. These attributes may reach collaborators or players with the UI. Do not include confidential information. Keep the attributes if you want safe updates. Matching selected decals can query Roblox for their asset names. FigRo does not move them.
+The importer reads a selected ZIP in memory. Thumbnails appear in the dock and are discarded when you leave the image list. The Studio plugin does not upload your files. Matching selected decals can query Roblox for their asset names. FigRo leaves those objects in place.
+
+When you apply a layout, FigRo writes UI instances, a source identifier, stable layer IDs and a baseline of imported properties to the selected place. That baseline can include original text, PNG fingerprints and approved image IDs. These attributes may reach collaborators or players with the UI. Do not include confidential information. Keep the attributes if you want safe updates.
 
 Use Disconnect to end the current account session. Use Settings → Storage & document links → Forget all saved keys to remove saved keys and older profiles for this plugin ID on the current client. Clear image history separately. Keys saved under another development or published plugin ID must be cleared there. Delete exported files where you saved them. To invalidate access, revoke the key or application authorization with Roblox. Uninstalling the plugins does not delete design data or existing game UI.

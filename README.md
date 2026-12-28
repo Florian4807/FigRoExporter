@@ -16,7 +16,8 @@ Open **START HERE.html** from an extracted release. It includes setup instructio
 | Update an existing screen | Export the original frame again. Compare values under **Changes**, skip any you want to revisit, check **Kept**, then apply the selection. See [Reimport rules](REIMPORT.md). |
 | Resolve competing edits | When the same property changed on both sides, compare the two values. **Keep Studio** remembers your choice for this revision. **Use Figma** replaces it on apply. Leave it undecided to review it later. |
 | Send directly | Start FigRo Connect for the local edition. Choose **Pair with Figma** in Studio and **Pair Studio** in Figma. Enter the code, then **Export → Send to Studio**. |
-| Use images | Inspect **Images**, link existing Roblox IDs or connect an account with upload access. Confirm the user or group receiving new images. **Download package** saves PNGs for manual upload. |
+| Use images without a key | Choose **Download package** in Figma. Open the ZIP in Studio, match the images and review. You can also enter existing image IDs in Figma. |
+| Upload through FigRo | Connect an account with upload access. Confirm which user or group will own the new images. |
 
 Selecting or inspecting a child does not move the export root. To change screens, select another frame and choose **Use … as screen**. Class, name and image choices are stored as plugin data. The original Figma layer names remain intact.
 
@@ -39,6 +40,16 @@ Open a blank place and choose **Item shop** in the FigRo dock. Create the shop, 
 | ![FigRo review showing a price and color changes before applying them](docs/images/studio-review.png) | ![FigRo conflict review keeping the local caption for this version](docs/images/studio-conflict.png) |
 
 Names and locked properties stay protected. A saved Studio choice travels with the place. The same revision then shows that property under **Kept**. A later design change brings it back for review. If the place changes during review, FigRo clears conflict choices and asks you to check the new values before applying anything.
+
+### Match artwork in Studio
+
+In Figma, choose **Export → Download package**. In Studio, choose **Plugins → FigRo → Choose layout or ZIP** and open the original `.figro.zip`. FigRo displays the image previews and layer names before changing your place.
+
+Paste Roblox image IDs or select uploaded decals in Explorer and choose **Match selected decals**. If the artwork is new, extract the PNGs and upload them yourself with their filename prefixes intact. Choose **Review layout** to check the proposed changes.
+
+![Three identically named badges distinguished by their quest, color and filename in Studio](docs/images/studio-images.png)
+
+The saved screen remembers approved matches. Editing one PNG prompts for just the new artwork. [Read the ZIP limits and update rules](REIMPORT.md#matching-images).
 
 ### Installation from source
 

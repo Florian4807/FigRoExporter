@@ -20,6 +20,12 @@ end
 
 local function widget(class)
     local obj = { ClassName = class, children = {}, events = {}, MouseButton1Click = signal() }
+    obj.AbsolutePosition = roblox.Vector2.new()
+    obj.AbsoluteSize = roblox.Vector2.new(100, 36)
+    obj.AbsoluteWindowSize = roblox.Vector2.new(388, 509)
+    function obj:CaptureFocus()
+        self.focused = true
+    end
     function obj:GetPropertyChangedSignal(key)
         self.events[key] = self.events[key] or signal()
         return self.events[key]
@@ -67,7 +73,21 @@ env.VERSION = "test"
 env.IS_LOCAL = true
 env.SAMPLE_LAYOUTS = assert(source:match("local SAMPLE_LAYOUTS = %[%=%=%[(.-)%]%=%=%]"))
 env.StarterGui = roblox.Instance.new("StarterGui")
+env.pool = {}
+local chosen, selected = nil, {}
+env.Selection = {
+    Get = function()
+        return selected
+    end,
+}
+env.StudioService = {
+    PromptImportFileAsync = function(_, types)
+        assert(types[1] == "json" and types[2] == "zip")
+        return chosen
+    end,
+}
 env.RunService = {
+    Heartbeat = { Wait = function() end },
     IsRunning = function()
         return false
     end,
@@ -182,6 +202,115 @@ assert(get("Decision").Text:find("Undecided"))
 click("UseFigma1")
 click("Apply")
 assert(recordings == 4 and root.Caption.Text == "Fresh picks for your next run" and price.Text == "400")
+click("NextImport")
+click("Open")
+assert(not host:FindFirstChild("Notice", true))
+local function file(name, bytes, size)
+    chosen = {
+        Name = name,
+        Size = size or #bytes,
+        GetBinaryContents = function(self)
+            self.read = true
+            return bytes
+        end,
+        Destroy = function(self)
+            self.closed = true
+        end,
+    }
+    click("Open")
+    assert(chosen.closed)
+end
+file("large.zip", "", 70 * 1024 * 1024)
+assert(not chosen.read and get("Notice").Text:find("64 MB"))
+file("damaged.zip", "PK")
+assert(chosen.read and get("Notice").Text:find("original FigRo ZIP"))
+local layout = {
+    documentId = "art-test",
+    root = { id = "a", name = "Icons", type = "FRAME", width = 320, height = 240, children = {} },
+}
+local icons = layout.root.children
+for i = 1, 5 do
+    local hash = "fr" .. string.rep(tostring(i), 24)
+    icons[i] = {
+        id = "n" .. i,
+        name = "Badge" .. i,
+        type = "VECTOR",
+        isImage = true,
+        assetId = hash,
+        imageFileName = hash .. "__Badge.png",
+        width = 32,
+        height = 32,
+        children = {},
+    }
+end
+local function openImages()
+    file("Icons.figro.json", serde.encode("json", layout))
+end
+local function enter(i, text)
+    local field = get("ImageId" .. i)
+    field.Text = text
+    field.events.Text.fire()
+end
+openImages()
+assert(get("ImageCount").Text == "0 / 5 ready" and not env.StarterGui:FindFirstChild("Icons"))
+enter(1, "rbxtemp://101")
+assert(get("Status1").Text == "Invalid ID")
+click("ReviewImages")
+assert(get("ImageId1").focused)
+enter(1, "101")
+enter(2, "rbxassetid://102")
+resize(176)
+assert(get("ImageId1").Text == "101" and get("ImageId2").Text == "rbxassetid://102")
+resize(160)
+resize(388)
+controller.changeTheme(true)
+click("Match")
+assert(get("Notice").Text:find("Explorer"))
+for i = 3, 4 do
+    local d = roblox.Instance.new("Decal")
+    d.Name = icons[i].imageFileName
+    d.Texture = "rbxassetid://" .. (100 + i)
+    table.insert(selected, d)
+end
+click("Match")
+assert(get("ImageCount").Text == "4 / 5 ready" and get("ImageId3").Text == "103")
+click("ReviewImages")
+assert(get("ImageId5").focused and get("ImageId5").Text == "")
+enter(5, "105")
+click("Previous")
+assert(get("ImageCount").Text == "5 / 5 ready")
+click("ReviewImages")
+assert(recordings == 4 and get("Apply").Text == "Create Icons")
+click("Back")
+click("CancelImages")
+assert(not next(env.pool) and not env.StarterGui:FindFirstChild("Icons"))
+openImages()
+assert(get("ImageCount").Text == "0 / 5 ready")
+for i = 1, 4 do
+    enter(i, tostring(100 + i))
+end
+click("Next")
+enter(5, "105")
+click("ReviewImages")
+click("Apply")
+local art = env.StarterGui.Icons.Icons
+assert(recordings == 5 and art.Badge2.Image == "rbxassetid://102")
+click("NextImport")
+openImages()
+assert(get("Apply").Text == "Done" and get("Back").Text == "Images")
+click("Back")
+enter(2, "202")
+click("ReviewImages")
+assert(get("Apply").Text == "Apply 1 change")
+click("Toggle1")
+assert(get("Apply").Text == "Skip this update")
+click("Back")
+enter(2, "302")
+click("ReviewImages")
+assert(get("Notice").Text:find("changed") and get("Apply").Text == "Apply 1 change")
+click("Apply")
+assert(recordings == 6 and art.Badge2.Image == "rbxassetid://302")
+print("Dock matched paginated artwork, recovered after cancel, retained drafts and refreshed revised IDs")
 controller.destroy()
 assert(#host.children == 0)
 print("Dock callbacks passed conflict choices, stale edits, paste recovery, resizing, themes and repeat imports")

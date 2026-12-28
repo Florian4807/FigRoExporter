@@ -1,4 +1,4 @@
-import { strToU8, zipSync } from 'fflate';
+import { makePackage } from './package.mjs';
 import {
   $,
   all,
@@ -427,11 +427,30 @@ function confirmRevision(rootId) {
     send('revise-sample', { rootId, confirmed: true });
   };
 }
-function complete(msg) {
+async function complete(msg) {
+  const { action, json, rootName, fileName, images } = msg;
+  let archive;
+  if (action === 'zip') {
+    state.busy = true;
+    top();
+    show('working', 'Preparing package', '<p>Saving the layout and local image previews…</p>');
+    try {
+      archive = await makePackage(fileName, json, images);
+    } catch {
+      state.busy = false;
+      top();
+      show(
+        'failed',
+        'Could not prepare the package',
+        '<p>Try a smaller frame or fewer images.</p>' + button('retry', 'Try again'),
+      );
+      $('#retry').onclick = () => complete(msg);
+      return;
+    }
+  }
   state.busy = false;
   top();
   if (state.tab === 'images') changeTab('images');
-  const { action, json, rootName, fileName, images } = msg;
   const file = () => download(fileName + '.json', json, 'application/json');
   note(
     action === 'send' ? 'Layout queued for Studio' : action === 'zip' ? 'Package created' : 'Layout prepared',
@@ -439,18 +458,18 @@ function complete(msg) {
 
   try {
     if (action === 'zip') {
-      const contents = { [fileName + '.json']: strToU8(json) };
-      for (const [name, bytes] of Object.entries(images)) contents['images/' + name] = new Uint8Array(bytes);
-      const save = () => download(fileName + '.zip', zipSync(contents, { level: 0 }), 'application/zip');
+      const save = () => download(fileName + '.zip', archive, 'application/zip');
       save();
       show(
         'done',
         'Package ready',
-        '<p>Unzip the package. ' +
+        (archive.length > 64 * 1024 * 1024
+          ? '<p>This ZIP is over 64 MiB. Extract it and open the .figro.json file in <b>Studio → Plugins → FigRo</b>. '
+          : '<p>Open the ZIP in <b>Studio → Plugins → FigRo</b>. ') +
           (Object.keys(images).length
-            ? 'Upload the PNGs as Roblox images and keep the filename prefixes. Select the corresponding decals in Studio and choose <b>Match selected decals</b> in FigRo. '
-            : '') +
-          'Choose the included layout file in Studio to review the import.</p>' +
+            ? 'Paste existing Roblox image IDs or match selected decals. For new artwork, extract the PNGs and upload them to Roblox with the filename prefixes intact.'
+            : 'Review the layout before you apply it.') +
+          '</p><small>For older importers, extract the ZIP and open the .figro.json file.</small>' +
           button('again', 'Download again', 'soft') +
           button('done', 'Done'),
       );

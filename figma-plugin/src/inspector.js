@@ -150,11 +150,17 @@ export function thumb(id, bytes) {
 }
 function assets() {
   const list = state.layers.filter((n) => n.image);
+  const counts = new Map();
+  for (const item of list) counts.set(item.output, (counts.get(item.output) || 0) + 1);
   $('#images').innerHTML = list.length
     ? '<div class="stack"><div><h3>Images</h3><p>Select a layer to set an existing Roblox ID or change its class.</p></div><div>' +
       list
         .map((item) => {
           const info = state.assets.get(item.id);
+          const name =
+            counts.get(item.output) > 1 && item.parent
+              ? item.parent.output + ' / ' + item.output
+              : item.output;
           const status = item.asset ? 'Linked' : info?.state || 'Needs upload';
           const detail =
             item.asset ||
@@ -170,7 +176,7 @@ function assets() {
             '">' +
             (src ? '<img alt="" src="' + src + '">' : icon('image')) +
             '</div><div class="grow"><b class="wrap">' +
-            esc(item.output) +
+            esc(name) +
             '</b><p>' +
             esc(detail) +
             '</p></div><small class="' +

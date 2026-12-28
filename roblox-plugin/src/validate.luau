@@ -20,7 +20,7 @@ local function validateLayout(data)
     local function number(n)
         return type(n) == "number" and math.abs(n) <= 10000000
     end
-    local count, ids = 0, {}
+    local count, ids, imageKeys = 0, {}, {}
     local function visit(node, depth)
         count += 1
         assert(count <= MAX_NODES and depth <= 100, "Choose a smaller screen in Figma.")
@@ -52,6 +52,9 @@ local function validateLayout(data)
                     and (id:match("^rbxassetid://[1-9]%d*$") or id:match("^fr%x+$") or id:match("^%d+$")),
                 "Missing image for " .. node.name .. ". Choose a Roblox image ID in Figma or match a ZIP decal."
             )
+            if #id == 26 and id:match("^fr%x+$") then
+                imageKeys["layer:" .. node.id] = id
+            end
         end
         assert(
             number(node.width) and node.width >= 0 and number(node.height) and node.height >= 0,
@@ -84,5 +87,9 @@ local function validateLayout(data)
         end
     end
     visit(data.root, 0)
-    return count
+    assert(
+        type(data.documentId) == "string" and #data.documentId <= 160 and data.documentId:match("^[%w%-%_]+$"),
+        "Missing document ID. Re-export with the updated Figma plugin."
+    )
+    return count, imageKeys
 end

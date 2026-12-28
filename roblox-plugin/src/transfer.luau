@@ -134,7 +134,7 @@ local function decalKey(name)
     return clean:match("^(%d+)__")
 end
 
-local function matchSelected()
+local function matchSelected(wanted)
     local selected = Selection:Get()
     local candidates, seen, found = {}, {}, {}
     local function add(item)
@@ -173,7 +173,7 @@ local function matchSelected()
                     key = decalKey(info.Name)
                 end
             end
-            if key then
+            if key and (not wanted or wanted[key]) then
                 local asset = "rbxassetid://" .. image
                 assert(
                     not found[key] or found[key] == asset,
@@ -185,6 +185,10 @@ local function matchSelected()
                 found[key] = asset
             end
         end
+    end
+    if wanted then
+        assert(count > 0, "No decals match this layout. Keep the PNG filename prefixes or paste image IDs.")
+        return count, found
     end
     assert(count > 0, "No FigRo matches. Keep the original filename prefixes when uploading PNGs.")
     for key, asset in pairs(found) do

@@ -110,7 +110,14 @@ local function makePanel(host, light, active)
     local expanded, detailPage = "updates", 1
     local advanced, order = false, 0
     local panel, body, foot, paste, reviewButton, receiver
-    local render, review, reset, openFile, apply, showGuide
+    local render, review, reset, openFile, apply, showGuide, reviewArtwork
+    local thumbnails = {}
+    local function clearThumbnails()
+        for _, image in ipairs(thumbnails) do
+            image:Destroy()
+        end
+        table.clear(thumbnails)
+    end
     local samples
     local function nextOrder()
         order += 1
@@ -126,11 +133,11 @@ local function makePanel(host, light, active)
             LayoutOrder = nextOrder(),
         })
     end
-    local function card(parent, name)
+    local function card(parent, name, dense)
         local box = frame(parent, name, nil, colors.surface)
         corners(box, 10)
-        padding(box, 13, 12)
-        flow(box, 9)
+        padding(box, if dense then 10 else 13, if dense then 9 else 12)
+        flow(box, if dense then 7 else 9)
         return box
     end
     local function caption(parent, name, text, size, tint, bold, height)
@@ -291,7 +298,7 @@ local function makePanel(host, light, active)
         caption(
             box,
             "ZipHelp",
-            "For a ZIP, upload its PNGs to Roblox first. Keep the filename prefixes, select the decals in Explorer, then match them before opening the layout.",
+            "You can open a FigRo ZIP directly. To match decals in advance, select them in Explorer with their original filename prefixes.",
             13,
             colors.dim
         )
@@ -338,7 +345,7 @@ local function makePanel(host, light, active)
         showPairing()
         local box = card(body, "Manual")
         caption(box, "Title", "Open a layout", 16, colors.text, true)
-        button(box, "Open", "Choose .figro.json file", openFile)
+        button(box, "Open", if compact then "Open JSON or ZIP" else "Choose layout or ZIP", openFile)
         local pasteHeader = frame(box, "PasteHeader", 26)
         local pasteLabel = caption(
             pasteHeader,
@@ -581,6 +588,20 @@ local function makePanel(host, light, active)
         )
     end
 
+    local function pager(current, pages, change)
+        local line = row(body, "Pages")
+        local third = UDim2.new(1 / 3, -6, 0, 36)
+        button(line, "Previous", if compact then "Prev" else "Previous", function()
+            change(current - 1)
+        end, "normal", third, current <= 1)
+        local info = caption(line, "Index", current .. " / " .. pages, 13, colors.dim, false, 36)
+        info.Size = third
+        info.TextXAlignment = Enum.TextXAlignment.Center
+        button(line, "Next", "Next", function()
+            change(current + 1)
+        end, "normal", third, current >= pages)
+    end
+
     local function details(plan, selected, remembered, accepted)
         local counts = frame(body, "Sections", 36)
         flow(counts, 6, true)
@@ -647,19 +668,10 @@ local function makePanel(host, light, active)
         local pages = math.ceil(#list / pageSize)
         local first = (detailPage - 1) * pageSize + 1
         if pages > 1 then
-            local line = row(body, "Pages")
-            local third = UDim2.new(1 / 3, -6, 0, 36)
-            button(line, "Previous", if compact then "Prev" else "Previous", function()
-                detailPage -= 1
+            pager(detailPage, pages, function(n)
+                detailPage = n
                 render()
-            end, "normal", third, detailPage <= 1)
-            local info = caption(line, "Index", detailPage .. " / " .. pages, 13, colors.dim, false, 36)
-            info.Size = third
-            info.TextXAlignment = Enum.TextXAlignment.Center
-            button(line, "Next", "Next", function()
-                detailPage += 1
-                render()
-            end, "normal", third, detailPage >= pages)
+            end)
         end
         local box = if expanded == "additions" then card(body, "ChangeList") else body
         for i = first, math.min(#list, first + pageSize - 1) do
@@ -671,6 +683,197 @@ local function makePanel(host, light, active)
                 propertyRow(box, list[i], i)
             end
         end
+    end
+
+    local function previewIcon(parent, pixels, index)
+        local tile = frame(parent, "Thumbnail" .. index, 40, colors.field)
+        tile.Size = UDim2.fromOffset(40, 40)
+        corners(tile, 7)
+        if pixels then
+            -- Only the dock holds editable pixels. No temporary images enter the place.
+            local ok = pcall(function()
+                local image = game:GetService("AssetService"):CreateEditableImage({
+                    Size = Vector2.new(PREVIEW_SIDE, PREVIEW_SIDE),
+                })
+                assert(image)
+                table.insert(thumbnails, image)
+                image:WritePixelsBuffer(Vector2.zero, image.Size, buffer.fromstring(pixels))
+                create("ImageLabel", tile, "Artwork", {
+                    BackgroundTransparency = 1,
+                    Size = UDim2.fromScale(1, 1),
+                    ImageContent = Content.fromObject(image),
+                })
+            end)
+            if ok then
+                return
+            end
+        end
+        local number = caption(tile, "Index", tostring(index), 16, colors.accent, true, 40)
+        number.TextXAlignment = Enum.TextXAlignment.Center
+    end
+
+    local function artworkPage()
+        local art = pending.art
+        local total = #art.rows
+        local pageSize = 4
+        local top = frame(body, "ImageSummary")
+        flow(top, 4)
+        local heading = if compact then top else frame(top, "HeadingRow", 24)
+        local title = caption(heading, "Heading", "Match images", 20, colors.text, true)
+        local count = caption(heading, "ImageCount", "", 14, colors.dim, true)
+        if not compact then
+            title.Size = UDim2.new(1, -120, 0, 24)
+            count.Size = UDim2.fromOffset(120, 24)
+            count.Position = UDim2.new(1, -120, 0, 0)
+            count.TextXAlignment = Enum.TextXAlignment.Right
+        end
+        caption(top, "Screen", short(pending.data.root.name, 80), 13, colors.dim)
+        notice(body)
+        local action = frame(body, "ImageActions")
+        flow(action, 7)
+        caption(
+            action,
+            "Instructions",
+            "Paste Roblox image IDs or select uploaded decals in Explorer. No files are uploaded here.",
+            13,
+            colors.dim
+        )
+        button(action, "Match", if compact then "Match decals" else "Match selected decals", function()
+            busy = true
+            report("Checking selected decals…")
+            render()
+            local ok, result, tone = pcall(fillArtwork, art)
+            busy = false
+            if ok then
+                report(result, tone)
+            else
+                report(friendly(result), "danger")
+            end
+            render()
+        end)
+
+        local pages = math.ceil(total / pageSize)
+        if pages > 1 then
+            pager(art.page, pages, function(n)
+                art.page = n
+                report(nil)
+                render()
+            end)
+        end
+
+        local line = row(foot, "Actions")
+        local width = if compact then 46 else 76
+        button(line, "CancelImages", "Back", reset, "normal", UDim2.new(0, width, 0, 36))
+        local nextStep = button(line, "ReviewImages", "", function()
+            local bindings, _, first = artworkBindings(art)
+            if first then
+                art.page = math.ceil(first / pageSize)
+                report(nil)
+                render()
+                local list = body
+                local focus = list and list:FindFirstChild("ImageId" .. first, true)
+                if focus then
+                    task.defer(function()
+                        -- Wait for wrapping and AutomaticCanvasSize before scrolling.
+                        RunService.Heartbeat:Wait()
+                        if not list.Parent or not focus.Parent then
+                            return
+                        end
+                        local bottom = focus.AbsolutePosition.Y + focus.AbsoluteSize.Y + 14
+                        local delta = bottom - list.AbsolutePosition.Y - list.AbsoluteWindowSize.Y
+                        if delta > 0 then
+                            list.CanvasPosition = Vector2.new(0, list.CanvasPosition.Y + delta)
+                        end
+                        focus:CaptureFocus()
+                    end)
+                end
+                return
+            end
+            reviewArtwork(bindings)
+        end, "primary", UDim2.new(1, -width - 8, 0, 36))
+        local function progress()
+            local _, ready, first = artworkBindings(art)
+            count.Text = ready .. " / " .. total .. " ready"
+            count.TextColor3 = if first then colors.amber else colors.mint
+            nextStep.Text = if first then "Find missing" elseif compact then "Review" else "Review layout"
+            nextStep.BackgroundColor3 = if first then colors.field else colors.accent
+            nextStep.TextColor3 = if first then colors.text else colors.ink
+        end
+
+        local start = (art.page - 1) * pageSize + 1
+        for i = start, math.min(total, start + pageSize - 1) do
+            local entry = art.rows[i]
+            local box = card(body, "Asset" .. i, true)
+            local head = frame(box, "Identity")
+            if compact then
+                flow(head, 5)
+            end
+            previewIcon(head, entry.preview, i)
+            local info = frame(head, "Info")
+            if not compact then
+                info.Size = UDim2.new(1, -51, 0, 0)
+                info.Position = UDim2.fromOffset(51, 0)
+            end
+            flow(info, 2)
+            local path = short(entry.path, 100)
+            if entry.uses > 1 then
+                path ..= "  +" .. (entry.uses - 1)
+            end
+            local labels = if compact then info else frame(info, "Labels", 19)
+            local layer = caption(labels, "Layer", path, 14, colors.text, true, if compact then nil else 19)
+            local state = caption(labels, "Status" .. i, "", 13, colors.dim, false, if compact then nil else 19)
+            if not compact then
+                layer.Size = UDim2.new(1, -82, 0, 19)
+                state.Size = UDim2.fromOffset(78, 19)
+                state.Position = UDim2.new(1, -78, 0, 0)
+                state.TextXAlignment = Enum.TextXAlignment.Right
+            end
+            local filename = caption(info, "Filename", entry.file, 12, colors.dim)
+            filename.Font = Enum.Font.Code
+            local field = create("TextBox", box, "ImageId" .. i, {
+                LayoutOrder = nextOrder(),
+                Size = UDim2.new(1, 0, 0, 36),
+                Text = entry.text,
+                PlaceholderText = if compact then "Image ID" else "Roblox image ID",
+                PlaceholderColor3 = colors.dim,
+                ClearTextOnFocus = false,
+                MultiLine = false,
+                TextWrapped = false,
+                ClipsDescendants = true,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextSize = 14,
+                Font = Enum.Font.BuilderSans,
+                TextColor3 = colors.text,
+                BackgroundColor3 = colors.field,
+                BorderSizePixel = 0,
+                RichText = false,
+            })
+            corners(field, 7)
+            padding(field, 9, 0)
+            local function status()
+                if imageId(entry.text) then
+                    state.Text, state.TextColor3 = "ID ready", colors.mint
+                elseif entry.text:match("%S") then
+                    state.Text, state.TextColor3 = "Invalid ID", colors.danger
+                else
+                    state.Text, state.TextColor3 = "Needs an ID", colors.amber
+                end
+            end
+            status()
+            field:GetPropertyChangedSignal("Text"):Connect(function()
+                entry.text = field.Text
+                if statusText then
+                    report(nil)
+                    local message = body:FindFirstChild("Notice")
+                    if message then
+                        message.Visible = false
+                    end
+                end
+                status()
+                progress()
+            end)
+        end
+        progress()
     end
 
     local function reviewPage()
@@ -696,7 +899,7 @@ local function makePanel(host, light, active)
         end
         details(plan, selected, remembered, accepted)
         local line = row(foot, "Actions")
-        local width = if compact then 46 else 76
+        local width = if compact then (if pending.art then 56 else 46) else 76
         local label = confirmationLabel(plan, total, remembered)
         if compact then
             if not plan.target then
@@ -711,7 +914,15 @@ local function makePanel(host, light, active)
                 label = "Sync history"
             end
         end
-        button(line, "Back", "Back", reset, "normal", UDim2.new(0, width, 0, 36))
+        button(line, "Back", if pending.art then "Images" else "Back", function()
+            if pending.art then
+                page = "artwork"
+                report(nil)
+                render()
+            else
+                reset()
+            end
+        end, "normal", UDim2.new(0, width, 0, 36))
         button(line, "Apply", label, apply, "primary", UDim2.new(1, -width - 8, 0, 36))
     end
 
@@ -781,6 +992,13 @@ local function makePanel(host, light, active)
         )
         caption(
             box,
+            "Artwork",
+            "For a ZIP, choose the original package. Paste Roblox image IDs or match decals in Explorer. Extract the PNGs if you need to upload new images yourself. FigRo never uploads from Studio.",
+            14,
+            colors.dim
+        )
+        caption(
+            box,
             "Step3",
             "3   Review the destination and changes. Apply only when you recognize the design.",
             14,
@@ -827,6 +1045,7 @@ local function makePanel(host, light, active)
         compact = mode == "compact"
         if panel then
             panel:Destroy()
+            clearThumbnails()
         end
         order, paste, reviewButton = 0, nil, nil
         panel = frame(host, "FigRo", 0, colors.base)
@@ -874,7 +1093,9 @@ local function makePanel(host, light, active)
         foot = frame(panel, "Footer", 62, colors.surface)
         foot.Position = UDim2.new(0, 0, 1, -62)
         padding(foot, if compact then 8 else 14, 13)
-        if page == "review" then
+        if page == "artwork" then
+            artworkPage()
+        elseif page == "review" then
             reviewPage()
         elseif page == "done" then
             success()
@@ -910,7 +1131,39 @@ local function makePanel(host, light, active)
             else "notes"
         detailPage = 1
     end
-    review = function(input, from)
+    local function showPlan(plan, changed)
+        page, pending.plan = "review", plan
+        report(nil)
+        firstSection(plan)
+        if changed then
+            report("The layout or place changed. Check the new review before applying.", "amber")
+        elseif #plan.changes == 0 and #plan.conflicts == 0 then
+            report(
+                if #plan.notes > 0
+                    then "No automatic changes. Review the items kept in Studio."
+                    else "This screen is up to date.",
+                "mint"
+            )
+        end
+        render()
+    end
+    reviewArtwork = function(bindings)
+        local ok, plan = pcall(planImport, pending.data, nil, nil, bindings)
+        if not ok then
+            report(friendly(plan), "danger")
+            render()
+            return
+        end
+        local changed = pending.plan and not sameReview(pending.plan, plan)
+        if changed then
+            table.clear(pending.decisions)
+            table.clear(pending.skipped)
+            table.clear(pending.expanded)
+        end
+        pending.bindings = bindings
+        showPlan(plan, changed)
+    end
+    review = function(input, from, archive)
         if busy then
             return
         end
@@ -918,7 +1171,7 @@ local function makePanel(host, light, active)
         local ok, result = pcall(function()
             local data = input
             if type(input) == "string" then
-                assert(#input <= 16 * 1024 * 1024, "This layout is over 16 MB. Export a smaller frame.")
+                assert(#input <= MAX_LAYOUT, "This layout is over 16 MB. Export a smaller frame.")
                 local decoded
                 decoded, data = pcall(HttpService.JSONDecode, HttpService, (input:gsub("^\239\187\191", "")))
                 assert(
@@ -926,9 +1179,17 @@ local function makePanel(host, light, active)
                     "This layout looks incomplete. Choose the downloaded JSON file or copy the full layout again."
                 )
             end
+            local art = collectArtwork(data, archive)
+            local bindings, missing
+            if art then
+                local _
+                bindings, _, missing = artworkBindings(art)
+            end
             return {
                 data = data,
-                plan = planImport(data),
+                art = art,
+                bindings = bindings,
+                plan = if missing then nil else planImport(data, nil, nil, bindings),
                 from = from,
                 skipped = {},
                 decisions = {},
@@ -941,34 +1202,24 @@ local function makePanel(host, light, active)
             render()
             return
         end
-        page, pending = "review", result
-        report(nil)
-        firstSection(pending.plan)
-        if #pending.plan.changes == 0 and #pending.plan.conflicts == 0 then
-            report(
-                if #pending.plan.notes > 0
-                    then "No automatic changes. Review the items kept in Studio."
-                    else "This screen is up to date.",
-                "mint"
-            )
+        pending = result
+        if pending.plan then
+            showPlan(pending.plan)
+        else
+            page = "artwork"
+            report(nil)
+            render()
         end
-        render()
     end
     openFile = function()
         busy = true
-        local ok, input = pcall(function()
-            local file = StudioService:PromptImportFileAsync({ "json" })
-            if not file then
-                return nil
-            end
-            return file:GetBinaryContents()
-        end)
+        local ok, input, archive = pcall(chooseLayout)
         busy = false
         if not ok then
-            report("Could not open that file. Choose a .figro.json layout or paste it here.", "danger")
+            report(friendly(input), "danger")
             render()
         elseif input then
-            review(input, "File")
+            review(input, if archive then "ZIP" else "File", archive)
         end
     end
     apply = function()
@@ -982,11 +1233,13 @@ local function makePanel(host, light, active)
         end
         busy = true
         local ok, result = pcall(function()
-            local fresh = planImport(pending.data, pending.skipped, pending.decisions)
+            local fresh = planImport(pending.data, pending.skipped, pending.decisions, pending.bindings)
             if not sameReview(pending.plan, fresh) then
                 local hadChoices = next(pending.decisions) ~= nil
                 table.clear(pending.decisions)
-                pending.plan = if hadChoices then planImport(pending.data, pending.skipped) else fresh
+                pending.plan = if hadChoices
+                    then planImport(pending.data, pending.skipped, nil, pending.bindings)
+                    else fresh
                 firstSection(pending.plan)
                 pending.refreshed = true
                 table.clear(pending.expanded)
@@ -1065,6 +1318,7 @@ local function makePanel(host, light, active)
             resize:Disconnect()
             receiver.dispose()
             panel:Destroy()
+            clearThumbnails()
         end,
     }
 end

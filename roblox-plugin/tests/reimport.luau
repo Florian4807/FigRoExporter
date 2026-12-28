@@ -125,7 +125,7 @@ apply(plan(data)) -- Restore the original layout order as well.
 image.assetId = ""
 blocked("Missing image")
 image.assetId = "000"
-blocked("Load the ZIP decal")
+blocked("Match the image")
 pool["000"] = "rbxassetid://111"
 assert(#plan(data).changes == 0)
 image.assetId = "rbxassetid://111"

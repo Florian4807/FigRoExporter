@@ -470,6 +470,48 @@
           </figure>
         </div>
       </section>
+      <section id="artwork">
+        <div class="split walkthrough">
+          <div>
+            <h2>Match images without a key</h2>
+            <p>
+              Three badges can have the same name. Use the preview, layer path and filename to pick the right
+              image for each quest.
+            </p>
+            <ol>
+              <li>
+                In Figma, choose <b>Export → Download package</b>. In Studio, open the original ZIP with
+                <b>Choose layout or ZIP</b>.
+              </li>
+              <li>
+                Paste an existing Roblox image ID for each PNG. For new images, extract the PNGs and upload
+                them through Roblox with the filename prefixes intact. Select the uploaded decals in Explorer
+                and choose <b>Match selected decals</b>.
+              </li>
+              <li>
+                Choose <b>Find missing</b> to go to the next field. Once every image has an ID, choose
+                <b>Review layout</b> and check the proposed import.
+              </li>
+            </ol>
+            <p>
+              Save the place. On the next import of this frame, only changed or new artwork needs matching.
+            </p>
+            <p class="note">
+              These previews come from Figma. Check that Roblox can display each asset in Play mode. The
+              Studio importer never uploads your files.
+            </p>
+          </div>
+          <figure class="review">
+            <a href="Examples/studio-images.png"
+              ><img
+                loading="lazy"
+                src="Examples/studio-images.png"
+                alt="FigRo showing three Badge layers with yellow, mint and lavender previews in Studio"
+            /></a>
+            <figcaption>Each original PNG has its own field, even when layer names repeat.</figcaption>
+          </figure>
+        </div>
+      </section>
       <section id="studio-only">
         <div class="split">
           <div>
@@ -523,11 +565,11 @@
           </p>
         </details>
         <details>
-          <summary>How do I use a ZIP without a key?</summary>
+          <summary>Why won't my ZIP open?</summary>
           <p>
-            Unzip it, upload the PNGs to Roblox while keeping the full filenames, then select their decals in
-            Explorer. Choose <b>More import tools → Match selected decals</b>. Open the included layout. You
-            can also set an existing image ID on a layer in Figma and export again.
+            Use the original <code>.figro.zip</code> from Figma. For a repacked ZIP or one over 64 MiB,
+            extract it and open the included <code>.figro.json</code> file. JSON imports use numbered tiles in
+            place of image previews. If the JSON alone exceeds 16 MiB, export a smaller frame.
           </p>
         </details>
         <details>

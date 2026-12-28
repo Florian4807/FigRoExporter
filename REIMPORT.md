@@ -5,10 +5,21 @@ Start with a copy of your place. Use both plugins from the same build. Stop Play
 ## First import
 
 1. Select the frame in Figma. FigRo pins that screen while you inspect layers. To switch, select another frame and choose **Use … as screen**.
-2. Choose **Export**. Copy a layout, open a layout file, send through a paired session or download a ZIP. For a ZIP, upload its images first, then use **More import tools → Match selected decals** in Studio. Preserve the filename prefixes.
+2. Choose **Export**. Copy a layout, open a layout file, send through a paired session or download a ZIP. Use **Choose layout or ZIP** in Studio for either file type.
 3. In Studio, check the target in **StarterGui** and the proposed objects. Choose **Create**. Save your place.
 
 The source is the Figma document ID and root layer ID. Each generated object has a stable FigRoId and a baseline called FigRoBase. Keep these attributes. The importer builds UI and never imports executable code from the design.
+
+## Matching images
+
+Open the original `.figro.zip` in FigRo for Studio. The importer reads it in memory and leaves the files on disk untouched. Each distinct PNG needs a Roblox image ID. A single match can serve multiple layers. Preview thumbnails come from the Figma export. They cannot confirm whether Roblox will display the asset.
+
+- Paste a numeric image ID or `rbxassetid://` followed by the ID. Choose **Find missing** to focus the next empty or invalid field.
+- For new artwork, extract the PNGs and upload them to the intended owner through Roblox. Keep the filename prefixes. Select the corresponding decals or their folder in Explorer and choose **Match selected decals**. A match fills blank fields only. Clear an existing ID first if you want to replace it.
+- Choose **Review layout**. The **Images** button takes you back to the matches. If you change a match after reviewing, check the new review again. Your place changes only when you confirm.
+- The imported screen remembers the PNG fingerprint and the last accepted design ID. Later imports of that same frame reuse the match, even after you reopen Studio. A different PNG needs its own match. Skipping the change retains the original association. You can review local image edits under **Kept** or **Conflicts**.
+
+Studio accepts original uncompressed FigRo packages up to 64 MiB and layouts up to 16 MiB. For larger or repacked archives, extract the ZIP yourself and open the included `.figro.json`. Older packages and extracted JSON work without thumbnails. The exporter prepares previews for up to 128 unique PNGs as time permits. Numbered tiles appear where previews are unavailable.
 
 ## Second import
 

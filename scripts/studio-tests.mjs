@@ -58,4 +58,5 @@ function invoke(program, args) {
 for (const script of ['reimport', 'layouts', 'dock'])
   invoke(lune, ['run', 'roblox-plugin/tests/' + script + '.luau']);
 invoke(process.execPath, ['tests/transfer.mjs']);
+invoke(process.execPath, ['tests/artwork.mjs']);
 invoke(lune, ['run', 'scripts/examples.luau']);

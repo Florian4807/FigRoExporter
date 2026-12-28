@@ -196,7 +196,21 @@ try {
   assert(JSON.stringify(layout).includes('"name":"Confirm"'));
   await click('#done');
   const root = h.page.children[0];
-  root.appendChild(imageNode('500:1', 'Shop icon', 7));
+  const icon = imageNode('500:1', 'Shop icon', 7);
+  const png = Buffer.from(
+    await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 80;
+      canvas.height = 40;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ff9972';
+      ctx.fillRect(0, 0, 80, 40);
+      return canvas.toDataURL().split(',')[1];
+    }),
+    'base64',
+  );
+  icon.exportAsync = async () => new Uint8Array(png);
+  root.appendChild(icon);
   await h.message('refresh');
   await chain;
   await click('#tab-images');
@@ -209,9 +223,24 @@ try {
   await click('#zip');
   const zip = await nextDownload;
   assert.equal(zip.suggestedFilename(), 'Item shop.figro.zip');
-  const archive = unzipSync(await readFile(await zip.path()));
+  const raw = await readFile(await zip.path());
+  const archive = unzipSync(raw);
   const packaged = JSON.parse(strFromU8(archive['Item shop.figro.json']));
-  assert(archive['images/' + packaged.imageOrder[0]].length);
+  const file = 'images/' + packaged.imageOrder[0];
+  assert.deepEqual(Buffer.from(archive[file]), png);
+  assert.equal(Object.keys(archive).length, 2);
+  const preview = raw.indexOf(file) + Buffer.byteLength(file);
+  assert.equal(raw.readUInt16LE(preview), 0x5246);
+  assert.equal(raw.readUInt16LE(preview + 2), 6401);
+  assert.equal(raw[preview + 4], 1);
+  const pixel = (x, y) =>
+    Array.from(raw.subarray(preview + 5 + 4 * (y * 40 + x), preview + 9 + 4 * (y * 40 + x)));
+  assert.deepEqual(pixel(20, 20), [255, 153, 114, 255]);
+  assert.deepEqual(pixel(20, 2), [0, 0, 0, 0]);
+  assert.match(await page.locator('#modal').textContent(), /Open the ZIP/);
+  const downloadAgain = page.waitForEvent('download');
+  await click('#again');
+  assert.deepEqual(await readFile(await (await downloadAgain).path()), raw);
   await click('#done');
   assert.equal(h.calls.length, 0);
   await click('#export');

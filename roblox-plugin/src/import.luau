@@ -352,7 +352,7 @@ local function hasTag(node, tagName)
     return false
 end
 
-local function buildUI(node, parentInstance, parentW, parentH, childIndex)
+local function buildUI(node, parentInstance, parentW, parentH, childIndex, bindings)
     local obj
     local baseOpacity = node.opacity or 1
 
@@ -445,8 +445,11 @@ local function buildUI(node, parentInstance, parentW, parentH, childIndex)
         if assetId:match("^rbxassetid://[1-9]%d*$") then
             obj.Image = assetId
         else
-            local texture = pool[assetId]
-            assert(texture and texture ~= "", "Load the ZIP decal for " .. node.name .. " before importing.")
+            local texture = (bindings or pool)[assetId]
+            assert(
+                texture and texture:match("^rbxassetid://[1-9]%d*$"),
+                "Match the image for " .. node.name .. " first."
+            )
             obj.Image = texture
         end
         -- Force images to have clear background, prioritize image content
@@ -662,7 +665,7 @@ local function buildUI(node, parentInstance, parentW, parentH, childIndex)
     -- Recurse children
     if node.children then
         for i, child in ipairs(node.children) do
-            buildUI(child, obj, node.width, node.height, i)
+            buildUI(child, obj, node.width, node.height, i, bindings)
         end
     end
 
@@ -803,14 +806,10 @@ local function upgradeBaseline(base, live, design, current, incoming)
     return true
 end
 
-local function stage(data)
-    validateLayout(data)
+local function stage(data, bindings)
+    local _, imageKeys = validateLayout(data)
     local root = data.root
     assert(type(root) == "table" and type(root.id) == "string", "Re-export the frame with FigRo.")
-    assert(
-        type(data.documentId) == "string" and #data.documentId <= 160 and data.documentId:match("^[%w%-%_]+$"),
-        "Missing document ID. Re-export with the updated Figma plugin."
-    )
     local w, h = data.rootWidth or root.width, data.rootHeight or root.height
     assert(w > 0 and h > 0 and w < math.huge and h < math.huge, "Invalid screen size.")
     positionMode = data.positionMode or "scale"
@@ -821,7 +820,7 @@ local function stage(data)
     screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     screen:SetAttribute("FigRoSource", data.documentId .. "/" .. root.id)
     screen:SetAttribute("FigRoId", "screen")
-    local frame = buildUI(root, screen, w, h, nil)
+    local frame = buildUI(root, screen, w, h, nil, bindings)
     frame.Size = if positionMode == "offset" then UDim2.fromOffset(w, h) else UDim2.fromScale(1, 1)
     frame.AnchorPoint = Vector2.new(0.5, 0.5)
     frame.Position = UDim2.fromScale(0.5, 0.5)
@@ -830,12 +829,12 @@ local function stage(data)
     arc.AspectType = Enum.AspectType.FitWithinMaxSize
     arc.DominantAxis = Enum.DominantAxis.Width
     arc.Parent = frame
-    return screen
+    return screen, imageKeys
 end
 
 -- A generated modifier is identified by its owning layer and role. Studio-only
 -- children have no ID, so they never become part of an update by accident.
-local function indexTree(screen, incoming)
+local function indexTree(screen, incoming, imageKeys)
     local byId, ordered, observed = {}, {}, {}
     local function visit(obj, parentId)
         local id = obj:GetAttribute("FigRoId")
@@ -856,6 +855,7 @@ local function indexTree(screen, incoming)
                 index = if incoming then #ordered else nil,
                 history = obj:GetAttribute("FigRoBase"),
                 locked = obj:GetAttribute("FigRoLocked"),
+                imageKey = imageKeys and imageKeys[id],
                 fields = snapshot(obj),
             }
         end
@@ -864,6 +864,7 @@ local function indexTree(screen, incoming)
         end
         if incoming then
             local base = table.clone(observed[id].fields)
+            base.imageKey = observed[id].imageKey
             base.format = 2
             -- Remember children separately from the live tree so a locally
             -- deleted control is not resurrected by the next design export.
@@ -953,9 +954,9 @@ end
 
 -- Decisions are supplied only by the Studio review, never by the layout.
 -- Leaving a conflict undecided keeps both the local value and its old baseline.
-local function planImport(data, skipped, decisions)
-    local staged = stage(data)
-    local incoming, ordered, source = indexTree(staged, true)
+local function planImport(data, skipped, decisions, bindings)
+    local staged, imageKeys = stage(data, bindings)
+    local incoming, ordered, source = indexTree(staged, true, imageKeys)
     local target = findScreen(staged)
     local plan = {
         staged = staged,
@@ -1022,6 +1023,7 @@ local function planImport(data, skipped, decisions)
             local base = history[live]
             local current, nextValues = studio[id].fields, source[id].fields
             local dirty = upgradeBaseline(base, live, design, current, nextValues)
+            local oldImage = base.Image
             local changed = false
             local function localEdit(field)
                 return current[field] ~= base[field] and current[field] ~= nextValues[field]
@@ -1110,6 +1112,17 @@ local function planImport(data, skipped, decisions)
                     end
                 end
             end
+            -- Save a PNG key only with the accepted design image. Deferred
+            -- or protected changes must keep their original association.
+            if nextValues.Image and base.Image == nextValues.Image then
+                local key = source[id].imageKey
+                if base.imageKey ~= key and (key or oldImage ~= base.Image) then
+                    base.imageKey = key
+                    -- Updating Image already writes its baseline. Only a
+                    -- metadata-only change should show a separate sync.
+                    dirty = dirty or oldImage == base.Image
+                end
+            end
             for _, child in ipairs(design:GetChildren()) do
                 local childId = child:GetAttribute("FigRoId")
                 if not base.children[childId] then
@@ -1192,6 +1205,7 @@ local function sameTree(a, b)
             or new.index ~= old.index
             or new.history ~= old.history
             or new.locked ~= old.locked
+            or new.imageKey ~= old.imageKey
             or not sameFields(old.fields, new.fields)
         then
             return false
