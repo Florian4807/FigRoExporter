@@ -533,7 +533,55 @@ local function makePanel(host, light, active)
         toggleAll.Position = UDim2.new(1, -width, 0, 0)
     end
 
-    local function details(plan, selected)
+    local function conflictRow(parent, item, index)
+        local choice = pending.decisions[item.key]
+        local tile = card(parent, "Conflict" .. index)
+        caption(tile, "Path", item.path, 13, colors.dim)
+        for _, row in ipairs(item.values) do
+            caption(tile, "Name", row.field, 15, colors.text, true)
+            compareValues(tile, row, choice == "figma", index)
+        end
+        local function choose(value)
+            return function()
+                pending.decisions[item.key] = if value == choice then nil else value
+                if pending.refreshed then
+                    pending.refreshed = nil
+                    report(nil)
+                end
+                render(true)
+            end
+        end
+        local line = if compact then tile else row(tile, "Decisions")
+        local size = if compact then nil else half
+        button(
+            line,
+            "KeepStudio" .. index,
+            "Keep Studio",
+            choose("studio"),
+            if choice == "studio" then "primary" else "normal",
+            size
+        )
+        button(
+            line,
+            "UseFigma" .. index,
+            "Use Figma",
+            choose("figma"),
+            if choice == "figma" then "primary" else "normal",
+            size
+        )
+        caption(
+            tile,
+            "Decision",
+            if choice == "studio"
+                then "Keep the current value and save this choice."
+                elseif choice == "figma" then "Replace the Studio value on apply."
+                else "Undecided. Keep the Studio value for now.",
+            13,
+            if choice == "figma" then colors.amber elseif choice then colors.mint else colors.dim
+        )
+    end
+
+    local function details(plan, selected, remembered, accepted)
         local counts = frame(body, "Sections", 36)
         flow(counts, 6, true)
         for _, entry in ipairs({ { "additions", "New" }, { "updates", "Changes" }, { "notes", "Kept" } }) do
@@ -547,6 +595,29 @@ local function makePanel(host, light, active)
                 render()
             end, if key == expanded then "primary" else "normal", UDim2.new(1 / 3, -4, 0, 36))
         end
+        if #plan.conflicts > 0 then
+            local undecided = #plan.conflicts - remembered - accepted
+            local title = if compact
+                then "Conflicts " .. #plan.conflicts
+                else quantity(#plan.conflicts, "conflict") .. "  ·  " .. (if undecided == 0
+                    then "All decided"
+                    else undecided .. " undecided")
+            button(body, "conflicts", title, function()
+                expanded = "conflicts"
+                detailPage = 1
+                render()
+            end, if expanded == "conflicts" then "primary" else "accent")
+            if expanded ~= "conflicts" and (accepted > 0 or remembered > 0) then
+                caption(
+                    body,
+                    "ConflictSummary",
+                    "Use Figma " .. accepted .. "  ·  Keep Studio " .. remembered,
+                    13,
+                    colors.amber,
+                    true
+                )
+            end
+        end
         local list = plan[expanded]
         if #list == 0 then
             local empty = {
@@ -559,12 +630,20 @@ local function makePanel(host, light, active)
         end
         if expanded == "updates" then
             choices(plan, selected)
+        elseif expanded == "conflicts" then
+            caption(
+                body,
+                "ConflictHelp",
+                "Both sides edited these values. Keep Studio saves your choice for this revision. Click again to decide later.",
+                13,
+                colors.dim
+            )
         elseif expanded == "notes" then
             caption(body, "Kept", "These stay as they are in Studio.", 14, colors.amber, true)
         else
             caption(body, "New", "These objects will be added together.", 14, colors.text, true)
         end
-        local pageSize = if expanded == "additions" then 24 else 8
+        local pageSize = if expanded == "additions" then 24 elseif expanded == "conflicts" then 4 else 8
         local pages = math.ceil(#list / pageSize)
         local first = (detailPage - 1) * pageSize + 1
         if pages > 1 then
@@ -586,6 +665,8 @@ local function makePanel(host, light, active)
         for i = first, math.min(#list, first + pageSize - 1) do
             if expanded == "additions" then
                 caption(box, "Detail" .. i, list[i], 13, colors.dim)
+            elseif expanded == "conflicts" then
+                conflictRow(box, list[i], i)
             else
                 propertyRow(box, list[i], i)
             end
@@ -597,12 +678,14 @@ local function makePanel(host, light, active)
         local name = (plan.target or plan.staged).Name
         notice(body)
         local selected = selectedCount(plan, pending.skipped)
+        local remembered, accepted, overrides = decisionCounts(plan, pending.decisions)
+        local total = selected + overrides
         local box = frame(body, "Destination")
         flow(box, 4)
         caption(box, "Screen", name, 21, colors.text, true)
         local action = if plan.target then "Update in StarterGui" else "Create in StarterGui"
         caption(box, "Path", pending.from .. "  /  " .. action, 13, colors.dim)
-        if selected == 0 and plan.historyOnly > 0 and plan.added == 0 then
+        if total == 0 and plan.historyOnly > 0 and plan.added == 0 and remembered == 0 then
             caption(
                 box,
                 "Sync",
@@ -611,15 +694,19 @@ local function makePanel(host, light, active)
                 colors.dim
             )
         end
-        details(plan, selected)
+        details(plan, selected, remembered, accepted)
         local line = row(foot, "Actions")
         local width = if compact then 46 else 76
-        local label = confirmationLabel(plan, selected)
+        local label = confirmationLabel(plan, total, remembered)
         if compact then
             if not plan.target then
                 label = "Create"
-            elseif plan.added + selected > 0 then
-                label = "Apply " .. (plan.added + selected)
+            elseif plan.added + total > 0 then
+                label = "Apply "
+                    .. (plan.added + total)
+                    .. (if remembered > 0 then "\nSave " .. remembered else "")
+            elseif remembered > 0 then
+                label = "Save " .. remembered
             elseif plan.historyOnly > 0 then
                 label = "Sync history"
             end
@@ -640,7 +727,7 @@ local function makePanel(host, light, active)
             caption(
                 box,
                 "Skipped",
-                "Skipped changes will be offered again the next time you import this design.",
+                "Skipped changes and undecided conflicts will be offered again the next time you import this design.",
                 13,
                 colors.dim
             )
@@ -703,6 +790,13 @@ local function makePanel(host, light, active)
             box,
             "Step4",
             "4   Send the same frame again. Skip any property you want to revisit later. Text and its markup mode stay together. Local edits under Kept stay in Studio.",
+            14,
+            colors.dim
+        )
+        caption(
+            box,
+            "Conflicts",
+            "If both sides edited a property, choose Keep Studio to remember your local value for this revision, or Use Figma to replace it on apply. Undecided conflicts stay in Studio and return next time.",
             14,
             colors.dim
         )
@@ -809,7 +903,11 @@ local function makePanel(host, light, active)
         render()
     end
     local function firstSection(plan)
-        expanded = if #plan.updates > 0 then "updates" elseif #plan.additions > 0 then "additions" else "notes"
+        expanded = if #plan.conflicts > 0
+            then "conflicts"
+            elseif #plan.updates > 0 then "updates"
+            elseif #plan.additions > 0 then "additions"
+            else "notes"
         detailPage = 1
     end
     review = function(input, from)
@@ -828,7 +926,14 @@ local function makePanel(host, light, active)
                     "This layout looks incomplete. Choose the downloaded JSON file or copy the full layout again."
                 )
             end
-            return { data = data, plan = planImport(data), from = from, skipped = {}, expanded = {} }
+            return {
+                data = data,
+                plan = planImport(data),
+                from = from,
+                skipped = {},
+                decisions = {},
+                expanded = {},
+            }
         end)
         busy = false
         if not ok then
@@ -839,7 +944,7 @@ local function makePanel(host, light, active)
         page, pending = "review", result
         report(nil)
         firstSection(pending.plan)
-        if #pending.plan.changes == 0 then
+        if #pending.plan.changes == 0 and #pending.plan.conflicts == 0 then
             report(
                 if #pending.plan.notes > 0
                     then "No automatic changes. Review the items kept in Studio."
@@ -877,21 +982,31 @@ local function makePanel(host, light, active)
         end
         busy = true
         local ok, result = pcall(function()
-            local fresh = planImport(pending.data, pending.skipped)
+            local fresh = planImport(pending.data, pending.skipped, pending.decisions)
             if not sameReview(pending.plan, fresh) then
-                pending.plan = fresh
-                firstSection(fresh)
+                local hadChoices = next(pending.decisions) ~= nil
+                table.clear(pending.decisions)
+                pending.plan = if hadChoices then planImport(pending.data, pending.skipped) else fresh
+                firstSection(pending.plan)
+                pending.refreshed = true
                 table.clear(pending.expanded)
-                report("The place changed during review. Check the refreshed list before you apply.", "amber")
+                report(
+                    if hadChoices
+                        then "The place changed. Conflict choices were cleared. Review the new values before applying."
+                        else "The place changed during review. Check the refreshed list before you apply.",
+                    "amber"
+                )
                 return
             end
             applyImport(fresh)
             local changed = #fresh.changes > 0
             local target = fresh.target or fresh.staged
             applied = {
-                title = if not changed and fresh.skipped > 0
-                    then "Update skipped"
+                title = if not changed and fresh.deferred > 0
+                    then "Studio values kept"
+                    elseif not changed and fresh.skipped > 0 then "Update skipped"
                     elseif not changed then "Up to date"
+                    elseif fresh.remembered > 0 and fresh.added + fresh.edited == 0 then "Choices saved"
                     elseif fresh.target then "Screen updated"
                     else "Screen created",
                 target = target,
@@ -902,7 +1017,7 @@ local function makePanel(host, light, active)
                     elseif pending.from == "Sample" and pending.data == samples["Item shop v2"] then "Item shop v2"
                     else nil,
                 changed = changed,
-                skipped = fresh.skipped,
+                skipped = fresh.skipped + fresh.deferred,
                 summary = importSummary(fresh),
             }
             if pending.from == "Clipboard" then

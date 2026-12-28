@@ -26,10 +26,10 @@ env.HttpService = {
         return serde.decode("json", value)
     end,
 }
-local plan, commit, match, same, snapshot, value, countSelected, confirm, summary = luau.load(
+local plan, commit, match, same, snapshot, value, countSelected, confirm, summary, counts = luau.load(
     "local positionMode\n"
         .. source:sub(start, stop - 1)
-        .. "\nreturn planImport,commitChanges,matchSelected,sameReview,snapshot,reviewValue,selectedCount,confirmationLabel,importSummary",
+        .. "\nreturn planImport,commitChanges,matchSelected,sameReview,snapshot,reviewValue,selectedCount,confirmationLabel,importSummary,decisionCounts",
     { environment = env, injectGlobals = true }
 )()
 local function fixture(name)
@@ -87,14 +87,40 @@ assert(same(nextPlan, plan(revision)))
 root.Caption.Text = "Local caption"
 local changed = plan(revision)
 assert(not same(nextPlan, changed))
-assert(#changed.notes == 1 and #changed.updates == changed.edited)
-assert(changed.notes[1].before == "Local caption" and changed.notes[1].after == "A new drop just landed!")
+assert(#changed.notes == 0 and #changed.updates == changed.edited and #changed.conflicts == 1)
+local conflict = changed.conflicts[1]
+assert(conflict.values[1].before == "Local caption" and conflict.values[1].after == "A new drop just landed!")
+assert(changed.deferred == 1 and changed.replaced == 0 and changed.remembered == 0)
+assert(summary(changed) == "3 changes applied  ·  1 conflict deferred")
+local studioChoice = { [conflict.key] = "studio" }
+local figmaChoice = { [conflict.key] = "figma" }
+local keep, replace, edits = counts(changed, figmaChoice)
+assert(keep == 0 and replace == 1 and edits == 1)
+assert(same(changed, plan(revision, nil, figmaChoice)))
+assert(confirm(changed, 3, 1) == "Apply 3  ·  Save 1 choice")
 root.Caption.Text = "Different caption"
 assert(not same(changed, plan(revision)), "Kept values can change even if paths and counts stay identical")
 root.Caption.Text = "Local caption"
 print("Review compares values, locks and linked instances independently of selections")
 commit(changed)
-assert(#plan(revision).changes == 0 and root.Caption.Text == "Local caption")
+local pending = plan(revision)
+assert(#pending.changes == 0 and root.Caption.Text == "Local caption")
+assert(#pending.conflicts == 1 and confirm(pending, 0, 0) == "Keep for now")
+local useDesign = plan(revision, nil, figmaChoice)
+assert(useDesign.edited == 1 and useDesign.replaced == 1 and useDesign.deferred == 0)
+root.Caption:SetAttribute("FigRoLocked", true)
+local protected = plan(revision, nil, figmaChoice)
+assert(not same(pending, protected) and #protected.conflicts == 0 and #protected.changes == 0)
+assert(#protected.notes == 1 and protected.notes[1].reason == "Protected")
+root.Caption:SetAttribute("FigRoLocked", nil)
+local saved = plan(revision, nil, studioChoice)
+assert(saved.edited == 0 and saved.remembered == 1 and saved.deferred == 0)
+assert(confirm(pending, 0, 1) == "Save 1 choice" and summary(saved):find("1 Studio choice saved"))
+commit(saved)
+local repeatSaved = plan(revision, nil, figmaChoice)
+assert(#repeatSaved.changes == 0 and #repeatSaved.conflicts == 0 and root.Caption.Text == "Local caption")
+assert(repeatSaved.notes[1].reason == "Local edit")
+print("Deferred and saved Studio choices, explicit Figma overrides and lock priority passed")
 assert(root["Speed tonic"].Buy.Price.Text == "325")
 local quests = fixture("Daily quests")
 quests.positionMode = "offset"

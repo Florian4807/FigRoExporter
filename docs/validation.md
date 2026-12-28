@@ -21,6 +21,7 @@ The GitHub Actions workflow runs on a pull request to main, a version tag or a m
 - The browser check drives the compiled HTML and sandbox in Chromium while blocking external requests. It checks replies through a nested Figma desktop bridge and rejects unrelated senders. The host supplies the sample preview and simulated Roblox responses. It exercises three widths, copy, file, image manager, ZIP, pairing and group confirmation.
 - Service tests use real loopback HTTP with fake upstream responses. They check pairing expiry, one-use tickets, owner routing, denial, error redaction and shared-store operations.
 - The Luau tests compile the distributed plugin and exercise the importer with Roblox datatypes through Lune. They check validation, stable identity, protected edits, history cancellation, legacy metadata migration, matching selected decals and sample reloads.
+- The dock test drives the distributed review callbacks with simulated widget events and real Roblox datatypes. It covers widths of 388, 176 and 160 px, both theme callbacks, stale decisions, paste recovery and repeat imports. It checks control state and labels. Actual font rendering and mouse targeting require Studio.
 - The transfer test sends six layouts from the compiled Figma sandbox through local Connect to the Luau receiver and planner. It checks that revised shop artwork and prices preserve a wired button, local position and caption. It reorders 30 inventory cards, keeps one removed card and a local child, and verifies that repeated art uploads once per owner. A simulated group upload failure blocks delivery until retry, which sends only the failed image to the simulated asset service.
 - Package tests verify the ZIP entries, launch the extracted services, send and collect a layout and load the offline guide at desktop and mobile widths.
 
@@ -62,6 +63,12 @@ The 2.1.0-rc.2 local plugin pair was tested with a fresh blank place, without Co
 2. **Copy for Studio** delivered a 34,328-byte layout. The dock listed 218 objects. StarterGui stayed empty until **Create**. Renamed the Speed tonic button to SelectTonic and attached a local test script, a custom attribute and an ObjectValue reference.
 3. **Try second import → Change sample in Figma** changed the caption, price and two accents. The new 34,284-byte layout proposed four edits and one kept name. Skipping the caption applied the two colors and price. The caption stayed unchanged. A broken paste produced a visible error and **Clear** removed the error and the draft. Repeating the valid paste offered just the skipped caption.
 4. Applied the caption and saved the place locally. One shop remained, with its original button, script, reference and attribute. Clicking it in Play displayed “Selected for 325”. The transferred shop passed the 30 landscape presets with a minimum side of 44.5 px and minimum control clearance of 12.3 px. The test script is separate from the distributed samples.
+
+### Competing edits on 28 December 2026
+
+Tested 2.1.0-rc.3 in the 388 px wide Studio dock, using a temporary local copy of the sample shop. Changing the Studio caption after selecting **Use Figma** invalidated that choice and stopped the first apply. Saving **Keep Studio** while skipping all three ordinary edits left the price at 400 and recorded just the caption choice. A later apply combined the three visual edits and a saved choice. Undo and Redo restored the price, colors and decision together.
+
+Reopened the saved place with the updated confirmation labels in importer `c2eedff6d71c9fdf95f666eb5eb6e929608eb2fd82d1b80017ce793f6d9cfe68`. The same revision offered zero changes and showed the local caption and renamed button under **Kept**. Sending the older design reopened the caption conflict. **Use Figma** applied all four changes, retaining the name, script, custom attribute and button reference. The new compact conflict controls still need a native visual check.
 
 ## Before public release
 

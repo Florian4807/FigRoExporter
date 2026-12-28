@@ -428,9 +428,45 @@
                 alt="Open Studio's change list with text, prices and color swatches at full size"
             /></a>
             <figcaption>
-              This example has a locally edited caption. Studio keeps it and offers the three remaining
+              This shop has a renamed button and a saved Studio caption. FigRo offers the three remaining
               changes.
             </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section id="conflicts">
+        <div class="split walkthrough">
+          <div>
+            <h2>When two people edit the same thing</h2>
+            <p>
+              Suppose you changed the caption in Studio and your designer changed it in Figma. Open
+              <b>Conflicts</b> to compare both versions.
+            </p>
+            <p>
+              <b>Keep Studio</b> preserves your caption and remembers the reviewed design when you apply. The
+              same revision will show your caption under <b>Kept</b>.
+            </p>
+            <p>
+              <b>Use Figma</b> replaces your caption when you apply. The next design edit can update it
+              normally.
+            </p>
+            <p>
+              <b>Decide later</b> by leaving the choice empty. The caption stays as it is, and the conflict
+              returns next time. Click an active choice again to clear it.
+            </p>
+            <p class="note">
+              A single Studio Undo reverts the import and its saved choices. If the place changes before you
+              apply, compare the refreshed values and make your choices again.
+            </p>
+          </div>
+          <figure class="review">
+            <a href="Examples/studio-conflict.png"
+              ><img
+                loading="lazy"
+                src="Examples/studio-conflict.png"
+                alt="Open a Studio conflict review showing the two captions and the selected Keep Studio option"
+            /></a>
+            <figcaption>Keep the welcome message and apply three other changes together.</figcaption>
           </figure>
         </div>
       </section>
@@ -504,8 +540,9 @@
         <details>
           <summary>Why is a change kept or blocked?</summary>
           <p>
-            Local edits, linked names and locked properties are protected. Moved layers, class changes and
-            duplicate IDs require review. <a href="Updates.txt">Read the full update rules</a>.
+            Studio-only edits, linked names and locked properties are protected. If both sides edited a
+            property, <a href="#conflicts">compare the values</a>. Moved layers, class changes and duplicate
+            IDs require review. <a href="Updates.txt">Read the full update rules</a>.
           </p>
         </details>
         <details>

@@ -12,20 +12,32 @@ The source is the Figma document ID and root layer ID. Each generated object has
 
 ## Second import
 
-Edit the original frame and export it again. Check the destination, then review the three lists.
+Edit the original frame and export it again. Check the destination, then review the lists.
 
 - **New** lists objects to add. New branches are added as a unit. Go back and edit your Figma export if you do not want them.
 - **Changes** shows the current Studio value and the proposed Figma value. In a narrow window the tab reads **Edits**. Choose **Skip** to defer a property, or **Include** to bring it back. **Skip all** and **Select all** cover every page of changes. Text and its rich-text mode stay together.
 - **Kept** shows Studio edits, protected properties and removed layers. These entries are read-only.
+- **Conflicts** appears when the same property has changed in both places. Review the current Studio value and the incoming Figma value together. For text, one choice covers the content and its rich-text mode.
 
 Apply the selected changes. Skipping a property leaves its previous import history intact. It will be offered again if the same change is still applicable next time. **Sync import history** can appear when values already match or older history needs upgrading. This only refreshes the link metadata.
 
-FigRo checks the linked objects, values and locks again just before applying. If the place changed, it refreshes the review and waits for you to confirm again. Studio Undo covers a completed import in one recording.
+FigRo checks the linked objects, values and locks again just before applying. If the place changed, it clears conflict choices, refreshes the review and waits for you to confirm again. Studio Undo covers a completed import and its saved choices in one recording.
+
+### Choose between competing edits
+
+If you changed a caption in Studio and the designer changed the same caption in Figma, you have three options.
+
+- **Leave undecided** to preserve the local caption and review both versions again next time. Click an active choice a second time to clear it. Skipping or selecting all ordinary changes leaves these decisions alone.
+- **Keep Studio** to preserve the local caption and acknowledge the incoming version. Choose **Save** or **Apply** to record the choice. Save the place to keep it across sessions. Importing the same design again lists the caption under **Kept**. A new design edit can reopen the conflict.
+- **Use Figma** to replace the local caption on apply. It will follow subsequent design changes unless someone edits it locally again.
+
+No bulk action approves replacing Studio edits. Linked names, locked objects, deletions and structural conflicts never offer a replacement button.
 
 | Situation | Result |
 | --- | --- |
 | Figma changes a property untouched in Studio | The existing instance receives the new value if selected. |
-| A developer changes the same property in Studio | The Studio value stays. The property appears under Kept. |
+| Only a developer changes a property in Studio | The Studio value stays. The property appears under Kept. |
+| Both sides change the same unlocked property differently | The Studio value stays unless a reviewer chooses Use Figma and applies it. |
 | A designer changes an existing layer name | The linked instance retains its Studio name so code can keep finding it. Set a Studio name before first import. |
 | A new layer has a unique ID | FigRo adds the branch unless its name conflicts with a local child, a sibling kept after removal from Figma, or a sibling whose Studio name differs from the design. |
 | A layer disappears from Figma | Its Studio object stays for manual review. |
@@ -50,6 +62,6 @@ For older screens without source IDs or history, rename or archive the original 
 
 ## Example
 
-In Studio, start with the built-in Item shop. Under Speed tonic, rename Buy to PurchaseTonic and attach a LocalScript. Change Caption in Studio. Choose **Try second import**. Skip the price and apply the two color changes. The edited caption, script and name should remain. Choose **Review again**, apply the price change from 400 to 325 and review once more to verify there are no changes left.
+In Studio, start with the built-in Item shop. Under Speed tonic, rename Buy to PurchaseTonic and attach a LocalScript. Change Caption in Studio. Choose **Try second import** and select **Keep Studio** for Caption. Under **Changes**, skip the price and apply the two color changes with the saved choice. The edited caption, script and name should remain. Choose **Review again**, apply the price change from 400 to 325 and review once more to verify there are no changes left.
 
 The built-in samples and the supplied example JSON files share IDs. A new sample created in Figma has its own IDs. Use a separate place or rename the earlier screen when switching sources.

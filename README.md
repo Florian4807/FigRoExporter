@@ -14,6 +14,7 @@ Open **START HERE.html** from an extracted release. It includes setup instructio
 | Check controls before exporting | Choose **Phone**, **Wide phone**, **Tablet** or **Desktop** below the preview. Click the estimate to inspect a warning and locate the control in Figma. |
 | Import without signing in | Select an image-free frame. Choose **Export → Copy for Studio**, paste in FigRo, then review and create. For larger layouts choose **Download layout**. |
 | Update an existing screen | Export the original frame again. Compare values under **Changes**, skip any you want to revisit, check **Kept**, then apply the selection. See [Reimport rules](REIMPORT.md). |
+| Resolve competing edits | When the same property changed on both sides, compare the two values. **Keep Studio** remembers your choice for this revision. **Use Figma** replaces it on apply. Leave it undecided to review it later. |
 | Send directly | Start FigRo Connect for the local edition. Choose **Pair with Figma** in Studio and **Pair Studio** in Figma. Enter the code, then **Export → Send to Studio**. |
 | Use images | Inspect **Images**, link existing Roblox IDs or connect an account with upload access. Confirm the user or group receiving new images. **Download package** saves PNGs for manual upload. |
 
@@ -33,7 +34,11 @@ The estimates use four landscape viewports. **Review** counts affected controls 
 
 Open a blank place and choose **Item shop** in the FigRo dock. Create the shop, rename the Buy button under Speed tonic in Explorer, then choose **Try second import**. The review shows the price changing from 400 to 325 and highlights two color changes. Skip the price, apply the other changes and choose **Review again**. The price is still available and the renamed button is still linked.
 
-![FigRo review showing a price and color changes before applying them](docs/images/studio-review.png)
+| Review design changes | Resolve a caption edited on both sides |
+| --- | --- |
+| ![FigRo review showing a price and color changes before applying them](docs/images/studio-review.png) | ![FigRo conflict review keeping the local caption for this version](docs/images/studio-conflict.png) |
+
+Names and locked properties stay protected. A saved Studio choice travels with the place. The same revision then shows that property under **Kept**. A later design change brings it back for review. If the place changes during review, FigRo clears conflict choices and asks you to check the new values before applying anything.
 
 ### Installation from source
 

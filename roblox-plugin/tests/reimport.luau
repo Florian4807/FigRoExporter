@@ -244,3 +244,60 @@ liveButton.Text = "Later"
 apply(plan(data))
 assert(liveButton.RichText and liveButton.Text == buy.richText)
 print("Text and markup mode stay together across local edits, deferral and approval")
+
+-- Use an independent screen for the decision lifecycle. No decision or
+-- skip flags carried in the layout may replace a Studio value.
+local title = layer("2:2", "Title")
+title.type, title.characters = "TEXT", "Original"
+local sale = layer("2:1", "Sale")
+sale.children = { title }
+local revision = { documentId = "example", root = sale }
+apply(plan(revision))
+local label = starter.Sale.Sale.Title
+local ref = roblox.Instance.new("ObjectValue")
+ref.Value, ref.Parent = label, starter.Sale
+label.Name = "StudioTitle"
+label.Text = "Custom"
+assert(#plan(revision).conflicts == 0, "A local-only edit must stay read-only")
+title.richText = "<b>Sale</b>"
+local original = label:GetAttribute("FigRoBase")
+local conflictPlan = plan(revision)
+assert(#conflictPlan.conflicts == 1 and conflictPlan.deferred == 1)
+local pair = conflictPlan.conflicts[1]
+assert(#pair.values == 2 and pair.values[1].field == "Text" and pair.values[2].field == "RichText")
+assert(#conflictPlan.notes == 1 and conflictPlan.notes[1].reason == "Studio name")
+local useFigma = { [pair.key] = "figma", [conflictPlan.notes[1].key] = "figma" }
+local keepStudio = { [pair.key] = "studio" }
+revision.decisions = useFigma
+local last = history.count
+apply(plan(revision))
+apply(plan(revision, {}, { [pair.key] = true }))
+assert(history.count == last and label:GetAttribute("FigRoBase") == original)
+assert(label.Text == "Custom" and not label.RichText)
+local overwrite = plan(revision, nil, useFigma)
+assert(overwrite.edited == 2 and overwrite.replaced == 1 and #overwrite.notes == 1)
+local choice = plan(revision, nil, keepStudio)
+assert(choice.edited == 0 and choice.remembered == 1 and #choice.changes == 1)
+apply(choice)
+assert(history.count == last + 1 and label.Text == "Custom" and not label.RichText)
+assert(#plan(revision).conflicts == 0 and #plan(revision).changes == 0)
+local previous = starter.Sale
+local reopened = roblox.deserializeModel(roblox.serializeModel({ previous }))[1]
+previous.Parent = nil
+reopened.Parent = starter
+label = reopened.Sale.StudioTitle
+assert(reopened.ObjectValue.Value == label)
+assert(#plan(revision).conflicts == 0 and #plan(revision).changes == 0)
+title.richText = "<b>New sale</b>"
+local offered = plan(revision)
+assert(#offered.conflicts == 1 and offered.conflicts[1].key == pair.key)
+assert(#offered.changes == 0 and label.Text == "Custom" and not label.RichText)
+apply(plan(revision, nil, useFigma))
+assert(label.Text == title.richText and label.RichText and label.Name == "StudioTitle")
+assert(reopened.ObjectValue.Value == label and #plan(revision).changes == 0 and #plan(revision).conflicts == 0)
+title.richText = "<i>Sale is live</i>"
+local resumed = plan(revision)
+assert(#resumed.conflicts == 0 and resumed.edited == 1)
+apply(resumed)
+assert(label.Text == title.richText)
+print("Saved text decisions survive reload, later edits reopen conflicts, and accepting resumes normal updates")

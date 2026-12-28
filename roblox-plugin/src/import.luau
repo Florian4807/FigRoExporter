@@ -951,7 +951,9 @@ local function reviewKey(id, field)
     return id .. "/" .. (if field == "RichText" then "Text" else field)
 end
 
-local function planImport(data, skipped)
+-- Decisions are supplied only by the Studio review, never by the layout.
+-- Leaving a conflict undecided keeps both the local value and its old baseline.
+local function planImport(data, skipped, decisions)
     local staged = stage(data)
     local incoming, ordered, source = indexTree(staged, true)
     local target = findScreen(staged)
@@ -964,6 +966,10 @@ local function planImport(data, skipped)
         notes = {},
         additions = {},
         updates = {},
+        conflicts = {},
+        remembered = 0,
+        deferred = 0,
+        replaced = 0,
         added = 0,
         edited = 0,
         skipped = 0,
@@ -988,7 +994,7 @@ local function planImport(data, skipped)
     plan.studio = studio
     assert(existing.screen == target, "Damaged screen metadata. Restore the original FigRo screen.")
     local history, removedFrom = readHistory(previous, existing)
-    local omitted, reserved = {}, {}
+    local omitted, reserved, conflicts = {}, {}, {}
     for _, design in ipairs(ordered) do
         local id = design:GetAttribute("FigRoId")
         local live = existing[id]
@@ -1020,7 +1026,13 @@ local function planImport(data, skipped)
             local function localEdit(field)
                 return current[field] ~= base[field] and current[field] ~= nextValues[field]
             end
+            local function designEdit(field)
+                return base[field] ~= nil
+                    and nextValues[field] ~= base[field]
+                    and current[field] ~= nextValues[field]
+            end
             local keepText = localEdit("Text") or localEdit("RichText")
+            local incomingText = designEdit("Text") or designEdit("RichText")
             local function detail(field, reason)
                 return {
                     key = reviewKey(id, field),
@@ -1031,23 +1043,61 @@ local function planImport(data, skipped)
                     reason = reason,
                 }
             end
+            local function update(field, requested)
+                change(live, field, design[field])
+                base[field] = requested
+                changed = true
+                plan.edited += 1
+            end
+            local function conflict(field, requested)
+                local row = detail(field, "Both edited")
+                local choice = decisions and decisions[row.key]
+                local item = conflicts[row.key]
+                if not item then
+                    item = {
+                        key = row.key,
+                        path = row.path,
+                        field = if field == "RichText" then "Text" else field,
+                        values = {},
+                    }
+                    conflicts[row.key] = item
+                    table.insert(plan.conflicts, item)
+                    if choice == "figma" then
+                        plan.replaced += 1
+                    elseif choice == "studio" then
+                        plan.remembered += 1
+                    else
+                        plan.deferred += 1
+                    end
+                end
+                -- Text and RichText use one decision even across page breaks.
+                table.insert(item.values, if field == "Text" then 1 else #item.values + 1, row)
+                if choice == "figma" then
+                    update(field, requested)
+                elseif choice == "studio" then
+                    -- Acknowledge only this incoming revision. The local value
+                    -- stays protected, and a later design edit can be reviewed.
+                    if base[field] ~= requested then
+                        base[field] = requested
+                        dirty = true
+                    end
+                end
+            end
             for field, requested in pairs(nextValues) do
+                local isText = field == "Text" or field == "RichText"
                 if current[field] == requested then
                     if requested ~= base[field] then
                         base[field] = requested
                         dirty = true
                     end
-                elseif
-                    field == "Name"
-                    or studio[id].locked
-                    or localEdit(field)
-                    or (keepText and (field == "Text" or field == "RichText"))
-                then
-                    local reason = if field == "Name"
-                        then "Studio name"
-                        elseif studio[id].locked then "Protected"
-                        else "Local edit"
-                    table.insert(plan.notes, detail(field, reason))
+                elseif field == "Name" or studio[id].locked then
+                    table.insert(plan.notes, detail(field, if field == "Name" then "Studio name" else "Protected"))
+                elseif localEdit(field) or (isText and keepText) then
+                    if (isText and incomingText) or (not isText and designEdit(field)) then
+                        conflict(field, requested)
+                    else
+                        table.insert(plan.notes, detail(field, "Local edit"))
+                    end
                 else
                     local row = detail(field)
                     table.insert(plan.updates, row)
@@ -1056,10 +1106,7 @@ local function planImport(data, skipped)
                         -- The next export should offer this property again.
                         plan.skipped += 1
                     else
-                        change(live, field, design[field])
-                        base[field] = requested
-                        changed = true
-                        plan.edited += 1
+                        update(field, requested)
                     end
                 end
             end
@@ -1116,6 +1163,7 @@ local function planImport(data, skipped)
     end
     table.sort(plan.notes, compareRows)
     table.sort(plan.updates, compareRows)
+    table.sort(plan.conflicts, compareRows)
     return plan
 end
 

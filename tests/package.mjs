@@ -96,6 +96,7 @@ try {
   );
   await page.screenshot({ path: 'test-results/guide.png' });
   assert.match(await page.locator('#update').innerText(), /Change sample in Figma/);
+  assert.match(await page.locator('#conflicts').innerText(), /Keep Studio[\s\S]*Use Figma/);
   for (const width of [1250, 780, 375, 320]) {
     await page.setViewportSize({ width, height: 840 });
     for (const id of ['figma', 'studio']) {
