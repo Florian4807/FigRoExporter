@@ -1,0 +1,68 @@
+# FigRo 2
+
+Design a screen in Figma, import it into Roblox Studio and update the same screen as the design changes. Review additions, changed properties and protected Studio edits before applying a revision.
+
+![Item shop created in Roblox Studio with FigRo](docs/images/studio-shop.jpg)
+
+## Try it
+
+Open **START HERE.html** from an extracted release. It includes setup instructions, screenshots and a guided revision. The **Examples** folder includes two editable, script-free Studio places and three layout files. You can open the places without installing either plugin.
+
+| Goal | How to get there |
+| --- | --- |
+| Try an example in Figma | Open FigRo with nothing selected and choose **Try sample shop** or **Daily quests**. Both are also in Help. |
+| Import without signing in | Select an image-free frame. Choose **Export → Copy for Studio**, paste in FigRo, then review and create. For larger layouts choose **Download layout**. |
+| Update an existing screen | Export the original frame again. Review **Changes** and **Kept**, then choose **Update**. See [Reimport rules](REIMPORT.md). |
+| Send directly | Start FigRo Connect for the local edition. Choose **Pair with Figma** in Studio and **Pair Studio** in Figma. Enter the code, then **Export → Send to Studio**. |
+| Use images | Inspect **Images**, link existing Roblox IDs or connect an account with upload access. Confirm the user or group receiving new images. **Download package** saves PNGs for manual upload. |
+
+Selecting or inspecting a child does not move the export root. To change screens, select another frame and choose **Use … as screen**. Class, name and image choices are stored as plugin data. The original Figma layer names remain intact.
+
+### Installation from source
+
+1. Use Node.js 22.14 or newer. Run `npm run setup`, then `npm run build` at the repository root.
+2. In a design file in Figma desktop, choose **Plugins → Development → Import plugin from manifest**. Select [figma-plugin/manifest.json](figma-plugin/manifest.json).
+3. In Roblox Studio, open the local Plugins Folder. Back up an earlier importer outside it, copy [FigRoImporter.lua](roblox-plugin/FigRoImporter.lua) into it and restart Studio. Open **Plugins → FigRo** in Edit mode. Local plugins have broad permissions. Review the source before installing.
+4. For pairing or image uploads, start `npm run connect` and keep it open. The default service listens on loopback only. Browser sign-in is an optional deployment feature. No key or service is needed for the samples.
+
+### What converts
+
+FigRo creates native frames, text, buttons, text boxes, images, scrolling frames, CanvasGroups and ViewportFrames. It handles solid fills, linear gradients, strokes, rounded corners, some rich text and common auto-layout settings. Vector art and some effects are flattened. A flattened layer exports its children in the image. Ignoring a layer skips its entire subtree.
+
+Use **Scale** for relative sizes or **Pixels** for fixed dimensions. The root is centered and preserves its aspect ratio. Fonts, gradients, rotations, masks, complex layouts and interaction behavior can differ. Review warnings and test device sizes in Studio. The importer creates UI only. It does not generate game logic, scripts or purchase actions.
+
+The compatibility reader recognizes older trailing tags such as `_button`, `_image`, `_white`, `_ignore`, `_scroll`, `_canvas`, `_vpf`, `_input`, `_list` and `_grid`. New designs can use the Studio properties panel. The two example routes have separate source identities. Use a fresh place to switch from a built-in Studio sample to a Figma-created sample of the same name.
+
+### Limits
+
+| Item | Default |
+| --- | --- |
+| Screen | Up to 5,000 source nodes and depth 100 |
+| Direct layout | 2,000,000 bytes, one unread transfer per session |
+| Pairing | One-use code for 5 minutes, session up to 30 minutes, queued layout up to 5 minutes |
+| File import | 16 MiB of JSON in Studio |
+| Rendered images | Up to 2× and 2,048 px on the longer side, up to 128 MiB of unique PNGs per export |
+| Automatic upload | Up to 20 MiB per image locally or 4 MiB through the hosted function, subject to Roblox limits |
+
+## Build and test
+
+| Command | Result |
+| --- | --- |
+| `npm run setup` | Install locked dependencies under figma-plugin. |
+| `npm run build` | Type-check the exporter and generate both plugins and example layouts. |
+| `npm test` | Build and run the Node protocol, exporter and distribution checks. |
+| `npm run test:studio` | Run importer and transfer tests, then build and reopen the sample places. Uses Lune 0.11.2 from PATH or a checksum-verified download in .tools. |
+| `npm run setup:panel` | Install the Chromium headless shell for browser checks. |
+| `npm run check` | Run Node, Luau and headless panel tests. |
+| `npm run release` | Test, build and verify the lightweight ZIP and checksums in dist. |
+| `npm run release:windows` | Also build a Windows x64 ZIP with a verified Node runtime. |
+| `npm run test:packages` | Launch and test both releases and check the offline guide. Stop Connect first so the test port is available. |
+| `npm run release:hosted` | With the deployment variables set, create separate hosted plugin and server ZIPs. |
+
+Edit [figro.config.json](figro.config.json), [the Figma source](figma-plugin/src), [the Studio source](roblox-plugin/src), [the service](backend/src) and [sample definitions](samples/designs.mjs). The Figma controller is [code.ts](figma-plugin/code.ts). The build generates the manifest, code.js, ui.html, FigRoImporter.lua and sample JSON files for direct use. Avoid editing them directly.
+
+The separate Roblox UI kit and earlier product research are outside the customer download. The [build workflow](.github/workflows/build.yml) stores verified artifacts on pull requests, version tags and manual runs. Publishing and deployment are separate decisions.
+
+- [Privacy and data handling](PRIVACY.md)
+- [Deploying Connect and enabling sign-in](docs/deployment.md)
+- [Release and live validation checklist](docs/validation.md)

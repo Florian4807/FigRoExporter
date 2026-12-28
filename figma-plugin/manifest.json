@@ -1,23 +1,20 @@
 {
-    "name": "FigRoExporter",
-    "id": "figma-to-roblox-plugin",
-    "api": "1.0.0",
-    "main": "code.js",
-    "ui": "ui.html",
-    "editorType": [
-        "figma"
+  "name": "FigRo",
+  "id": "figma-to-roblox-plugin",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": [
+    "figma"
+  ],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": [
+      "https://apis.roblox.com"
     ],
-    "networkAccess": {
-        "allowedDomains": [
-            "https://apis.roblox.com",
-            "https://users.roblox.com",
-            "https://cdnjs.cloudflare.com",
-            "https://figro-proxy.florian-10d.workers.dev",
-            "https://figroexporter-tawny.vercel.app"
-        ],
-        "devAllowedDomains": [
-            "http://localhost:3001"
-        ],
-        "reasoning": "Uploads images to Roblox via Open Cloud API. Uses a dedicated Cloudflare Worker to bypass CORS issues securely. Downloads JSZip for zip exporting."
-    }
+    "devAllowedDomains": [
+      "http://localhost:34892"
+    ],
+    "reasoning": "Optional Studio pairing and Roblox sign-in, plus image uploads to the selected Roblox owner via FigRo Connect."
+  }
 }

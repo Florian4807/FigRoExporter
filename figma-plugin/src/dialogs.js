@@ -1,0 +1,617 @@
+import { strToU8, zipSync } from 'fflate';
+import {
+  $,
+  all,
+  esc,
+  icon,
+  state,
+  send,
+  error,
+  paired,
+  owner,
+  ownerLabel,
+  note,
+  toast,
+  top,
+} from './panel-state';
+import { changeTab } from './inspector';
+
+const dialog = $('#dialog');
+const button = (id, text, style = 'primary') =>
+  '<button class="' + style + ' wide" id="' + id + '">' + esc(text) + '</button>';
+const choice = (id, glyph, title, text, active = false) =>
+  '<button id="' +
+  id +
+  '" class="choice' +
+  (active ? ' recommend' : '') +
+  '">' +
+  icon(glyph, 19) +
+  '<span class="grow"><b>' +
+  esc(title) +
+  '</b><small>' +
+  esc(text) +
+  '</small></span>' +
+  icon('right', 14) +
+  '</button>';
+const service = () => esc(state.config.origin);
+const localTip = () =>
+  state.config.local
+    ? '<div class="hint">Keep <b>FigRo Connect</b> running on this computer while you use this feature.</div>'
+    : '';
+const privacy = () =>
+  '<details><summary>Privacy &amp; storage</summary>' +
+  '<p>Preview, class settings, file preparation and ZIP packaging run in Figma. FigRo writes an ID on your document and any Studio overrides on the layers. Your original names stay intact.</p>' +
+  '<p>FigRo Connect at <b>' +
+  service() +
+  '</b> handles optional pairing and sign-in. When you send a layout, its layer names, text, geometry, styles, IDs and image references are held until collected or for up to five minutes. Pairing lasts up to 30 minutes.</p>' +
+  '<p>For uploads, Connect receives image names, PNGs, the owner ID and your API key or sign-in token, and forwards the upload to Roblox. Sign-in uses a browser redirect and short-lived authorization data. The application does not log credentials.</p>' +
+  '<p>Access tokens stay in the session. A key is stored in Figma client storage only if you choose Remember. Upload history stores owner IDs, image fingerprints and asset IDs. Forget keys and clear image history separately in Settings. Roblox retains uploaded assets.</p></details>';
+
+function show(screen, title, html) {
+  state.screen = screen;
+  $('#dialog-title').textContent = title;
+  $('#feedback').hidden = true;
+  $('#modal').innerHTML = '<div class="stack">' + html + '</div>';
+  $('#modal').scrollTop = 0;
+  $('#close').disabled = state.busy;
+  if (!dialog.open) dialog.showModal();
+}
+function close() {
+  if (state.busy) return;
+  if (state.screen === 'signing') send('cancel-login');
+  state.screen = null;
+  state.intent = '';
+  dialog.close();
+}
+function pairDialog() {
+  if (paired()) {
+    show(
+      'paired',
+      'Studio is paired',
+      '<p>Send a layout to the paired Studio window, then review and apply it there. This session ends in about ' +
+        Math.max(1, Math.ceil((state.pairedUntil - Date.now()) / 60000)) +
+        ' minutes.</p>' +
+        button('leave', 'Disconnect Studio', 'soft') +
+        privacy(),
+    );
+    $('#leave').onclick = () => send('leave');
+    return;
+  }
+  show(
+    'pair',
+    'Pair with Studio',
+    localTip() +
+      '<ol><li>In Roblox Studio, open <b>Plugins → FigRo</b>.</li><li>Choose <b>Pair with Figma</b> and allow HTTP access when prompted.</li>' +
+      '<li>Enter the 10 characters shown there.</li></ol>' +
+      '<form id="pair-form" class="stack"><input id="code" aria-label="Studio code" required maxlength="16" placeholder="XXXXX-XXXXX" autocomplete="off" spellcheck="false">' +
+      button('link', 'Pair Studio') +
+      '</form><small>Code valid for five minutes. Only your paired Studio receives the layout sent via ' +
+      service() +
+      '.</small>' +
+      privacy(),
+  );
+  $('#code').focus();
+  $('#pair-form').onsubmit = (e) => {
+    e.preventDefault();
+    const code = $('#code').value.toUpperCase().replace(/[-\s]/g, '');
+    if (!/^[A-Z2-9]{10}$/.test(code)) return error('Enter the 10 letters and numbers shown in Studio.');
+    $('#link').disabled = true;
+    $('#feedback').hidden = true;
+    send('pair', { code });
+  };
+}
+const kindSelect = (id) =>
+  '<label>Upload to<div class="selector"><span class="leading">' +
+  icon('user', 15) +
+  '</span><select id="' +
+  id +
+  '"><option value="user">Personal account</option><option value="group">Group</option></select>' +
+  icon('down', 14) +
+  '</div></label>';
+function connect(check = true) {
+  const account = state.account;
+  if (account) {
+    show(
+      'account',
+      'Upload account',
+      '<div class="row hint good">' +
+        icon(account.kind, 20) +
+        '<div><b>' +
+        esc(account.name) +
+        '</b><br>' +
+        esc(ownerLabel()) +
+        ' · ' +
+        (account.signedIn ? 'Roblox sign-in' : 'Open Cloud key') +
+        '</div></div>' +
+        (account.signedIn
+          ? kindSelect('destination') +
+            '<label id="group-label">Group ID<input id="group-id" inputmode="numeric" value="' +
+            (account.kind === 'group' ? esc(account.id) : '') +
+            '"></label>' +
+            '<p>Choose a group you authorized during sign-in. Roblox verifies access during upload.</p>' +
+            button('change-owner', 'Use this owner')
+          : '') +
+        button('logout', 'Disconnect account', 'soft') +
+        '<small>Disconnect ends this session. To erase remembered keys, open Settings.</small>' +
+        privacy(),
+    );
+    if (account.signedIn) {
+      const select = $('#destination');
+      select.value = account.kind;
+      select.onchange = () => ($('#group-label').hidden = select.value !== 'group');
+      select.onchange();
+      $('#change-owner').onclick = () =>
+        send('change-owner', { kind: select.value, id: $('#group-id').value.trim() });
+    }
+    $('#logout').onclick = () => send('logout');
+    return;
+  }
+  const profiles = state.profiles
+    .map((p, i) => choice('profile-' + i, p.kind, p.name, (p.kind === 'group' ? 'Group ' : 'User ') + p.id))
+    .join('');
+  const advanced =
+    '<details id="advanced" ' +
+    (state.oauth === false ? 'open' : '') +
+    '><summary>Use an Open Cloud API key</summary><form class="stack" id="key-form">' +
+    '<div class="row">' +
+    kindSelect('kind') +
+    '<label id="id-label"><span>User ID</span><input id="owner-id" inputmode="numeric" required pattern="[1-9][0-9]{0,19}" placeholder="Numeric ID"></label></div>' +
+    '<label>API key<input type="password" id="key" autocomplete="off" required placeholder="Assets write permission"></label>' +
+    '<small>Uploads pass your key, PNGs, names and owner ID through <b>' +
+    service() +
+    '</b> to Roblox. Only use a service you trust. Access is checked on upload.</small>' +
+    '<label class="check"><input id="remember" type="checkbox" ' +
+    (!state.readable ? 'disabled' : '') +
+    '>Remember key in Figma client storage</label>' +
+    '<label id="name-label" hidden>Account label<input id="profile-name" maxlength="64" placeholder="Optional"></label>' +
+    button('use-key', 'Use key') +
+    '</form></details>';
+  show(
+    'connect',
+    'Connect Roblox',
+    '<p>Only needed for new image uploads. Screens without images and ZIP downloads work signed out.</p>' +
+      (state.intent ? button('offline', 'Download a ZIP without signing in', 'soft') : '') +
+      localTip() +
+      '<div id="oauth">' +
+      (state.oauth === false
+        ? '<div class="hint">Roblox sign-in is off on this service. Use a key below or download a ZIP.</div>'
+        : button('login', 'Sign in with Roblox')) +
+      '</div>' +
+      (profiles ? '<small>Saved accounts</small>' + profiles : '') +
+      advanced +
+      privacy(),
+  );
+  if ($('#offline')) $('#offline').onclick = () => proceed('zip');
+  if ($('#login'))
+    $('#login').onclick = () => {
+      show(
+        'signing',
+        'Finish in your browser',
+        '<p>Approve access on Roblox, then return to this window. You can cancel if the browser did not open.</p><progress></progress>' +
+          button('cancel', 'Cancel', 'soft'),
+      );
+      $('#cancel').onclick = () => {
+        send('cancel-login');
+        connect(false);
+      };
+      send('login');
+    };
+  state.profiles.forEach(
+    (p, i) => ($('#profile-' + i).onclick = () => send('use-profile', { profile: p.kind + ':' + p.id })),
+  );
+  $('#kind').onchange = (e) =>
+    ($('#id-label span').textContent = e.target.value === 'group' ? 'Group ID' : 'User ID');
+  $('#remember').onchange = (e) => ($('#name-label').hidden = !e.target.checked);
+  $('#key-form').onsubmit = (e) => {
+    e.preventDefault();
+    send('use-key', {
+      kind: $('#kind').value,
+      id: $('#owner-id').value.trim(),
+      name: $('#profile-name').value,
+      key: $('#key').value,
+      remember: $('#remember').checked,
+    });
+    $('#key').value = '';
+  };
+  if (check) send('health');
+}
+function confirmAction(title, description, type, label) {
+  show(
+    'confirm',
+    title,
+    '<p>' + esc(description) + '</p>' + button('confirm', label) + button('cancel', 'Cancel', 'soft'),
+  );
+  $('#cancel').onclick = settings;
+  $('#confirm').onclick = () => {
+    send(type, { confirmed: true });
+    close();
+  };
+}
+function settings() {
+  show(
+    'settings',
+    'Settings',
+    '<div><b>FigRo ' +
+      esc(state.config.version) +
+      '</b><p>' +
+      (state.config.local ? 'Local' : 'Hosted') +
+      ' · ' +
+      service() +
+      '</p></div>' +
+      choice('manage', 'user', 'Upload account', ownerLabel()) +
+      choice('pairing', 'link', 'Studio connection', paired() ? 'Paired' : 'Enter a pairing code') +
+      privacy() +
+      '<details><summary>Storage &amp; document links</summary><div class="stack">' +
+      button('clear', 'Clear image history', 'soft') +
+      button('forget', 'Forget all saved keys', 'soft danger') +
+      button('fork', 'Start new document links', 'soft') +
+      '</div></details>' +
+      '<details><summary>Recent activity</summary><pre>' +
+      esc(state.log.join('\n') || 'No exports this session') +
+      '</pre></details>',
+  );
+  $('#manage').onclick = () => connect();
+  $('#pairing').onclick = pairDialog;
+  $('#clear').onclick = () =>
+    confirmAction(
+      'Clear image history?',
+      'Future exports may upload these images again. This leaves existing Roblox assets in place.',
+      'clear-cache',
+      'Clear history',
+    );
+  $('#forget').onclick = () =>
+    confirmAction(
+      'Forget all keys?',
+      'This disconnects Roblox and removes saved keys, including older profiles. Revoke keys separately in Creator Dashboard.',
+      'forget',
+      'Forget all keys',
+    );
+  $('#fork').onclick = () =>
+    confirmAction(
+      'Start new document links?',
+      'Use this on a duplicated Figma file. Every screen in this file will create a new Studio link. Existing screens stay in Studio.',
+      'new-document-id',
+      'Start new links',
+    );
+}
+function help() {
+  show(
+    'help',
+    'Your first import',
+    '<ol><li>Select one frame in Figma, or create an editable sample below.</li><li>Check <b>Layers</b> and <b>Images</b>. The pinned screen stays selected for export as you inspect children.</li>' +
+      '<li>Choose <b>Export</b>, then <b>Copy for Studio</b>. For large screens, download the layout file.</li><li>In Studio, open <b>Plugins → FigRo</b>, paste the layout or choose the file, then review and apply.</li>' +
+      '<li>Change a label in Figma and export the same frame again. Review the update in Studio. Your local scripts stay attached.</li></ol>' +
+      '<div class="row">' +
+      button('shop', 'Try sample shop', 'soft') +
+      button('quests', 'Daily quests', 'soft') +
+      '</div>' +
+      privacy(),
+  );
+  for (const key of ['shop', 'quests'])
+    $('#' + key).onclick = () => {
+      close();
+      startSample(key);
+    };
+}
+export function startSample(key) {
+  state.busy = true;
+  top();
+  toast('Creating editable layers…');
+  send('sample', { key });
+}
+
+function chooseExport() {
+  state.intent = '';
+  const count = state.counts.upload;
+  show(
+    'export',
+    'Export ' + state.root.output,
+    '<p>' +
+      state.counts.editable +
+      ' editable layers · ' +
+      state.counts.images +
+      ' images · ' +
+      state.counts.skipped +
+      ' skipped</p>' +
+      (count
+        ? '<div class="hint">Up to <b>' +
+          count +
+          '</b> images need uploading for copy, send or file. Review the owner before uploading, or choose ZIP to work offline.</div>'
+        : '') +
+      choice(
+        'send',
+        'send',
+        'Send to Studio',
+        paired() ? 'Paired · Review on arrival' : 'Pair once with your Studio window',
+        paired(),
+      ) +
+      choice('copy', 'copy', 'Copy for Studio', 'Paste directly into the importer', !paired()) +
+      choice('file', 'file', 'Download layout', 'Save a .figro.json file for Studio') +
+      choice('zip', 'zip', 'Download package', 'Layout and PNGs · No uploads or sign-in'),
+  );
+  for (const action of ['copy', 'send', 'file', 'zip']) $('#' + action).onclick = () => proceed(action);
+}
+function proceed(action) {
+  if (!state.root) {
+    close();
+    return;
+  }
+  state.intent = action;
+  if (action === 'send' && !paired()) return pairDialog();
+  const count = state.counts.upload;
+  if (action !== 'zip' && count) {
+    if (!state.account) return connect();
+    const approved = { owner: owner(), approvedImages: count, rootId: state.root.id };
+    show(
+      'upload',
+      'Confirm image uploads',
+      '<div class="hint"><b>' +
+        esc(state.root.output) +
+        '</b><br>Up to ' +
+        count +
+        ' new images · ' +
+        esc(ownerLabel()) +
+        '</div>' +
+        '<p>FigRo reuses identical images for this owner. New PNGs, asset names, owner ID and your ' +
+        (state.account.signedIn ? 'sign-in token' : 'API key') +
+        ' pass through <b>' +
+        service() +
+        '</b> to Roblox.</p>' +
+        '<p>Check that <b>' +
+        esc(state.account.name) +
+        '</b> should own the new assets. You can review the layout in Studio before applying it.</p>' +
+        button(
+          'upload',
+          'Upload and ' + (action === 'send' ? 'send' : action === 'copy' ? 'copy' : 'download'),
+        ) +
+        button('edit-owner', 'Change owner', 'soft') +
+        button('offline', 'Download ZIP instead', 'link') +
+        privacy(),
+    );
+    $('#upload').onclick = () => run(action, approved);
+    $('#edit-owner').onclick = () => connect();
+    $('#offline').onclick = () => proceed('zip');
+    return;
+  }
+  run(action, { rootId: state.root.id });
+}
+function run(action, approved) {
+  state.busy = true;
+  state.assets.clear();
+  top();
+  show(
+    'working',
+    'Preparing ' + state.root.output,
+    '<p id="progress-text">Reading layers…</p><progress id="progress"></progress>',
+  );
+  send('export', {
+    action,
+    ...approved,
+    positionMode: state.positionMode,
+    applyAspectRatio: state.applyAspectRatio,
+  });
+}
+function download(name, data, mime) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([data], { type: mime }));
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+function clipboard(textarea) {
+  textarea.focus();
+  textarea.select();
+  try {
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  }
+}
+function complete(msg) {
+  state.busy = false;
+  top();
+  if (state.tab === 'images') changeTab('images');
+  const { action, json, rootName, fileName, images } = msg;
+  const file = () => download(fileName + '.json', json, 'application/json');
+  note(
+    action === 'send' ? 'Layout queued for Studio' : action === 'zip' ? 'Package created' : 'Layout prepared',
+  );
+
+  try {
+    if (action === 'zip') {
+      const contents = { [fileName + '.json']: strToU8(json) };
+      for (const [name, bytes] of Object.entries(images)) contents['images/' + name] = new Uint8Array(bytes);
+      const save = () => download(fileName + '.zip', zipSync(contents, { level: 0 }), 'application/zip');
+      save();
+      show(
+        'done',
+        'Package ready',
+        '<p>Unzip the package. ' +
+          (Object.keys(images).length
+            ? 'Upload the PNGs as Roblox images and keep the filename prefixes. Select the corresponding decals in Studio and choose <b>Match selected decals</b> in FigRo. '
+            : '') +
+          'Choose the included layout file in Studio to review the import.</p>' +
+          button('again', 'Download again', 'soft') +
+          button('done', 'Done'),
+      );
+      $('#again').onclick = save;
+    } else if (action === 'send') {
+      show(
+        'done',
+        'Sent to Studio',
+        '<p>Open the paired FigRo window in Studio. Review <b>' +
+          esc(rootName) +
+          '</b> and choose Create or Update.</p>' +
+          '<small>Uncollected layouts expire in five minutes. Sending never edits your place automatically.</small>' +
+          button('done', 'Done'),
+      );
+    } else {
+      const copying = action === 'copy';
+      if (!copying) file();
+      show(
+        'done',
+        copying ? 'Layout ready' : 'Layout file ready',
+        '<p id="result">In Roblox Studio, open <b>Plugins → FigRo</b>. ' +
+          (copying
+            ? 'Paste the layout and review the import.'
+            : 'Open the downloaded file and review the import.') +
+          '</p>' +
+          '<details id="raw" open><summary>Layout JSON</summary><textarea aria-label="Layout JSON" readonly spellcheck="false"></textarea></details>' +
+          '<div class="row">' +
+          button('copy-again', 'Copy layout', 'soft') +
+          button('get-file', 'Download file', 'soft') +
+          '</div>' +
+          button('done', 'Done'),
+      );
+      const area = $('#raw textarea');
+      area.value = json;
+      const copy = () => {
+        $('#raw').open = true;
+        const ok = clipboard(area);
+        $('#dialog-title').textContent = ok ? 'Copied for Studio' : 'Copy your layout';
+        $('#raw').open = !ok;
+        $('#result').textContent = ok
+          ? 'In Studio, open Plugins → FigRo, paste the layout and review the import.'
+          : 'Press Ctrl+C or ⌘C to copy the selected layout, or download the file.';
+      };
+      $('#copy-again').onclick = copy;
+      $('#get-file').onclick = file;
+      if (copying) copy();
+      else $('#raw').open = false;
+    }
+    $('#done').onclick = close;
+  } catch {
+    show(
+      'failed',
+      'Could not save the file',
+      '<p>Check download permissions, or try a smaller frame.</p>' + button('retry', 'Try again'),
+    );
+    $('#retry').onclick = () => complete(msg);
+  }
+}
+export function handle(msg) {
+  switch (msg.type) {
+    case 'export-complete':
+      return complete(msg);
+    case 'progress':
+      if ($('#progress')) {
+        $('#progress-text').textContent = msg.text + ' · ' + msg.current + ' of ' + msg.total;
+        $('#progress').max = msg.total;
+        $('#progress').value = msg.current;
+      }
+      break;
+    case 'export-error':
+      state.busy = false;
+      top();
+      note('Export stopped before completion');
+      show(
+        'failed',
+        'Export stopped',
+        '<p>' +
+          esc(msg.message) +
+          '</p>' +
+          button('retry', 'Review options') +
+          button('offline', 'Download package', 'soft') +
+          (state.counts.images ? button('review-images', 'Review images', 'link') : ''),
+      );
+      $('#retry').onclick = () => (state.root ? chooseExport() : close());
+      $('#offline').onclick = () => proceed('zip');
+      if ($('#review-images'))
+        $('#review-images').onclick = () => {
+          close();
+          changeTab('images');
+        };
+      break;
+    case 'link':
+      state.pairedUntil = msg.pairedUntil;
+      top();
+      if (state.screen === 'pair' && paired()) {
+        if (state.intent === 'send') proceed('send');
+        else {
+          close();
+          toast('Studio paired');
+        }
+      } else if (state.screen === 'paired' && !paired()) {
+        close();
+        toast('Studio disconnected');
+      }
+      break;
+    case 'connection':
+      Object.assign(state, {
+        account: msg.account,
+        profiles: msg.profiles,
+        oauth: msg.oauth,
+        readable: msg.readable,
+      });
+      top();
+      break;
+    case 'health':
+      if (state.screen === 'connect' && !msg.oauth) {
+        $('#oauth').innerHTML =
+          '<div class="hint">Browser sign-in is off on this service. Use a key below or download a ZIP.</div>';
+        $('#advanced').open = true;
+      }
+      break;
+    case 'account-updated':
+    case 'signed-in':
+      if (state.intent && state.account) proceed(state.intent);
+      else {
+        close();
+        toast(
+          msg.action === 'forget'
+            ? 'All saved keys removed'
+            : state.account
+              ? 'Upload owner set to ' + ownerLabel()
+              : 'Account disconnected',
+        );
+      }
+      break;
+    case 'error':
+      if (msg.action === 'health' && state.screen !== 'connect') break;
+      if (msg.action === 'sample') {
+        state.busy = false;
+        top();
+      }
+      if (msg.action === 'login') {
+        if (state.screen !== 'signing') break;
+        connect(false);
+      }
+      if ($('#link')) $('#link').disabled = false;
+      error(msg.message);
+      break;
+    case 'sample-ready':
+      state.busy = false;
+      top();
+      toast('Sample added to your Figma page');
+      break;
+    case 'cache-cleared':
+      toast('Image history cleared');
+      break;
+    case 'notice':
+      note(msg.message);
+      toast(msg.message);
+      break;
+  }
+}
+export function initDialogs() {
+  $('#close').onclick = close;
+  dialog.oncancel = (e) => {
+    e.preventDefault();
+    close();
+  };
+  $('#pair').onclick = pairDialog;
+  $('#account').onclick = () => connect();
+  $('#export').onclick = chooseExport;
+  $('#settings').onclick = settings;
+  $('#help').onclick = help;
+  all('[data-sample]').forEach((el) => (el.onclick = () => startSample(el.dataset.sample)));
+  setInterval(() => {
+    if (
+      (state.pairedUntil && !paired()) ||
+      (state.account?.expiresAt && state.account.expiresAt < Date.now())
+    )
+      send('status');
+  }, 10000);
+}

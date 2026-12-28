@@ -1,0 +1,30 @@
+# FigRo 2 data and privacy
+
+Check Settings in the Figma plugin for the exact FigRo Connect address. The local edition uses a service on this computer. A hosted edition uses the operator's HTTPS service. Only connect to a service you trust.
+
+## Working in Figma
+
+- Previewing, inspecting, assigning classes, creating samples and preparing offline ZIPs run within the Figma plugin. There is no external ZIP library download or automatic sign-in request.
+- On export, FigRo stores a non-secret document identifier in Figma plugin data. Class, Studio name and image overrides are stored on their layers. These values travel with the design according to Figma's own save and sharing behavior.
+- Copy and file exports that have no new uploads need no service. They include layer names, text, geometry, styles, source IDs, settings and image references. Packages may also contain PNG images. Consider these files and your clipboard private design material.
+- FigRo does not collect analytics. Recent activity is a short list in the panel for the current session.
+
+## Optional pairing
+
+Studio requests a short-lived receiver session. Figma claims a one-use code within five minutes. Pairing lasts up to 30 minutes. Opening a pairing session sends network requests to the configured service. The service receives the layout when you choose Send to Studio. The transfer contains design data and image IDs. Account credentials and PNG files are handled separately.
+
+The service queues one layout until pickup or expiry, up to five minutes. It removes a queued layout when either plugin disconnects successfully. Closing or losing a plugin without disconnecting may leave the session until it expires. Local storage is process memory. The provided hosted deployment uses a shared Redis store. Its operator controls region, backups and infrastructure retention. A rate limit uses a hash of the network address and route for about one minute. Expired local entries are periodically swept. Treat codes and paired windows as private.
+
+## Optional Roblox access
+
+- Connecting checks service availability. When configured, browser sign-in requests Roblox identity, profile and asset upload access. The service stores a one-time login state and verifier for up to three minutes, then a temporary approval code and verifier for up to 90 seconds. It exchanges them with Roblox and sends the profile and short-lived access token to the originating plugin session. The service does not persist the access or refresh token. FigRo does not save browser sign-in between sessions.
+- When you use an Open Cloud key, the plugin keeps it in memory for this session unless you explicitly select Remember. Remembered keys are stored in Figma client storage along with their label, user or group and numeric ID. This storage is not a password vault. Legacy profiles in the same plugin namespace can be reused.
+- For an upload, FigRo Connect receives the credential, intended owner, image name and PNG and forwards the request to Roblox. It uses the credential again for upload status checks. The application does not persist these uploads or log tokens, authorization codes, full requests, user details or images. Roblox retains uploaded assets under its own policies. Disconnecting does not delete uploads.
+- The image history in Figma client storage holds up to 2,000 owner-scoped image fingerprints and asset IDs. It contains no PNG data. Clear it separately in Settings.
+- Hosting providers, application gateways and browsers may retain metadata or callback URLs. Operators must configure log redaction and retention for their deployment. This document describes the supplied application code. It does not guarantee deletion from third-party infrastructure.
+
+## Studio and removal
+
+The importer writes UI instances, a source identifier, stable layer IDs and a baseline of imported properties to the selected place. That baseline can include original text. These attributes may reach collaborators or players with the UI. Do not include confidential information. Keep the attributes if you want safe updates. Matching selected decals can query Roblox for their asset names. FigRo does not move them.
+
+Use Disconnect to end the current account session. Use Settings → Storage & document links → Forget all saved keys to remove saved keys and older profiles for this plugin ID on the current client. Clear image history separately. Keys saved under another development or published plugin ID must be cleared there. Delete exported files where you saved them. To invalidate access, revoke the key or application authorization with Roblox. Uninstalling the plugins does not delete design data or existing game UI.

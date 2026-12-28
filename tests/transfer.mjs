@@ -1,0 +1,118 @@
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import assert from 'node:assert/strict';
+import { createService } from '../backend/src/service.mjs';
+import { config } from '../scripts/config.mjs';
+import fake from '../figma-plugin/tests/harness.cjs';
+
+// Only the upstream asset service is simulated. Connect still receives the
+// exporter's bytes, validates them and constructs the Roblox multipart request.
+const attempts = [];
+function icon(id, marker) {
+  const node = fake.imageNode(id, 'Icon');
+  node.marker = marker;
+  node.exportAsync = async () => Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10, node.marker);
+  return node;
+}
+const app = createService({
+  env: {},
+  config: { ...config, local: true },
+  request: async (url, { body }) => {
+    assert.equal(url, 'https://apis.roblox.com/assets/v1/assets');
+    const { creator } = JSON.parse(body.get('request')).creationContext;
+    const marker = new Uint8Array(await body.get('fileContent').arrayBuffer()).at(-1);
+    const owner = creator.userId === '11' ? 100 : creator.groupId === '11' ? 200 : 0;
+    assert(owner);
+    const id = owner + marker;
+    const fail = id === 204 && !attempts.includes(id);
+    attempts.push(id);
+    return fail ? new Response(null, { status: 503 }) : Response.json({ assetId: String(id) });
+  },
+});
+const server = createServer(app).listen(0, '127.0.0.1');
+await once(server, 'listening');
+const origin = 'http://127.0.0.1:' + server.address().port;
+const h = fake.harness({ fetch: (url, options) => fetch(origin + new URL(url).pathname, options) });
+await h.open();
+await h.message('sample', { key: 'shop' });
+const shop = h.page.children[0];
+const find = (n, name) => n.children.find((c) => c.name === name);
+const buy = find(find(shop, 'Speed tonic'), 'Buy');
+const art = icon('5:1', 1);
+const cards = Array.from({ length: 30 }, (_, i) =>
+  fake.layer('6:' + i, 'Card' + i, 'FRAME', [icon('7:' + i, 3 + (i % 2))]),
+);
+const inventory = fake.layer('6:100', 'Inventory', 'FRAME', cards);
+const send = (root, approvedImages, owner = 'user:11') =>
+  h.message('export', { action: 'send', rootId: root.id, approvedImages, owner });
+const child = spawn(process.env.LUNE_BIN || 'lune', ['run', 'roblox-plugin/tests/receive.luau'], {
+  env: { ...process.env, FIGRO_TEST_ORIGIN: origin },
+  stdio: ['ignore', 'pipe', 'inherit'],
+  windowsHide: true,
+  timeout: 20000,
+});
+try {
+  const exit = once(child, 'exit');
+  let applied = false;
+  for await (const line of createInterface({ input: child.stdout })) {
+    let result;
+    if (line.startsWith('PAIR ')) {
+      await h.message('pair', { code: line.slice(5) });
+      assert(h.last('link').pairedUntil > Date.now());
+      result = await send(shop, 0);
+    } else if (line === 'REVISION') {
+      assert.equal(h.uploads.length, 0);
+      await h.message('use-key', { kind: 'user', id: '11', key: 'fake-key' });
+      buy.appendChild(art);
+      buy.name = 'Purchase';
+      find(buy, 'Price').characters = '325';
+      find(shop, 'Caption').characters = 'Changed in Figma';
+      await h.message('inspect', { id: buy.id });
+      result = await send(shop, 1);
+    } else if (line === 'ARTWORK') {
+      art.marker = 2;
+      art.x = 40;
+      find(buy, 'Price').characters = '300';
+      result = await send(shop, 1);
+    } else if (line === 'INVENTORY') {
+      h.page.appendChild(inventory);
+      h.select(inventory);
+      await h.message('pin', { id: inventory.id });
+      result = await send(inventory, 30);
+      assert.equal(result.uploaded, 2);
+    } else if (line === 'REORDER') {
+      cards[0].remove();
+      inventory.children.reverse();
+      result = await send(inventory, 29);
+      assert.equal(result.uploaded, 0);
+    } else if (line === 'OWNER') {
+      await h.message('use-key', { kind: 'group', id: '11', key: 'fake-key' });
+      const failed = await send(inventory, 29, 'group:11');
+      assert.equal(failed.type, 'export-error');
+      assert(h.messages.some((m) => m.type === 'asset' && m.state === 'Failed'));
+      assert.equal(h.calls.filter((c) => c.route === 'link/send').length, 5);
+      result = await send(inventory, 29, 'group:11');
+      assert.equal(result.uploaded, 1);
+    } else if (line === 'APPLIED') {
+      applied = true;
+      continue;
+    } else {
+      if (line) console.log(line);
+      continue;
+    }
+    assert.equal(result.type, 'export-complete', result.message);
+  }
+  assert.equal((await exit)[0], 0);
+  assert(applied);
+  assert.deepEqual(attempts.sort(), [101, 102, 103, 104, 203, 204, 204]);
+  console.log(
+    'Transfers passed with local edits, changed art, inventory reorder and owner switch after retry.',
+  );
+} finally {
+  if (child.exitCode === null) child.kill();
+  server.close();
+  server.closeAllConnections();
+  app.close();
+}

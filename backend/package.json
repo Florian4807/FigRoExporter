@@ -1,18 +1,11 @@
 {
-  "name": "figroexporter-backend",
-  "version": "1.0.0",
+  "name": "figro-connect",
+  "version": "2.0.0",
   "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
   "scripts": {
-    "dev": "vercel dev",
-    "deploy": "vercel deploy"
-  },
-  "dependencies": {
-    "@upstash/redis": "^1.28.0"
-  },
-  "devDependencies": {
-    "@types/node": "^20.0.0",
-    "@vercel/node": "^3.0.0",
-    "typescript": "^5.0.0",
-    "vercel": "^33.0.0"
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs"
   }
 }

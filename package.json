@@ -1,0 +1,24 @@
+{
+  "name": "figro",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "setup": "npm --prefix figma-plugin ci --ignore-scripts --no-audit --no-fund",
+    "build": "npm --prefix figma-plugin run build",
+    "connect": "node backend/server.mjs",
+    "test": "npm run build && node --test backend/tests/*.test.mjs figma-plugin/tests/*.test.cjs tests/*.test.mjs",
+    "test:studio": "node scripts/studio-tests.mjs",
+    "test:panel": "node tests/panel.mjs",
+    "release": "npm test && npm run test:studio && node scripts/release.mjs",
+    "release:hosted": "node scripts/check-hosted.mjs && npm run release",
+    "release:windows": "npm run release && node scripts/windows.mjs",
+    "check": "npm test && npm run test:studio && npm run test:panel",
+    "setup:panel": "node figma-plugin/node_modules/playwright-core/cli.js install chromium --only-shell",
+    "test:packages": "node tests/package.mjs && node tests/package.mjs --windows",
+    "format": "npm --prefix figma-plugin run format"
+  }
+}

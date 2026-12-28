@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>FigRo</title>
+    <style>
+      /* styles */
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 32 32" width="27" height="27" aria-hidden="true">
+          <path fill="#B9A2FF" d="M5 3h23l-5 7H5z" />
+          <path fill="#8D77FE" d="M5 12h16l-5 7H5z" />
+          <path fill="#6DEECD" d="M5 21h8l-8 9z" /></svg
+        >FigRo <small id="version">2.0</small>
+      </div>
+      <div class="spacer"></div>
+      <button id="pair" class="soft"></button>
+      <button id="account" class="quiet"></button>
+      <span class="divider"></span>
+      <button
+        id="help"
+        class="square"
+        title="Getting started"
+        aria-label="Getting started"
+        data-icon="help"
+      ></button>
+      <button
+        id="settings"
+        class="square"
+        title="Settings"
+        aria-label="Settings"
+        data-icon="settings"
+      ></button>
+    </header>
+    <main hidden>
+      <aside id="left">
+        <div class="rail-title">
+          <b>Layers</b><span id="layer-count"></span>
+          <div class="spacer"></div>
+          <button
+            class="square"
+            data-icon="search"
+            id="find"
+            title="Search layers"
+            aria-label="Search layers"
+          ></button>
+        </div>
+        <div id="searchbox" hidden>
+          <input id="search" placeholder="Find a layer" aria-label="Find a layer" autocomplete="off" />
+        </div>
+        <div id="switcher" hidden></div>
+        <div id="tree" aria-label="Export tree" class="scroll"></div>
+        <div class="rail-tail" id="pinned" title="Selecting a layer leaves this screen pinned"></div>
+      </aside>
+      <section id="workspace">
+        <nav id="tabs" aria-label="Views">
+          <button id="tab-preview" data-tab="preview"><span data-icon="preview"></span>Preview</button>
+          <button id="tab-images" data-tab="images">
+            <span data-icon="image"></span>Images <small id="image-count">0</small>
+          </button>
+          <button id="tab-review" data-tab="review">
+            <span data-icon="list"></span>Review <small id="issue-count">0</small>
+          </button>
+          <div class="spacer"></div>
+          <button
+            class="square"
+            id="refresh"
+            title="Refresh screen"
+            aria-label="Refresh screen"
+            data-icon="reset"
+          ></button>
+        </nav>
+        <div id="preview" class="dots">
+          <div id="view">
+            <div id="art">
+              <div id="dimensions"></div>
+              <img alt="Figma selection" id="picture" draggable="false" />
+              <div id="outline" hidden></div>
+            </div>
+            <div id="preview-status">Preparing preview…</div>
+          </div>
+          <div id="zoom">
+            <button class="square" id="out" data-icon="minus" title="Zoom out" aria-label="Zoom out"></button>
+            <span id="percent"></span>
+            <button class="square" id="in" data-icon="add" title="Zoom in" aria-label="Zoom in"></button>
+            <span class="divider"></span>
+            <button
+              class="square"
+              id="fit"
+              data-icon="fit"
+              aria-label="Fit to window"
+              title="Fit to window"
+            ></button>
+          </div>
+        </div>
+        <div id="images" class="scroll surface" hidden></div>
+        <div id="review" class="scroll surface" hidden></div>
+      </section>
+      <aside id="right" class="scroll"><div id="details"></div></aside>
+    </main>
+    <section id="welcome" class="dots">
+      <div id="intro">
+        <div id="illustration" aria-hidden="true"></div>
+        <div class="intro-text">
+          <h1>From frame to Studio</h1>
+          <p>Select a frame in Figma to preview your screen. Or try an editable sample in this file.</p>
+          <div class="sample-row">
+            <button class="primary" id="sample" data-sample="shop">
+              <span data-icon="sparkle"></span>Try sample shop
+            </button>
+            <button class="soft" data-sample="quests">Daily quests</button>
+          </div>
+          <small>No account needed</small>
+        </div>
+      </div>
+    </section>
+    <footer>
+      <div id="summary"></div>
+      <div class="spacer"></div>
+      <button id="export" class="primary" disabled>Export screen</button>
+      <button
+        id="resize"
+        tabindex="-1"
+        aria-label="Drag to resize"
+        title="Drag to resize"
+        data-icon="resize"
+      ></button>
+    </footer>
+    <div id="toast" hidden role="status" aria-live="polite"></div>
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <div class="modal-top">
+        <h2 id="dialog-title"></h2>
+        <div class="spacer"></div>
+        <button class="square" id="close" data-icon="close" title="Close" aria-label="Close"></button>
+      </div>
+      <div class="scroll" id="modal"></div>
+      <div id="feedback" hidden role="alert"></div>
+    </dialog>
+    <script>
+      /* script */
+    </script>
+  </body>
+</html>

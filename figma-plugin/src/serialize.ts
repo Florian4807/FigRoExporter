@@ -1,0 +1,216 @@
+import { describeLayer, paintList, position, type GuiClass } from './layers';
+
+export interface NodeSchema {
+  id: string;
+  name: string;
+  type: string;
+  robloxClass: GuiClass;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  children: NodeSchema[];
+  opacity?: number;
+  visible?: boolean;
+  rotation?: number;
+  cornerRadius?: number;
+  fills?: readonly Paint[];
+  strokes?: readonly Paint[];
+  strokeWeight?: number;
+  characters?: string;
+  fontSize?: number;
+  fontName?: FontName;
+  textAlignHorizontal?: string;
+  textAlignVertical?: string;
+  textColor?: readonly Paint[];
+  textCase?: string;
+  richText?: string;
+  textScaled?: boolean;
+  isImage: boolean;
+  assetId?: string;
+  imageFileName?: string;
+  clipsContent?: boolean;
+  overflowDirection?: string;
+  contentWidth?: number;
+  contentHeight?: number;
+  autoLayout?: {
+    direction: string;
+    spacing: number;
+    paddingTop: number;
+    paddingBottom: number;
+    paddingLeft: number;
+    paddingRight: number;
+    primaryAxisAlign: string;
+    counterAxisAlign: string;
+    wrap: string;
+  };
+  primaryAxisSizingMode?: string;
+  tags?: string[];
+  applyAspectRatio?: boolean;
+}
+export type Render = { node: SceneNode; base: NodeSchema; white: boolean };
+export type Settings = { positionMode: 'scale' | 'offset'; applyAspectRatio: boolean };
+
+// Figma paints can contain variable references, source hashes and other metadata.
+// Send only the actual visual values the importer understands.
+function paints(node: SceneNode, key: 'fills' | 'strokes'): Paint[] | undefined {
+  const p = paintList(node, key).find((p) => p.type === 'SOLID' || p.type === 'GRADIENT_LINEAR');
+  if (!p) return;
+  const opacity = p.opacity === 1 ? undefined : p.opacity;
+  if (p.type === 'SOLID') {
+    const { r, g, b } = p.color;
+    return [{ type: 'SOLID', color: { r, g, b }, opacity }];
+  }
+  if (p.type === 'GRADIENT_LINEAR') {
+    return [
+      {
+        type: 'GRADIENT_LINEAR',
+        gradientTransform: p.gradientTransform,
+        opacity,
+        gradientStops: p.gradientStops.map(({ position, color: { r, g, b, a } }) => ({
+          position,
+          color: { r, g, b, a },
+        })),
+      },
+    ];
+  }
+}
+function richText(node: TextNode) {
+  const parts = node.getStyledTextSegments([
+    'fills',
+    'fontSize',
+    'fontWeight',
+    'fontName',
+    'textDecoration',
+    'textCase',
+  ]);
+  if (parts.length < 2 && (!parts.length || parts[0].textDecoration === 'NONE')) return;
+  return parts
+    .map((part) => {
+      let text = part.characters;
+      if (part.textCase === 'UPPER') text = text.toUpperCase();
+      if (part.textCase === 'LOWER') text = text.toLowerCase();
+      if (part.textCase === 'TITLE')
+        text = text.replace(/\w\S*/g, (s) => s[0].toUpperCase() + s.slice(1).toLowerCase());
+      text = text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+      const attrs = [];
+      const paint = part.fills.find((p) => p.visible !== false && p.type === 'SOLID');
+      if (paint?.type === 'SOLID') {
+        const { r, g, b } = paint.color;
+        attrs.push('color="rgb(' + [r, g, b].map((c) => Math.round(c * 255)).join(',') + ')"');
+      }
+      if (part.fontSize !== node.fontSize) attrs.push('size="' + Math.round(part.fontSize) + '"');
+      if (attrs.length) text = '<font ' + attrs.join(' ') + '>' + text + '</font>';
+      if (part.fontWeight >= 700) text = '<b>' + text + '</b>';
+      if (part.fontName?.style?.toLowerCase().includes('italic')) text = '<i>' + text + '</i>';
+      if (part.textDecoration === 'UNDERLINE') text = '<u>' + text + '</u>';
+      if (part.textDecoration === 'STRIKETHROUGH') text = '<s>' + text + '</s>';
+      return text;
+    })
+    .join('');
+}
+
+// Studio rotates around the center. Express that center in parent-local coordinates.
+function location(node: SceneNode, parent?: SceneNode) {
+  if (!parent) return { x: 0, y: 0 };
+  const transform = node.relativeTransform;
+  if (transform) {
+    const [[a, b, x], [c, d, y]] = transform;
+    return {
+      x: x + ((a - 1) * node.width + b * node.height) / 2,
+      y: y + (c * node.width + (d - 1) * node.height) / 2,
+    };
+  }
+  const origin = position(parent),
+    point = position(node);
+  return { x: point.x - origin.x, y: point.y - origin.y };
+}
+
+// Take the native-layer snapshot synchronously, before yielding for any PNG render.
+// Scale values are calculated from dimensions in Studio, once per import.
+export function serialize(source: SceneNode, settings: Settings) {
+  const renders: Render[] = [];
+  function visit(node: SceneNode, parent?: SceneNode): NodeSchema | null {
+    const info = describeLayer(node);
+    if (info.role === 'Ignored') return null;
+    const base: NodeSchema = {
+      id: node.id,
+      name: info.output,
+      type: node.type,
+      robloxClass: info.role,
+      ...location(node, parent),
+      width: node.width,
+      height: node.height,
+      children: [],
+      isImage: info.image,
+    };
+    if (info.tags.length) base.tags = info.tags;
+    if (node.visible === false) base.visible = false;
+    if (parent && settings.applyAspectRatio) base.applyAspectRatio = true;
+    if (parent && 'rotation' in node && node.rotation) base.rotation = node.rotation;
+    if (info.image) {
+      if (info.asset) base.assetId = 'rbxassetid://' + info.asset;
+      else renders.push({ node, base, white: info.tags.includes('white') && info.chosen === 'Auto' });
+      return base;
+    }
+    if ('opacity' in node && node.opacity !== 1) base.opacity = node.opacity;
+    if ('cornerRadius' in node && typeof node.cornerRadius === 'number' && node.cornerRadius > 0)
+      base.cornerRadius = node.cornerRadius;
+    if ('strokeWeight' in node && typeof node.strokeWeight === 'number' && node.strokeWeight > 0) {
+      base.strokes = paints(node, 'strokes');
+      if (base.strokes) base.strokeWeight = node.strokeWeight;
+    }
+    if (node.type === 'TEXT') {
+      base.characters = node.characters;
+      if (node.fontSize !== figma.mixed) base.fontSize = node.fontSize;
+      if (node.fontName !== figma.mixed) base.fontName = node.fontName;
+      base.textAlignHorizontal = node.textAlignHorizontal;
+      base.textAlignVertical = node.textAlignVertical;
+      base.textScaled = true;
+      if (node.textCase !== figma.mixed && node.textCase !== 'ORIGINAL') base.textCase = node.textCase;
+      base.textColor = paints(node, 'fills');
+      try {
+        base.richText = richText(node);
+      } catch {
+        /* Unavailable fonts can leave only plain text. */
+      }
+    } else base.fills = paints(node, 'fills');
+    if (info.role === 'ScrollingFrame' || ('clipsContent' in node && node.clipsContent))
+      base.clipsContent = true;
+    if ('overflowDirection' in node && node.overflowDirection !== 'NONE')
+      base.overflowDirection = node.overflowDirection;
+    if ('layoutMode' in node && (node.layoutMode === 'VERTICAL' || node.layoutMode === 'HORIZONTAL')) {
+      base.autoLayout = {
+        direction: node.layoutMode,
+        spacing: node.itemSpacing,
+        paddingTop: node.paddingTop,
+        paddingBottom: node.paddingBottom,
+        paddingLeft: node.paddingLeft,
+        paddingRight: node.paddingRight,
+        primaryAxisAlign: node.primaryAxisAlignItems,
+        counterAxisAlign: node.counterAxisAlignItems,
+        wrap: node.layoutWrap,
+      };
+      base.primaryAxisSizingMode = node.primaryAxisSizingMode;
+    }
+    if ('children' in node)
+      for (const item of node.children) {
+        const child = visit(item, node);
+        if (!child) continue;
+        base.children.push(child);
+        if (info.role === 'ScrollingFrame') {
+          base.contentWidth = Math.max(base.contentWidth || 0, child.x + child.width);
+          base.contentHeight = Math.max(base.contentHeight || 0, child.y + child.height);
+        }
+      }
+    return base;
+  }
+  const root = visit(source);
+  if (!root) throw new Error('This screen is ignored. Choose a Studio class to include it.');
+  return { root, renders };
+}

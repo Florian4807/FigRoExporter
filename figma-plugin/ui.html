@@ -1,1984 +1,1201 @@
-<!DOCTYPE html>
-<html>
-
-<head>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>FigRo</title>
     <style>
-        :root {
-            --bg: #0f0f12;
-            --panel: #18181e;
-            --panel2: #222228;
-            --panel3: #2a2a32;
-            --border: #32323a;
-            --text: #f0f0f5;
-            --text-dim: #888;
-            --text-muted: #555;
-            --accent: #6c5ce7;
-            --accent-hover: #7d6ff0;
-            --accent-dim: rgba(108,92,231,0.2);
-            --green: #00d68f;
-            --red: #ff6b6b;
-            --orange: #ff9f43;
-            --blue: #54a0ff;
-            --yellow: #feca57;
-            --purple: #a55eea;
-            --radius: 8px;
-            --radius-sm: 5px;
-        }
+      * {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+  --base: #17181e;
+  --surface: #1d1e25;
+  --canvas: #121319;
+  --field: #262730;
+  --hover: #30313b;
+  --line: #2f3039;
+  --border: #3b3c48;
+  --text: #f5f5fb;
+  --dim: #a3a6b6;
+  --muted: #85899b;
+  --accent: #b7a3ff;
+  --accent-dim: #342e50;
+  --mint: #73e4c2;
+  --warn: #f6c17a;
+  --bad: #ffa8ab;
+  font:
+    13px/1.45 Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+body {
+  margin: 0;
+  display: grid;
+  grid-template-rows: 54px 1fr 66px;
+  height: 100vh;
+  background: var(--base);
+  overflow: hidden;
+  user-select: none;
+}
+[hidden] {
+  display: none !important;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1,
+h2 {
+  letter-spacing: -0.04em;
+}
+h2 {
+  font-size: 18px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+b,
+strong {
+  font-weight: 600;
+}
+p,
+.description {
+  color: var(--dim);
+  line-height: 1.55;
+}
+p,
+li,
+.description,
+.wrap {
+  overflow-wrap: anywhere;
+}
+small {
+  font-size: 11px;
+  color: var(--dim);
+}
+svg {
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+[data-icon] {
+  display: inline-flex;
+  align-items: center;
+}
+.spacer {
+  flex: 1;
+}
+.divider {
+  height: 17px;
+  width: 1px;
+  background: var(--border);
+  margin: 0 4px;
+}
+.scroll {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #41424e transparent;
+  min-height: 0;
+}
+.ellipsis {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.dots {
+  background-color: var(--canvas);
+  background-image: radial-gradient(#353640 0.65px, transparent 0.95px);
+  background-size: 16px 16px;
+}
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+  line-height: 1.35;
+  letter-spacing: inherit;
+}
+button {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 11px;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 550;
+  transition:
+    0.12s background,
+    0.12s color;
+}
+button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.48;
+}
+button:active:not(:disabled) {
+  opacity: 0.85;
+}
+button:focus-visible,
+input:focus,
+select:focus,
+textarea:focus,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+button.square {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  flex-shrink: 0;
+}
+button.primary {
+  background: var(--accent);
+  color: #1b1234;
+  font-weight: 650;
+  border: 0;
+  padding: 0 16px;
+  height: 37px;
+  font-size: 13px;
+}
+button.primary:hover:not(:disabled) {
+  background: #c9baff;
+  color: #19132d;
+}
+button.soft {
+  background: var(--field);
+  color: var(--text);
+  border-color: var(--border);
+}
+button.quiet {
+  color: #d0d0dc;
+}
+button.link {
+  padding: 0 3px;
+  color: var(--accent);
+  height: auto;
+  flex-shrink: 0;
+}
+button.link:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+button.wide {
+  width: 100%;
+}
+button.danger,
+.bad {
+  color: var(--bad);
+}
+input,
+select,
+textarea {
+  width: 100%;
+  display: block;
+  height: 34px;
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 0 10px;
+  font-size: 12px;
+  min-width: 0;
+  user-select: text;
+}
+input::placeholder {
+  color: var(--muted);
+}
+input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+select,
+summary {
+  cursor: pointer;
+}
+select {
+  appearance: none;
+  padding-right: 25px;
+}
+label {
+  color: var(--dim);
+  display: block;
+  font-size: 12px;
+}
+label input,
+label select {
+  margin-top: 6px;
+  color: var(--text);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.row label {
+  min-width: 0;
+  flex: 1;
+}
+.row > button {
+  flex-shrink: 0;
+}
+.row > button.wide {
+  flex: 1;
+  min-width: 0;
+  padding: 0 6px;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.row > .grow,
+.grow {
+  min-width: 0;
+  flex: 1;
+}
+.headerline {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.good {
+  color: var(--mint);
+}
+.warn {
+  color: var(--warn);
+}
+.muted {
+  color: var(--muted);
+}
+header,
+footer {
+  display: flex;
+  align-items: center;
+  background: var(--surface);
+  padding: 0 16px;
+  gap: 6px;
+}
+header {
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.055em;
+}
+.brand small {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
+  margin-left: 3px;
+  color: var(--accent);
+  background: var(--accent-dim);
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+#pair.connected {
+  color: var(--mint);
+  border-color: #33564e;
+  background: #20342f;
+}
+#account {
+  max-width: 210px;
+}
+main {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: clamp(205px, 21vw, 275px) minmax(0, 1fr) clamp(227px, 23vw, 300px);
+}
+aside,
+#workspace {
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface);
+}
+#left,
+#workspace {
+  display: flex;
+  flex-direction: column;
+}
+#left {
+  border-right: 1px solid var(--line);
+}
+#right {
+  border-left: 1px solid var(--line);
+}
+.rail-title,
+nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 47px;
+  flex-shrink: 0;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+#layer-count {
+  color: var(--muted);
+  font-size: 11px;
+}
+#searchbox {
+  padding: 10px 10px 1px;
+}
+#switcher {
+  padding: 8px;
+}
+#switcher button {
+  background: var(--accent-dim);
+  color: var(--accent);
+  justify-content: flex-start;
+  width: 100%;
+  padding: 0 8px;
+  font-size: 11px;
+}
+#tree {
+  padding: 7px 6px 20px;
+  flex: 1;
+}
+.layer {
+  width: 100%;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  height: 30px;
+  font-size: 12px;
+  padding: 0 7px 0 calc(2px + var(--depth) * 13px);
+  border-radius: 5px;
+  color: #d3d4df;
+}
+.layer > button {
+  padding: 0;
+  height: 100%;
+  font-weight: 450;
+  border: none;
+  justify-content: flex-start;
+  color: inherit;
+  overflow: hidden;
+  gap: 8px;
+}
+.layer .fold {
+  width: 14px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.layer .fold:hover {
+  color: var(--text);
+}
+.layer:hover {
+  background: var(--field);
+}
+.layer button:hover:not(:disabled) {
+  background: transparent;
+}
+.layer.selected {
+  color: #e1d9ff;
+  background: var(--accent-dim);
+}
+.layer.selected svg {
+  color: var(--accent);
+}
+.layer.faded {
+  opacity: 0.65;
+}
+.layer .badge {
+  height: 5px;
+  width: 5px;
+  border-radius: 5px;
+  background: var(--mint);
+  flex-shrink: 0;
+}
+.role {
+  display: inline-flex;
+  align-items: center;
+  color: var(--dim);
+}
+.role.image {
+  color: #81dacd;
+}
+.role.button {
+  color: #b2a1ff;
+}
+.role.text {
+  color: #87b5ff;
+}
+.rail-tail {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 41px;
+  padding: 10px 14px;
+  font-size: 11px;
+  color: var(--dim);
+  border-top: 1px solid var(--line);
+}
+#workspace {
+  background: var(--base);
+}
+nav {
+  gap: 3px;
+  padding: 0 10px;
+  background: var(--surface);
+}
+nav button[data-tab] {
+  border-radius: 0;
+  margin: 0 4px;
+  padding: 0 5px;
+  height: 100%;
+  border-width: 0 0 2px;
+  gap: 6px;
+  padding-top: 2px;
+}
+nav button[aria-selected='true'],
+nav button[data-tab]:hover:not(:disabled) {
+  color: var(--text);
+  background: transparent;
+}
+nav button[aria-selected='true'] {
+  border-color: var(--accent);
+}
+nav small {
+  background: var(--hover);
+  border-radius: 5px;
+  min-width: 18px;
+  text-align: center;
+  padding: 1px 4px;
+  font-size: 10px;
+}
+#preview {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  min-height: 0;
+}
+#view {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+}
+#view:active {
+  cursor: grabbing;
+}
+#art {
+  position: absolute;
+  box-shadow: 0 10px 26px #0003;
+  transform-origin: 0 0;
+}
+#dimensions {
+  position: absolute;
+  top: -23px;
+  font-size: 11px;
+  color: var(--dim);
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  width: 100%;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  pointer-events: none;
+}
+#outline {
+  position: absolute;
+  outline: 1.5px solid #bbadff;
+  background: #a597ff16;
+  box-shadow: 0 0 0 2px #13112440;
+  pointer-events: none;
+}
+#preview-status {
+  position: absolute;
+  top: 47%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--dim);
+  background: var(--base);
+  border-radius: 8px;
+  font-size: 12px;
+  padding: 10px;
+  text-align: center;
+}
+#zoom {
+  position: absolute;
+  bottom: 17px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  align-items: center;
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  box-shadow: 0 4px 14px #0003;
+}
+#percent {
+  min-width: 43px;
+  text-align: center;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.pane {
+  padding: 17px;
+  border-bottom: 1px solid var(--line);
+}
+.pane:last-child {
+  border: 0;
+}
+.pane h3 {
+  font-size: 13px;
+}
+.pane .role {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--hover);
+  flex-shrink: 0;
+}
+.pane p,
+.surface p {
+  font-size: 12px;
+}
+.pane select,
+.selector select {
+  padding-left: 32px;
+}
+.selector {
+  position: relative;
+}
+.selector > svg {
+  pointer-events: none;
+  position: absolute;
+  top: 10px;
+  right: 9px;
+  color: var(--dim);
+}
+.selector .leading {
+  position: absolute;
+  left: 10px;
+  top: 9px;
+  color: var(--accent);
+  pointer-events: none;
+}
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text);
+  margin-top: 1px;
+}
+.check input {
+  margin: 1px 0 0;
+}
+.segments {
+  border: 1px solid var(--line);
+  background: var(--base);
+  border-radius: 8px;
+  padding: 3px;
+  display: flex;
+}
+.segments button {
+  flex: 1;
+  font-size: 11px;
+  padding: 0 3px;
+  height: 26px;
+  color: var(--dim);
+  border-radius: 5px;
+}
+.segments button.on {
+  color: var(--text);
+  background: var(--hover);
+  box-shadow: 0 2px 4px #0001;
+}
+.surface {
+  flex: 1;
+  padding: 17px 18px;
+}
+.surface h3 {
+  margin-bottom: 4px;
+}
+.item {
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  cursor: pointer;
+}
+.item:hover {
+  background: var(--surface);
+}
+.item p {
+  font-size: 11px;
+  margin-top: 3px;
+}
+.thumb {
+  width: 42px;
+  height: 42px;
+  background: var(--field);
+  border-radius: 7px;
+  object-fit: contain;
+  display: grid;
+  place-items: center;
+  color: var(--dim);
+  flex-shrink: 0;
+}
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  max-height: 42px;
+}
+.blank {
+  max-width: 285px;
+  margin: 30px auto;
+  padding: 18px;
+  text-align: center;
+}
+.blank > svg {
+  color: var(--mint);
+  margin-bottom: 12px;
+}
+.hint {
+  font-size: 12px;
+  background: var(--field);
+  color: var(--dim);
+  border-radius: 8px;
+  padding: 11px 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.hint.warning {
+  color: #f2c888;
+  background: #3b3025;
+}
+.hint.good {
+  background: #203a37;
+  color: #8be4d1;
+}
+.hint b {
+  color: var(--text);
+}
+footer {
+  border-top: 1px solid var(--line);
+  padding: 0 23px 0 17px;
+  position: relative;
+  gap: 14px;
+}
+#summary {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-size: 12px;
+  color: var(--dim);
+}
+#summary b {
+  color: var(--text);
+}
+#summary span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+#export {
+  min-width: 156px;
+  max-width: 40%;
+  gap: 11px;
+}
+#resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  color: var(--muted);
+  touch-action: none;
+}
+#resize:hover {
+  background: transparent;
+}
+#welcome {
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+}
+#intro {
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6vw;
+  max-width: 940px;
+  padding: 32px 42px;
+}
+#illustration {
+  width: 41vw;
+  max-width: 470px;
+  transform: rotate(-6deg);
+  filter: drop-shadow(0 18px 45px #09070e80);
+  position: relative;
+}
+#illustration:before {
+  content: '';
+  display: block;
+  position: absolute;
+  inset: -10px;
+  border: 1px solid #ad93ff77;
+  border-radius: 6px;
+}
+#illustration:after {
+  content: 'Item shop';
+  position: absolute;
+  top: -32px;
+  color: var(--accent);
+  left: -10px;
+  font-size: 12px;
+}
+.intro-text {
+  max-width: 331px;
+}
+h1 {
+  font-size: clamp(25px, 3.15vw, 35px);
+  letter-spacing: -0.055em;
+  font-weight: 660;
+  line-height: 1.16;
+}
+.intro-text p {
+  margin: 14px 0 23px;
+  max-width: 310px;
+  font-size: 14px;
+}
+.sample-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.sample-row .soft {
+  height: 37px;
+}
+#toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 75px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 16px;
+  background: #2c2d38;
+  color: var(--text);
+  z-index: 8;
+  max-width: 80vw;
+  font-size: 12px;
+  box-shadow: 0 8px 22px #0006;
+  overflow-wrap: anywhere;
+}
+dialog {
+  position: fixed;
+  width: 424px;
+  max-width: 90vw;
+  padding: 0;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  max-height: 93vh;
+  box-shadow: 0 16px 72px #0008;
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog::backdrop {
+  background: #06070ca8;
+}
+.modal-top {
+  display: flex;
+  align-items: center;
+  padding: 17px 17px 12px 22px;
+  gap: 6px;
+}
+#modal {
+  padding: 2px 22px 22px;
+  user-select: text;
+}
+#modal .stack {
+  gap: 13px;
+}
+#modal .soft {
+  height: 35px;
+}
+#modal .hint {
+  user-select: text;
+}
+#feedback {
+  padding: 12px 20px;
+  color: #ffc7c8;
+  font-size: 12px;
+  background: #462c37;
+  overflow-wrap: anywhere;
+}
+.choice {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  height: auto;
+  padding: 12px 13px;
+  justify-content: flex-start;
+  text-align: left;
+  background: var(--field);
+  border-color: var(--border);
+  border-radius: 9px;
+  gap: 11px;
+  color: var(--text);
+}
+.choice b {
+  font-size: 13px;
+}
+.choice small {
+  margin-top: 3px;
+  display: block;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.choice > svg:first-child {
+  color: var(--accent);
+}
+.choice > svg:last-child {
+  color: var(--dim);
+  margin-left: auto;
+}
+.choice:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.choice.recommend {
+  border-color: #8273b9;
+  background: #312c47;
+}
+details {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+}
+details > summary {
+  font-size: 12px;
+  color: var(--dim);
+  font-weight: 550;
+}
+details[open] > summary {
+  margin-bottom: 11px;
+  color: var(--text);
+}
+details pre {
+  padding: 10px;
+  background: var(--base);
+  font-size: 11px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+details p {
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+#code {
+  text-align: center;
+  text-transform: uppercase;
+  font:
+    600 20px/1.2 Consolas,
+    monospace;
+  letter-spacing: 0.15em;
+  height: 48px;
+}
+ol {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.6;
+  font-size: 13px;
+  color: var(--dim);
+}
+li {
+  margin: 6px 0;
+}
+li b {
+  color: var(--text);
+}
+progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+textarea {
+  height: 120px;
+  padding: 10px;
+  font: 11px/1.5 monospace;
+  resize: vertical;
+}
+@media (max-width: 920px) {
+  main {
+    grid-template-columns: 186px 1fr 200px;
+  }
+  .pane {
+    padding: 13px;
+  }
+  #intro {
+    padding: 32px;
+    gap: 5vw;
+  }
+  #illustration {
+    width: 39vw;
+  }
+  .sample-row button {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  nav {
+    gap: 1px;
+    padding: 0 6px;
+  }
+  nav button[data-tab] {
+    font-size: 11px;
+    gap: 4px;
+    padding: 0 3px;
+    margin: 0 3px;
+  }
+  .layer {
+    padding-left: calc(1px + var(--depth) * 9px);
+  }
+  .rail-tail {
+    padding: 9px;
+  }
+}
+@media (max-width: 785px) {
+  nav button[data-tab] > span,
+  .secondary {
+    display: none;
+  }
+  main {
+    grid-template-columns: 166px 1fr 184px;
+  }
+  #summary {
+    gap: 10px;
+  }
+  .pane {
+    padding: 11px;
+  }
+  .pane .role {
+    width: 27px;
+    height: 29px;
+  }
+  #intro {
+    padding: 28px 19px;
+    gap: 6vw;
+  }
+  #illustration {
+    width: 37vw;
+  }
+  .intro-text {
+    max-width: 277px;
+  }
+}
+@media (max-height: 565px) {
+  body {
+    grid-template-rows: 46px 1fr 54px;
+  }
+  .rail-title,
+  nav {
+    height: 40px;
+  }
+  #zoom {
+    bottom: 9px;
+  }
+  .stack {
+    gap: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
 
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-
-        body {
-            font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
-            background: var(--bg);
-            color: var(--text);
-            height: 100vh;
-            display: flex;
-            flex-direction: column;
-            font-size: 13px;
-            overflow: hidden;
-            user-select: none;
-        }
-
-        /* ── TOP BAR ─────────────────────────────────────────── */
-        .topbar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 16px;
-            height: 48px;
-            background: var(--panel);
-            border-bottom: 1px solid var(--border);
-            flex-shrink: 0;
-        }
-
-        .topbar-left {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .topbar-logo {
-            font-size: 15px;
-            font-weight: 800;
-            letter-spacing: -0.3px;
-            color: var(--text);
-        }
-
-        .topbar-logo span { color: var(--accent); }
-
-        .topbar-right {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .profile-area {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            cursor: pointer;
-            padding: 5px 10px;
-            border-radius: var(--radius);
-            transition: background 0.15s;
-            border: 1px solid var(--border);
-        }
-
-        .profile-area:hover { background: var(--panel2); border-color: var(--accent); }
-
-        .avatar {
-            width: 28px;
-            height: 28px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, var(--accent), var(--purple));
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 700;
-            font-size: 12px;
-            color: white;
-            flex-shrink: 0;
-            overflow: hidden;
-        }
-
-        .avatar img { width: 100%; height: 100%; object-fit: cover; }
-
-        .username { font-weight: 600; font-size: 12px; }
-        .username.placeholder { color: var(--text-muted); }
-
-        .logout-btn {
-            background: transparent;
-            border: 1px solid var(--border);
-            color: var(--text-dim);
-            padding: 4px 12px;
-            border-radius: var(--radius);
-            font-size: 11px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.15s;
-        }
-
-        .logout-btn:hover { background: var(--red); border-color: var(--red); color: white; }
-
-        /* ── LOGIN OVERLAY ─────────────────────────────────── */
-        .overlay {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(0,0,0,0.7);
-            z-index: 100;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .overlay.show { display: flex; }
-
-        .modal {
-            background: var(--panel);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 28px;
-            width: 360px;
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-        }
-
-        .modal h2 { font-size: 18px; font-weight: 800; text-align: center; }
-        .modal h3 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
-        .modal p { color: var(--text-dim); font-size: 12px; text-align: center; line-height: 1.5; }
-
-        /* Login Modal Tabs */
-        .login-tabs {
-            display: flex;
-            gap: 4px;
-            margin-bottom: 16px;
-            border-bottom: 1px solid var(--border);
-            padding-bottom: 12px;
-        }
-
-        .login-tab {
-            flex: 1;
-            padding: 8px;
-            text-align: center;
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--text-muted);
-            cursor: pointer;
-            border-radius: 6px;
-            transition: all 0.15s;
-        }
-
-        .login-tab:hover { background: var(--panel2); color: var(--text); }
-        .login-tab.active { background: var(--accent); color: white; }
-
-        .login-tab-content { display: none; flex-direction: column; gap: 12px; }
-        .login-tab-content.active { display: flex; }
-
-        .login-desc { font-size: 11px !important; margin-bottom: 8px !important; }
-
-        .login-actions { display: flex; gap: 8px; }
-        .login-actions .btn { flex: 1; text-align: center; }
-
-        .login-status {
-            padding: 10px;
-            border-radius: 6px;
-            font-size: 12px;
-            text-align: center;
-        }
-        .login-status.success { background: rgba(0,214,143,0.15); color: var(--green); }
-        .login-status.error { background: rgba(255,107,107,0.15); color: var(--red); }
-        .login-status.testing { background: rgba(84,160,255,0.15); color: var(--blue); }
-
-        .profiles-list {
-            max-height: 200px;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-
-        .profile-item {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 10px;
-            background: var(--bg);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.15s;
-        }
-
-        .profile-item:hover { border-color: var(--accent); }
-        .profile-item.active { border-color: var(--accent); background: var(--accent-dim); }
-
-        .profile-avatar {
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            background: var(--panel3);
-            overflow: hidden;
-            flex-shrink: 0;
-        }
-
-        .profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
-
-        .profile-info { flex: 1; min-width: 0; }
-        .profile-name { font-weight: 600; font-size: 13px; }
-        .profile-userid { font-size: 11px; color: var(--text-muted); }
-
-        .profile-delete {
-            background: transparent;
-            border: none;
-            color: var(--text-muted);
-            cursor: pointer;
-            padding: 4px 8px;
-            font-size: 14px;
-            border-radius: 4px;
-            transition: all 0.15s;
-        }
-        .profile-delete:hover { background: rgba(255,107,107,0.2); color: var(--red); }
-
-        .help-content ol {
-            padding-left: 20px;
-            color: var(--text-dim);
-            font-size: 12px;
-            line-height: 1.8;
-        }
-        .help-content strong { color: var(--text); }
-        .help-note {
-            margin-top: 12px;
-            padding: 10px;
-            background: var(--bg);
-            border-radius: 6px;
-            font-size: 11px;
-            color: var(--text-muted);
-        }
-
-        .input-group { display: flex; flex-direction: column; gap: 6px; }
-        .input-group label { font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
-        .input-group input {
-            background: var(--bg);
-            border: 1px solid var(--border);
-            color: var(--text);
-            padding: 10px 12px;
-            border-radius: var(--radius);
-            font-size: 13px;
-            outline: none;
-            transition: border-color 0.15s;
-        }
-        .input-group input:focus { border-color: var(--accent); }
-
-        .mode-selector {
-            display: flex;
-            gap: 4px;
-        }
-
-        .mode-btn {
-            flex: 1;
-            padding: 8px 12px;
-            background: var(--panel2);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
-            color: var(--text-dim);
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.15s;
-        }
-
-        .mode-btn:hover {
-            background: var(--panel3);
-            color: var(--text);
-        }
-
-        .mode-btn.active {
-            background: var(--accent-dim);
-            border-color: var(--accent);
-            color: var(--accent);
-        }
-
-        .btn {
-            background: var(--panel2);
-            border: 1px solid var(--border);
-            color: var(--text);
-            padding: 8px 14px;
-            border-radius: var(--radius);
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.15s;
-        }
-        .btn:hover { background: var(--panel3); }
-        .btn.primary { background: var(--accent); border-color: var(--accent); color: white; }
-        .btn.primary:hover { background: var(--accent-hover); }
-        .btn.danger { color: var(--red); border-color: rgba(255,107,107,0.3); }
-        .btn.danger:hover { background: rgba(255,107,107,0.1); }
-        .btn.success { background: var(--green); border-color: var(--green); color: #000; }
-        .btn.success:hover { filter: brightness(1.1); }
-        .btn.sm { padding: 4px 10px; font-size: 11px; }
-
-        /* ── CONSOLE ─────────────────────────────────────────── */
-        .console-wrap {
-            flex-shrink: 0;
-            height: 56px;
-            background: var(--bg);
-            border-bottom: 1px solid var(--border);
-            padding: 6px 14px;
-            overflow-y: auto;
-            font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
-            font-size: 11px;
-            line-height: 1.7;
-        }
-
-        .console-wrap:empty::before {
-            content: '> Ready. Select a section to begin.';
-            color: var(--text-muted);
-        }
-
-        .console-line { color: var(--text-dim); }
-        .console-line.s { color: var(--green); }
-        .console-line.e { color: var(--red); }
-        .console-line.i { color: var(--blue); }
-        .console-line.w { color: var(--orange); }
-
-        /* ── MAIN LAYOUT ────────────────────────────────────── */
-        .main {
-            display: flex;
-            flex: 1;
-            overflow: hidden;
-        }
-
-        /* ── SIDEBAR (Sections + Hierarchy) ─────────────────── */
-        .sidebar {
-            width: 240px;
-            flex-shrink: 0;
-            background: var(--panel);
-            border-right: 1px solid var(--border);
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-
-        .sidebar-header {
-            padding: 10px 14px;
-            font-size: 10px;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            color: var(--text-muted);
-            border-bottom: 1px solid var(--border);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-shrink: 0;
-        }
-
-        .refresh-btn {
-            background: transparent;
-            border: none;
-            color: var(--text-muted);
-            cursor: pointer;
-            font-size: 13px;
-            padding: 2px 4px;
-            border-radius: 4px;
-            transition: color 0.15s;
-        }
-        .refresh-btn:hover { color: var(--text); background: var(--panel2); }
-
-        .sections-list {
-            flex-shrink: 0;
-            max-height: 280px;
-            overflow-y: auto;
-            padding: 6px;
-            border-bottom: 1px solid var(--border);
-        }
-
-        .section-item {
-            padding: 7px 12px;
-            border-radius: var(--radius-sm);
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            transition: background 0.12s;
-            margin-bottom: 2px;
-            border: 1px solid transparent;
-        }
-
-        .section-item:hover { background: var(--panel2); }
-        .section-item.active {
-            background: var(--accent-dim);
-            border-color: var(--accent);
-            color: var(--accent);
-        }
-
-        .s-icon { font-size: 16px; flex-shrink: 0; opacity: 0.6; }
-        .section-item.active .s-icon { opacity: 1; }
-
-        .s-name {
-            font-size: 12px;
-            font-weight: 600;
-            flex: 1;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .s-meta {
-            font-size: 10px;
-            color: var(--text-muted);
-            background: var(--panel3);
-            padding: 1px 5px;
-            border-radius: 3px;
-            flex-shrink: 0;
-        }
-
-        .section-item.active .s-meta { background: var(--accent); color: white; }
-
-        .sidebar-footer {
-            padding: 6px 14px;
-            border-top: 1px solid var(--border);
-            font-size: 10px;
-            color: var(--text-muted);
-            text-align: center;
-            flex-shrink: 0;
-        }
-
-        /* Hierarchy in sidebar */
-        .sidebar-hierarchy {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            padding: 8px;
-        }
-
-        .sidebar-hierarchy .panel-title {
-            font-size: 10px;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 0.8px;
-            color: var(--text-muted);
-            padding: 0 4px 6px;
-            flex-shrink: 0;
-        }
-
-        .h-tree {
-            flex: 1;
-            background: var(--bg);
-            border-radius: var(--radius-sm);
-            padding: 6px;
-            overflow-y: auto;
-            min-height: 0;
-        }
-
-        .h-node {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            padding: 4px 8px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 12px;
-            transition: background 0.1s;
-        }
-        .h-node:hover { background: var(--panel2); }
-        .h-node.sel { background: var(--accent-dim); border: 1px solid var(--accent); }
-
-        .h-ind { display: inline-block; width: 16px; flex-shrink: 0; color: var(--text-muted); font-size: 10px; }
-        .h-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
-        .h-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
-        .h-type { font-size: 9px; color: var(--text-muted); flex-shrink: 0; background: var(--panel3); padding: 1px 5px; border-radius: 3px; }
-        .h-node.sel .h-type { color: var(--accent); background: var(--accent-dim); }
-
-        .h-actions { display: flex; gap: 5px; margin-top: 8px; flex-shrink: 0; }
-        .h-actions .btn { flex: 1; text-align: center; font-size: 11px; padding: 5px; }
-
-        /* ── CENTER ──────────────────────────────────────────── */
-        .center {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-
-        /* ── PREVIEW ─────────────────────────────────────────── */
-        .preview-area {
-            flex: 1;
-            background: #151518;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            position: relative;
-            overflow: hidden;
-            min-height: 0;
-            background-image:
-                linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
-            background-size: 20px 20px;
-        }
-
-        .preview-placeholder {
-            color: var(--text-muted);
-            font-size: 14px;
-            text-align: center;
-            padding: 30px;
-        }
-
-        .preview-placeholder .ph-icon { font-size: 40px; margin-bottom: 10px; opacity: 0.3; display: block; }
-        .preview-placeholder .ph-sub { font-size: 11px; margin-top: 6px; opacity: 0.6; }
-
-        .preview-wrapper {
-            position: relative;
-            display: inline-block;
-        }
-
-        .preview-img {
-            display: block;
-            border-radius: 4px;
-            box-shadow: 0 8px 40px rgba(0,0,0,0.6);
-        }
-
-        .preview-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            border-radius: 4px;
-            overflow: hidden;
-        }
-
-        .highlight-box {
-            position: absolute;
-            border: 2px solid var(--accent);
-            background: rgba(108,92,231,0.15);
-            border-radius: 3px;
-            pointer-events: none;
-            transition: all 0.15s;
-        }
-
-        .preview-name {
-            position: absolute;
-            bottom: 10px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(0,0,0,0.75);
-            padding: 4px 14px;
-            border-radius: 20px;
-            font-size: 11px;
-            color: var(--text-dim);
-            white-space: nowrap;
-            max-width: 90%;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            backdrop-filter: blur(4px);
-        }
-
-        /* ── BOTTOM STACK (tagger + images, full width) ────── */
-        .bottom-stack {
-            border-top: 1px solid var(--border);
-            flex-shrink: 0;
-            max-height: 300px;
-            overflow-y: auto;
-        }
-
-        /* Tagger — full width */
-        .tagger-panel {
-            background: var(--panel);
-            padding: 10px 14px;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            border-bottom: 1px solid var(--border);
-        }
-
-        .panel-title {
-            font-size: 10px;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 0.8px;
-            color: var(--text-muted);
-        }
-
-        .layer-info {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .layer-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-
-        .layer-name {
-            font-weight: 700;
-            font-size: 13px;
-            flex: 1;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .layer-badge {
-            font-size: 10px;
-            font-weight: 700;
-            padding: 3px 10px;
-            border-radius: 12px;
-            color: white;
-            flex-shrink: 0;
-        }
-
-        .layer-dim {
-            font-size: 11px;
-            color: var(--text-muted);
-            flex-shrink: 0;
-        }
-
-        /* Type buttons (auto-apply, horizontal row) */
-        .type-buttons {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-
-        .type-btn {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 8px 14px;
-            background: var(--panel2);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
-            cursor: pointer;
-            transition: all 0.12s;
-            flex: 1;
-            min-width: 120px;
-        }
-
-        .type-btn:hover { background: var(--panel3); border-color: var(--text-muted); }
-        .type-btn.active { background: var(--accent); border-color: var(--accent); }
-        .type-btn.active span { color: white; }
-
-        .type-btn-icon {
-            width: 18px;
-            height: 18px;
-            flex-shrink: 0;
-            opacity: 0.6;
-        }
-
-        .type-btn span {
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--text-dim);
-        }
-
-        .type-btn.active .type-btn-icon { opacity: 1; }
-
-        /* Image Manager — full width */
-        .image-panel {
-            background: var(--panel);
-            padding: 10px 14px;
-        }
-
-        .img-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 8px;
-        }
-
-        .img-count {
-            background: var(--accent);
-            color: white;
-            padding: 2px 8px;
-            border-radius: 12px;
-            font-size: 10px;
-            font-weight: 700;
-        }
-
-        .img-grid {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-            margin-bottom: 8px;
-            max-height: 110px;
-            overflow-y: auto;
-        }
-
-        .img-card {
-            width: 70px;
-            background: var(--bg);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
-            overflow: hidden;
-        }
-
-        .img-card.skip { opacity: 0.4; }
-
-        .img-thumb {
-            width: 70px;
-            height: 44px;
-            object-fit: cover;
-            display: block;
-            background: #222;
-        }
-
-        .img-info {
-            padding: 3px 5px;
-            font-size: 9px;
-            color: var(--text-dim);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .img-actions {
-            display: flex;
-            border-top: 1px solid var(--border);
-        }
-
-        .img-btn {
-            flex: 1;
-            background: transparent;
-            border: none;
-            color: var(--text-muted);
-            font-size: 9px;
-            padding: 3px;
-            cursor: pointer;
-            transition: color 0.1s;
-        }
-        .img-btn:hover { color: var(--text); }
-        .img-btn.skip:hover { color: var(--orange); }
-        .img-btn.del:hover { color: var(--red); }
-
-        .img-btns { display: flex; gap: 5px; }
-        .img-btns .btn { flex: 1; text-align: center; font-size: 11px; }
-
-        .no-select-msg {
-            color: var(--text-muted);
-            font-size: 12px;
-            text-align: center;
-            padding: 20px 10px;
-            line-height: 1.5;
-        }
-
-        /* ── STATUS BAR ──────────────────────────────────────── */
-        .statusbar {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 0 14px;
-            height: 44px;
-            background: var(--panel);
-            border-top: 1px solid var(--border);
-            flex-shrink: 0;
-        }
-
-        .status-dot {
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background: var(--green);
-            flex-shrink: 0;
-        }
-
-        .status-text {
-            color: var(--text-dim);
-            font-size: 12px;
-            flex: 1;
-        }
-
-        .statusbar .export-btn {
-            background: var(--accent);
-            border: none;
-            color: white;
-            padding: 7px 20px;
-            border-radius: var(--radius);
-            font-size: 12px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: background 0.15s;
-        }
-
-        .statusbar .export-btn:hover { background: var(--accent-hover); }
-        .statusbar .export-btn:disabled { background: var(--panel3); color: var(--text-muted); cursor: not-allowed; }
-
-        /* Scrollbar */
-        ::-webkit-scrollbar { width: 5px; height: 5px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #3a3a44; border-radius: 3px; }
-        ::-webkit-scrollbar-thumb:hover { background: #4a4a55; }
     </style>
-</head>
-
-<body>
-    <!-- TOP BAR -->
-    <div class="topbar">
-        <div class="topbar-left">
-            <div class="topbar-logo">Fig<span>Ro</span></div>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 32 32" width="27" height="27" aria-hidden="true">
+          <path fill="#B9A2FF" d="M5 3h23l-5 7H5z" />
+          <path fill="#8D77FE" d="M5 12h16l-5 7H5z" />
+          <path fill="#6DEECD" d="M5 21h8l-8 9z" /></svg
+        >FigRo <small id="version">2.0</small>
+      </div>
+      <div class="spacer"></div>
+      <button id="pair" class="soft"></button>
+      <button id="account" class="quiet"></button>
+      <span class="divider"></span>
+      <button
+        id="help"
+        class="square"
+        title="Getting started"
+        aria-label="Getting started"
+        data-icon="help"
+      ></button>
+      <button
+        id="settings"
+        class="square"
+        title="Settings"
+        aria-label="Settings"
+        data-icon="settings"
+      ></button>
+    </header>
+    <main hidden>
+      <aside id="left">
+        <div class="rail-title">
+          <b>Layers</b><span id="layer-count"></span>
+          <div class="spacer"></div>
+          <button
+            class="square"
+            data-icon="search"
+            id="find"
+            title="Search layers"
+            aria-label="Search layers"
+          ></button>
         </div>
-        <div class="topbar-right">
-            <div class="profile-area" id="profileArea">
-                <div class="avatar"><span id="avatarInitial">?</span><img id="avatarImg" style="display:none;" /></div>
-                <span class="username placeholder" id="topbarUsername">Login</span>
-            </div>
-            <button class="logout-btn" id="logoutBtn" style="display:none;">Logout</button>
-            <button class="btn sm" id="settingsBtn">Settings</button>
+        <div id="searchbox" hidden>
+          <input id="search" placeholder="Find a layer" aria-label="Find a layer" autocomplete="off" />
         </div>
-    </div>
-
-    <!-- DEBUG CONSOLE — above main area -->
-    <div class="console-wrap" id="console"></div>
-
-    <!-- LOGIN OVERLAY -->
-    <div class="overlay" id="loginOverlay">
-        <div class="modal login-modal">
-            <div class="login-tabs">
-                <div class="login-tab active" data-tab="connect">Connect</div>
-                <div class="login-tab" data-tab="profiles">Profiles</div>
-                <div class="login-tab" data-tab="help">Help</div>
+        <div id="switcher" hidden></div>
+        <div id="tree" aria-label="Export tree" class="scroll"></div>
+        <div class="rail-tail" id="pinned" title="Selecting a layer leaves this screen pinned"></div>
+      </aside>
+      <section id="workspace">
+        <nav id="tabs" aria-label="Views">
+          <button id="tab-preview" data-tab="preview"><span data-icon="preview"></span>Preview</button>
+          <button id="tab-images" data-tab="images">
+            <span data-icon="image"></span>Images <small id="image-count">0</small>
+          </button>
+          <button id="tab-review" data-tab="review">
+            <span data-icon="list"></span>Review <small id="issue-count">0</small>
+          </button>
+          <div class="spacer"></div>
+          <button
+            class="square"
+            id="refresh"
+            title="Refresh screen"
+            aria-label="Refresh screen"
+            data-icon="reset"
+          ></button>
+        </nav>
+        <div id="preview" class="dots">
+          <div id="view">
+            <div id="art">
+              <div id="dimensions"></div>
+              <img alt="Figma selection" id="picture" draggable="false" />
+              <div id="outline" hidden></div>
             </div>
-
-            <!-- Connect Tab -->
-            <div class="login-tab-content active" id="tabConnect">
-                <h2>Connect Roblox</h2>
-                <p class="login-desc">Connect via OAuth 2.0 (recommended) to upload images to your Roblox account.</p>
-
-                <button class="btn primary" id="oauthLoginBtn" style="width:100%; margin-bottom:16px;">Login with Roblox</button>
-
-                <div id="apiKeySection" style="margin-top:16px;">
-                    <div style="cursor:pointer; color:var(--text-muted); font-size:11px; text-align:center; margin-bottom:8px;" onclick="document.getElementById('apiKeyDetails').style.display = document.getElementById('apiKeyDetails').style.display === 'none' ? 'block' : 'none';">
-                        ▼ Or use API key instead (backup option)
-                    </div>
-                    <div id="apiKeyDetails" style="display:none;">
-                        <div class="input-group">
-                            <label>Profile Name</label>
-                            <input type="text" id="profileName" placeholder="e.g. Main Account" />
-                        </div>
-                        <div class="input-group">
-                            <label>User ID</label>
-                            <input type="text" id="loginUserId" placeholder="e.g. 352298720" />
-                        </div>
-                        <div class="input-group">
-                            <label>API Key</label>
-                            <input type="password" id="loginApiKey" placeholder="x-api-key from Roblox Developer Hub" />
-                        </div>
-
-                        <div class="login-actions">
-                            <button class="btn" id="testConnBtn">Test Connection</button>
-                            <button class="btn primary" id="loginBtn" style="flex:1;">Save & Connect</button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="login-status" id="loginStatus" style="display:none;"></div>
-
-                <!-- OAuth Code Input (hidden by default) -->
-                <div id="oauthCodeGroup" style="display:none; margin-top:12px;">
-                    <div class="input-group">
-                        <label>Authorization Code</label>
-                        <input type="text" id="oauthCodeInput" placeholder="Paste code from browser" />
-                    </div>
-                    <button class="btn success" id="exchangeCodeBtn" style="width:100%; margin-top:8px;">Exchange for Token</button>
-                </div>
-            </div>
-
-            <!-- Profiles Tab -->
-            <div class="login-tab-content" id="tabProfiles">
-                <h2>Saved Profiles</h2>
-                <p class="login-desc">Switch between saved accounts quickly.</p>
-
-                <div class="profiles-list" id="profilesList">
-                    <div class="no-select-msg">No saved profiles</div>
-                </div>
-            </div>
-
-            <!-- Help Tab -->
-            <div class="login-tab-content" id="tabHelp">
-                <h2>How to Get API Key</h2>
-                <div class="help-content">
-                    <ol>
-                        <li>Go to <strong>Roblox Developer Hub</strong></li>
-                        <li>Navigate to <strong>Open Cloud</strong> → <strong>API Keys</strong></li>
-                        <li>Click <strong>Create API Key</strong></li>
-                        <li>Give it a name (e.g., "FigRoExporter")</li>
-                        <li>Under <strong>Assets</strong>, grant read/write permissions</li>
-                        <li>Copy the generated key</li>
-                    </ol>
-                    <p class="help-note">Your key is stored locally in Figma and never shared.</p>
-                </div>
-            </div>
-
-            <button class="btn" id="loginCancelBtn" style="margin-top:16px; width:100%;">Close</button>
+            <div id="preview-status">Preparing preview…</div>
+          </div>
+          <div id="zoom">
+            <button class="square" id="out" data-icon="minus" title="Zoom out" aria-label="Zoom out"></button>
+            <span id="percent"></span>
+            <button class="square" id="in" data-icon="add" title="Zoom in" aria-label="Zoom in"></button>
+            <span class="divider"></span>
+            <button
+              class="square"
+              id="fit"
+              data-icon="fit"
+              aria-label="Fit to window"
+              title="Fit to window"
+            ></button>
+          </div>
         </div>
-    </div>
-
-    <!-- SETTINGS OVERLAY -->
-    <div class="overlay" id="settingsOverlay">
-        <div class="modal">
-            <h3>Export Settings</h3>
-            <div class="input-group">
-                <label>API Key</label>
-                <input type="password" id="apiKeyInput" placeholder="Roblox Open Cloud API Key" />
-            </div>
-            <div class="input-group">
-                <label>User ID</label>
-                <input type="text" id="userIdInput" placeholder="e.g. 352298720" />
-            </div>
-            <div class="input-group">
-                <label>Position Mode</label>
-                <div class="mode-selector" id="positionModeSelector">
-                    <button class="mode-btn active" data-mode="scale">Scale</button>
-                    <button class="mode-btn" data-mode="offset">Offset</button>
-                </div>
-                <small style="color: var(--text-muted); margin-top: 4px; display: block;">
-                    Scale: Responsive positions relative to parent size<br>
-                    Offset: Exact pixel positions from Figma
-                </small>
-            </div>
-            <div class="input-group">
-                <label>Apply AspectRatioConstraint</label>
-                <div class="mode-selector">
-                    <button class="mode-btn active" id="aspectRatioOff" data-value="false">Off</button>
-                    <button class="mode-btn" id="aspectRatioOn" data-value="true">On</button>
-                </div>
-                <small style="color: var(--text-muted); margin-top: 4px; display: block;">
-                    Adds UIAspectRatioConstraint to preserve proportions when resizing
-                </small>
-            </div>
-            <div class="btn danger" id="clearCacheBtn" style="text-align:center;">Clear Upload Cache</div>
-            <div class="btn" id="resetSettingsBtn" style="text-align:center;">Reset All</div>
-            <button class="btn" id="settingsCloseBtn" style="text-align:center;">Close</button>
+        <div id="images" class="scroll surface" hidden></div>
+        <div id="review" class="scroll surface" hidden></div>
+      </section>
+      <aside id="right" class="scroll"><div id="details"></div></aside>
+    </main>
+    <section id="welcome" class="dots">
+      <div id="intro">
+        <div id="illustration" aria-hidden="true"></div>
+        <div class="intro-text">
+          <h1>From frame to Studio</h1>
+          <p>Select a frame in Figma to preview your screen. Or try an editable sample in this file.</p>
+          <div class="sample-row">
+            <button class="primary" id="sample" data-sample="shop">
+              <span data-icon="sparkle"></span>Try sample shop
+            </button>
+            <button class="soft" data-sample="quests">Daily quests</button>
+          </div>
+          <small>No account needed</small>
         </div>
-    </div>
-
-    <!-- MAIN AREA -->
-    <div class="main">
-        <!-- SIDEBAR: Sections + Hierarchy -->
-        <div class="sidebar">
-            <div class="sidebar-header">
-                Sections
-                <button class="refresh-btn" id="refreshBtn" title="Refresh">↻</button>
-            </div>
-            <div class="sections-list" id="sectionsList">
-                <div class="no-select-msg" style="padding:8px;">No sections found.<br>Add frames to your Figma page.</div>
-            </div>
-            <div class="sidebar-footer" id="sidebarFooter">0 items</div>
-
-            <!-- Hierarchy inside sidebar -->
-            <div class="sidebar-hierarchy">
-                <div class="panel-title">Hierarchy</div>
-                <div class="h-tree" id="hierarchyTree">
-                    <div class="no-select-msg" style="padding:8px;">Select a section</div>
-                </div>
-                <div class="h-actions">
-                    <button class="btn" id="resetSelBtn">Reset Selected</button>
-                    <button class="btn" id="resetChildBtn">Reset Children</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- CENTER: Preview + Tagger + Images -->
-        <div class="center">
-            <!-- Preview -->
-            <div class="preview-area" id="previewArea">
-                <div class="preview-placeholder" id="previewPlaceholder">
-                    <span class="ph-icon">◻</span>
-                    Select a section to preview
-                    <div class="ph-sub">Click elements in the hierarchy to highlight</div>
-                </div>
-                <div class="preview-wrapper" id="previewWrapper" style="display:none;">
-                    <img class="preview-img" id="previewImg" />
-                    <div class="preview-overlay" id="previewOverlay">
-                        <div class="highlight-box" id="highlightBox" style="display:none;"></div>
-                    </div>
-                    <div class="preview-name" id="previewName"></div>
-                </div>
-            </div>
-
-            <!-- Bottom stack: Tagger + Image Manager (full width) -->
-            <div class="bottom-stack">
-                    <!-- Tagger -->
-                <div class="tagger-panel">
-                    <div class="panel-title">Layer Properties</div>
-
-                    <div id="layerInfoEmpty">
-                        <div class="no-select-msg">Click a layer in the hierarchy to tag it</div>
-                    </div>
-
-                    <div id="layerInfo" style="display:none;">
-                        <div class="layer-info">
-                            <div class="layer-dot" id="layerDot"></div>
-                            <span class="layer-name" id="layerName"></span>
-                            <span class="layer-badge" id="layerBadge"></span>
-                            <span class="layer-dim" id="layerDim"></span>
-                            <button class="btn danger sm" id="resetLayerBtn" style="margin-left:auto; flex-shrink:0;">Reset</button>
-                        </div>
-
-                        <!-- Type buttons (auto-apply on click) -->
-                        <div class="type-buttons" id="typeButtons">
-                            <div class="type-btn" data-tag="" data-type="Frame" title="Frame">
-                                <svg class="type-btn-icon" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="14" height="14" rx="2" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>
-                                <span>Frame</span>
-                            </div>
-                            <div class="type-btn" data-tag="_canvas" data-type="CanvasGroup" title="CanvasGroup">
-                                <svg class="type-btn-icon" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="14" height="14" rx="2" stroke="currentColor" stroke-width="1.5" fill="none"/><rect x="5" y="5" width="3" height="3" fill="currentColor" opacity=".5"/><rect x="10" y="5" width="3" height="3" fill="currentColor" opacity=".5"/><rect x="5" y="10" width="3" height="3" fill="currentColor" opacity=".5"/><rect x="10" y="10" width="3" height="3" fill="currentColor" opacity=".5"/></svg>
-                                <span>Canvas</span>
-                            </div>
-                            <div class="type-btn" data-tag="" data-type="TextLabel" title="TextLabel">
-                                <svg class="type-btn-icon" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 4h12M9 4v11M6 15h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                                <span>Text Label</span>
-                            </div>
-                            <div class="type-btn" data-tag="_button" data-type="TextButton" title="TextButton">
-                                <svg class="type-btn-icon" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="14" height="14" rx="3" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M5 11h8M9 8v6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                                <span>Text Button</span>
-                            </div>
-                            <div class="type-btn" data-tag="" data-type="TextBox" title="TextBox (Input)">
-                                <svg class="type-btn-icon" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="4" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M5 9h8M5 12h5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".6"/></svg>
-                                <span>Text Box</span>
-                            </div>
-                            <div class="type-btn" data-tag="_image" data-type="ImageLabel" title="ImageLabel">
-                                <svg class="type-btn-icon" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="3" width="14" height="12" rx="2" stroke="currentColor" stroke-width="1.5" fill="none"/><circle cx="6.5" cy="7" r="1.5" fill="currentColor" opacity=".6"/><path d="M2 12l4-4 3 3 2-2 5 5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                                <span>Image Label</span>
-                            </div>
-                            <div class="type-btn" data-tag="_button_image" data-type="ImageButton" title="ImageButton">
-                                <svg class="type-btn-icon" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="14" height="14" rx="3" stroke="currentColor" stroke-width="1.5" fill="none"/><rect x="4" y="4" width="10" height="10" rx="1" stroke="currentColor" stroke-width="1" stroke-dasharray="2 1" opacity=".5"/></svg>
-                                <span>Image Button</span>
-                            </div>
-                            <div class="type-btn" data-tag="_scroll" data-type="ScrollingFrame" title="ScrollingFrame">
-                                <svg class="type-btn-icon" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="14" height="14" rx="2" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M5 6h8M5 9h8M5 12h8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".5"/><path d="M14 5l2 2-2 2M4 14l-2 2 2 2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/></svg>
-                                <span>Scroll Frame</span>
-                            </div>
-                            <div class="type-btn" data-tag="_vpf" data-type="ViewportFrame" title="ViewportFrame">
-                                <svg class="type-btn-icon" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="14" height="14" rx="2" stroke="currentColor" stroke-width="1.5" fill="none"/><circle cx="9" cy="9" r="3" stroke="currentColor" stroke-width="1.2" opacity=".5"/><path d="M9 6v6M6 9h6" stroke="currentColor" stroke-width="1" stroke-linecap="round" opacity=".4"/></svg>
-                                <span>Viewport Frame</span>
-                            </div>
-                            <div class="type-btn" data-tag="_ignore" data-type="Ignored" title="Exclude from export">
-                                <svg class="type-btn-icon" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="9" cy="9" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M5 5l8 8M13 5l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                                <span>Exclude</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Image Manager -->
-                <div class="image-panel">
-                    <div class="img-header">
-                        <div class="panel-title" style="margin:0;">Exported Images</div>
-                        <span class="img-count" id="imgCount">0</span>
-                    </div>
-                    <div class="img-grid" id="imgGrid">
-                        <div class="no-select-msg" style="padding:8px;">Export to see images</div>
-                    </div>
-                    <div class="img-btns">
-                        <button class="btn" id="zipBtn">Download ZIP</button>
-                        <button class="btn success" id="uploadBtn">Upload to Roblox</button>
-                        <button class="btn primary" id="copyJsonBtn" disabled>Copy JSON</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- STATUS BAR -->
-    <div class="statusbar">
-        <div class="status-dot" id="statusDot"></div>
-        <span class="status-text" id="statusText">Ready — Select a section</span>
-        <button class="export-btn" id="exportBtn" disabled>Export</button>
-    </div>
-
+      </div>
+    </section>
+    <footer>
+      <div id="summary"></div>
+      <div class="spacer"></div>
+      <button id="export" class="primary" disabled>Export screen</button>
+      <button
+        id="resize"
+        tabindex="-1"
+        aria-label="Drag to resize"
+        title="Drag to resize"
+        data-icon="resize"
+      ></button>
+    </footer>
+    <div id="toast" hidden role="status" aria-live="polite"></div>
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <div class="modal-top">
+        <h2 id="dialog-title"></h2>
+        <div class="spacer"></div>
+        <button class="square" id="close" data-icon="close" title="Close" aria-label="Close"></button>
+      </div>
+      <div class="scroll" id="modal"></div>
+      <div id="feedback" hidden role="alert"></div>
+    </dialog>
     <script>
-        // ── State ───────────────────────────────────────────────
-        let sections = [];
-        let currentHierarchy = null;
-        let selectedNodeId = null;
-        let selectedSectionId = null;
-        let highlightedNodeId = null;
-        let exportImages = {};
-        let currentSchema = null;
-        let apiKey = '', userId = '', robloxUsername = '';
-        let profiles = {};
-        let activeProfile = null;
-        let sectionWidth = 0, sectionHeight = 0;
-        let positionMode = 'scale'; // 'scale' or 'offset'
-        let applyAspectRatio = false;
+      "use strict";(()=>{var ht={frame:"M5 3v18M19 3v18M3 6h18M3 18h18",layers:"m12 3 10 5-10 5L2 8 12 3Zm-9 9 9 5 9-5M3 16l9 5 9-5",down:"m6 9 6 6 6-6",right:"m9 6 6 6-6 6",arrow:"M4 12h16m-7-7 7 7-7 7",close:"m6 6 12 12M18 6 6 18",add:"M5 12h14M12 5v14",minus:"M5 12h14",check:"m4 12 5 5L20 6",alert:"m12 3 10 18H2L12 3Zm0 6v5m0 3v.2",info:"M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20Zm0-11v5M12 7v.2",help:"M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20Zm-3-13a3 3 0 1 1 5 2.2c-1 .9-2 1-2 2.8m0 3v.1",image:"M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm-2 12 5-5 5 5 3-3 5 5M15 8h1v1h-1z",list:"M9 6h12M9 12h12M9 18h12M3 6l1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2",preview:"M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",hide:"m3 3 18 18M4 9l-2 3s4 7 10 7l3-.4M9 5.5l3-.5c6 0 10 7 10 7l-3 4",inspect:"m4 3 16 7-7 2-2 7L4 3Zm9 10 7 7",text:"M4 7V4h16v3M12 4v16m-4 0h8",button:"M17 12h2a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h3m3-3 8 7h-4l-2 4-2-11Z",search:"M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0Zm-2 4.5 6 6",fit:"M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5",settings:"M3 7h5m4 0h9M3 17h9m4 0h5M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm4 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z",link:"m10 13 4-4m-4-2 3-3a5 5 0 0 1 7 7l-3 3m-3 3-3 3a5 5 0 0 1-7-7l3-3",user:"M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-2c0-3 3-5 8-5s8 2 8 5v2",group:"M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM1 20c0-7 14-7 14 0m1-16c5 1 5 7 0 8m1 3c4 0 5 2 5 5",studio:"m6 2 16 4-2 8-8-2-1 3 8 2-1 5-16-4 2-8 8 2 1-3-8-2 1-5Z",pin:"m9 3 12 12-3 1-2 4-5-5-6 6m6-6-5-5 4-2z",copy:"M9 9h11v12H9zM5 15H3V3h11v2",send:"M21 3 2 10l8 4 4 8 7-19ZM10 14 21 3",file:"M14 3H5v18h14V8l-5-5Zm0 0v5h5m-7 3v7m-3-3 3 3 3-3",zip:"M12 3 3 7v10l9 4 9-4V7l-9-4ZM3 7l9 4 9-4m-9 4v10M7 5l9 4v4",reset:"M3 10a9 9 0 1 1 1 7M3 4v6h6",switch:"M3 8h17l-4-4m5 12H4l4 4",flag:"M6 22V4c4-5 8 5 14 0v11c-6 5-10-5-14 0",shield:"m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Zm-4 9 3 3 5-5",sparkle:"m11 4 2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Zm8-2v6m-3-3h6",resize:"M7 21 21 7M14 21l7-7"},b=(e,t=16)=>'<svg width="'+t+'" height="'+t+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(ht[e]||ht.frame)+'"/></svg>';function $e(e){return/Image/.test(e)?"image":/Button/.test(e)?"button":/Text/.test(e)?"text":e==="Ignored"?"hide":e==="Frame"?"frame":"layers"}var r=e=>document.querySelector(e),_=e=>Array.from(document.querySelectorAll(e)),p=e=>String(e??"").replace(/[&<>"']/g,t=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[t]),k=(e,t={})=>parent.postMessage({pluginMessage:{type:e,...t}},"*"),Ue=(e,t=15)=>'<span class="role '+$e(e)+'">'+b($e(e),t)+"</span>",o={root:null,focused:"",layers:[],counts:{},rev:0,collapsed:new Set,tab:"preview",search:"",assets:new Map,thumbs:new Map,config:{},classes:[],account:null,profiles:[],pairedUntil:0,log:[],positionMode:"scale",applyAspectRatio:!1,screen:null,busy:!1,intent:""},Z=()=>o.pairedUntil>Date.now(),dt=()=>o.account?o.account.kind+":"+o.account.id:"",ke=()=>o.account?(o.account.kind==="user"?"User ":"Group ")+o.account.id:"No owner selected",Le=e=>{o.log.unshift(new Date().toLocaleTimeString()+"  "+e),o.log=o.log.slice(0,10)},pt;function ne(e){clearTimeout(pt),r("#toast").textContent=e,r("#toast").hidden=!1,pt=setTimeout(()=>r("#toast").hidden=!0,4200)}function Ye(e){r("#dialog").open?(r("#feedback").textContent=e,r("#feedback").hidden=!1,r("#feedback").scrollIntoView({block:"nearest"})):ne(e)}function H(){r("#pair").classList.toggle("connected",Z()),r("#pair").innerHTML=b(Z()?"check":"link",15)+(Z()?"Studio paired":"Pair Studio"),r("#account").innerHTML=b(o.account?.kind==="group"?"group":"user",16)+'<span class="ellipsis">'+p(o.account?.name||"Connect Roblox")+"</span>",r("#account").title=ke();let e=o.counts;r("#summary").innerHTML=o.root?"<span>"+b("layers")+"<b>"+e.editable+"</b> editable</span><span>"+b("image")+"<b>"+e.images+"</b> "+(e.images===1?"image":"images")+"</span><span>"+b("hide")+"<b>"+e.skipped+"</b> skipped</span>":"<span>"+b("frame")+"Select a frame to begin</span>",r("#export").innerHTML='<span class="ellipsis">Export '+p(o.root?.output||"screen")+"</span>"+b("arrow",17),r("#export").disabled=!o.root||o.root.role==="Ignored"||o.busy,r("#export").title=o.root?.role==="Ignored"?"Change the root class to include this screen":"",_("[data-sample]").forEach(t=>t.disabled=o.busy)}function Pe(e){r("#switcher").hidden=!e,e&&(r("#switcher").innerHTML='<button id="pin">'+b("switch",14)+'<span class="ellipsis">Use '+p(e.name)+" as screen</span></button>",r("#pin").title="Change export screen to "+e.name,r("#pin").onclick=()=>k("pin",{id:e.id}))}function vt(){let e=r("#resize"),t;e.onpointerdown=n=>{e.setPointerCapture(n.pointerId),t={x:n.screenX,y:n.screenY,width:innerWidth,height:innerHeight}},e.onpointermove=n=>{t&&k("resize",{width:t.width+n.screenX-t.x,height:t.height+n.screenY-t.y})},e.onlostpointercapture=()=>t=null}function gt(e){let t=parseInt(e,16);return{r:(t>>16&255)/255,g:(t>>8&255)/255,b:(t&255)/255}}function mt(e){return e?typeof e=="string"?[{type:"SOLID",color:gt(e)}]:[{type:"GRADIENT_LINEAR",gradientTransform:[[0,1,0],[-1,0,1]],gradientStops:e.map((t,n)=>({position:n/(e.length-1),color:{...gt(t),a:1}}))}]:[]}function m(e,t,n,i,a,s,c=0,l=[],f="Frame"){return{name:e,x:t,y:n,width:i,height:a,type:"FRAME",robloxClass:f,cornerRadius:c,fills:mt(s),children:l}}function P(e,t,n,i,a,s,c,l="FFFFFF",f="CENTER",h="Bold"){return{name:e,characters:t,x:n,y:i,width:a,height:s,fontSize:c,fontName:{family:"Inter",style:h},textAlignHorizontal:f,textAlignVertical:"CENTER",textColor:mt(l),textScaled:!0,type:"TEXT",robloxClass:"TextLabel",children:[]}}function B(e,t,n,i,a){return{...m(e,t,n,i,i,a,i/2),type:"ELLIPSE"}}function Ae(e,t,n,i){let a=n/2;return m("Sparkle",e,t,n,n,null,0,[m("Glimmer",a-1.5,0,3,n,i,2),m("Shine",0,a-1.5,n,3,i,2)])}function _t(e,t){return[m("Cork",79,10,36,28,["FFDB95","D88A44"],6),m("Glass",71,28,52,43,"E6E2FF",6),m("Rim",65,25,64,13,"FFFFFF",6),B("Flask",46,45,102,["FAF6FF","A9A0E9"]),B("Potion",53,52,88,[e,t]),m("Reflection",65,68,11,30,"FFFFFF",6),B("Bubble",99,80,13,"FFFFFF"),B("Small bubble",115,69,6,"FFFFFF"),Ae(122,103,32,"FFFFFF")]}function Be(e,t){return m("Coin",e,t,84,49,null,0,[m("Edge",0,13,84,34,"E88D24",17),m("Face",0,0,84,36,["FFF2AC","FFBD32"],18),m("Inset",10,6,64,22,"F4A023",11),m("Glint",15,10,51,13,"FFDC55",7)])}function en(){return[Be(32,86),Be(32,65),Be(32,44),Be(32,23),B("Token edge",75,54,86,"D67224"),B("Token",78,51,86,["FFF9AC","FFB32C"]),B("Stamp",86,59,70,"E7952A"),B("Center",87,63,66,"FFCC38"),P("Star","★",93,65,54,54,43,"FFF9BE"),Ae(130,29,25,"FFFFFF")]}function tn(){return[m("Ribbon left",48,21,48,55,"FFDC76",20),m("Left loop",58,31,26,30,"A952F2",12),m("Ribbon right",98,21,48,55,"FFDC76",20),m("Right loop",109,31,26,30,"A952F2",12),m("Box",39,63,116,76,["F762C0","D038A1"],12),m("Box ribbon",84,65,26,74,"FFD14F"),m("Lid",32,52,130,32,["FFA1DA","FF69AE"],10),m("Ribbon",81,52,32,32,"FFEA90"),B("Knot",81,32,32,"FFDC63"),Ae(47,93,22,"FFB7E6")]}function Ve(e,t,n,i,a,s,c){return m(t,e,117,220,310,"302955",20,[m("Illustration",10,10,200,151,a,14,[B("Halo",37,12,126,a[0]),Ae(20,24,14,"FFFFFF"),B("Light",172,81,6,"FFFFFF"),B("Light",42,115,5,"FFFFFF"),Ae(162,39,16,"FFFFFF"),...c]),P("Category",n,16,176,188,14,11,s),P("Item name",t,10,196,200,28,22),m("Buy",14,244,192,50,s,13,[P("Price",i,26,12,140,26,20,"211A3A")],"TextButton")])}function nn(e){return m("Item shop",0,0,760,456,["241F47","17152E"],28,[P("Title","Item shop",34,27,400,43,35,"FFFFFF","LEFT"),P("Caption",e?"A new drop just landed!":"Fresh picks for your next run",36,74,480,21,16,"BFB9E0","LEFT","Medium"),m("Balance",566,36,156,48,"3E3765",24,[B("Token",12,8,32,["FFF3A1","FFAC18"]),P("Star","★",16,10,24,26,18,"C07407"),P("Amount","2,450",55,10,85,28,22,"FFEA9C","LEFT")]),Ve(32,"Gold pack","CURRENCY","250",["87552F","553651"],"FFDA66",en()),Ve(270,"Speed tonic","POWER-UP",e?"325":"400",["287B87","2D4A70"],e?"9DD2FF":"6CEEDB",_t("72FCE0","18AECD")),Ve(508,"Mystery box","LIMITED","750",["954EAD","543778"],"F2A7FA",tn())])}function rn(){let e=[["Collect 10 stars",10,10,"FFDD70"],["Finish 5 races",3,5,"72E2D2"],["Find 4 hidden keys",1,4,"CCACFF"]];return m("Daily quests",0,0,760,456,["192F45","131C33"],28,[P("Title","Daily quests",36,26,404,46,36,"FFFFFF","LEFT"),P("Reset","Resets in  08h 24m",446,38,276,26,17,"AED3E1","RIGHT","Medium"),...e.map(([t,n,i,a],s)=>m("Quest "+(s+1),32,95+s*112,696,100,"253A56",18,[B("Badge",18,17,66,a),P("Number","0"+(s+1),27,32,48,36,24,"1D2440"),P("Task",t,108,16,364,31,22,"FFFFFF","LEFT"),m("Track",110,60,302,12,"18283E",6,[m("Progress",0,0,302*n/i,12,a,6)]),P("Count",n+" / "+i,426,54,82,23,16,a,"LEFT"),m("Reward",532,25,144,50,n===i?a:"304967",14,[P("Action",n===i?"Claim":"In progress",10,12,124,26,18,n===i?"19283B":"BACDE8")],"TextButton")]))])}function yt(e="shop",t=!1){let n=e==="quests"?rn():nn(t);function i(a,s){a.id=s,a.children.forEach((c,l)=>i(c,s+"."+(l+1)))}return i(n,e),{figmaVersion:"2.0",documentId:"figro-samples-v2",rootWidth:n.width,rootHeight:n.height,positionMode:"scale",applyAspectRatio:!1,imageOrder:[],root:n}}function on(e="shop"){let t=yt(e).root,n=l=>"rgb("+[l.r,l.g,l.b].map(f=>Math.round(f*255)).join(",")+")",i=0,a="";function s(l){let{x:f,y:h,width:u,height:d,cornerRadius:w,fills:T,textColor:M}=l,F=(T||M)[0],C=F?.color?n(F.color):"none";if(F?.gradientStops){let S="g"+ ++i;a+='<linearGradient id="'+S+'" x1="0" y1="0" x2="0" y2="1">'+F.gradientStops.map(z=>'<stop offset="'+z.position+'" stop-color="'+n(z.color)+'"/>').join("")+"</linearGradient>",C="url(#"+S+")"}if(l.type==="TEXT"){let S=l.textAlignHorizontal==="LEFT",z=l.textAlignHorizontal==="RIGHT";return'<text x="'+(f+(S?0:z?u:u/2))+'" y="'+(h+d/2+l.fontSize*.35)+'" font-size="'+l.fontSize+'" text-anchor="'+(S?"start":z?"end":"middle")+'" font-weight="'+(l.fontName.style==="Bold"?700:500)+'" fill="'+C+'">'+p(l.characters)+"</text>"}return'<g transform="translate('+f+" "+h+')"><rect width="'+u+'" height="'+d+'" rx="'+w+'" fill="'+C+'"/>'+l.children.map(s).join("")+"</g>"}let c=s(t);return'<svg viewBox="0 0 '+t.width+" "+t.height+'" width="100%" font-family="Inter, Segoe UI, Arial, sans-serif" xmlns="http://www.w3.org/2000/svg"><defs>'+a+"</defs>"+c+"</svg>"}var se=1,pe=0,de=0,ee=1,he,Y,ie=r("#view"),ve=r("#art");function le(){let{root:e}=o;if(!e)return;let t=ie.clientWidth,n=ie.clientHeight;ee=Math.min((t-48)/Math.max(1,e.width),(n-116)/Math.max(1,e.height),2)*se;let a=e.width*ee,s=e.height*ee,c=(a+t)*.5-48,l=(s+n)*.5-60;pe=Math.max(-c,Math.min(c,pe)),de=Math.max(-l,Math.min(l,de)),Object.assign(ve.style,{left:(t-a)/2+pe+"px",top:(n-s)/2-9+de+"px",width:a+"px",height:s+"px"}),r("#dimensions").innerHTML='<span class="ellipsis">'+p(e.name)+"</span><span>"+Math.round(e.width)+" × "+Math.round(e.height)+"</span>",r("#percent").textContent=Math.round(ee*100)+"%",r("#in").disabled=se>=6,r("#out").disabled=se<=.25;let f=o.layers.find(h=>h.id===o.focused);r("#outline").hidden=!f||f===e,f&&Object.assign(r("#outline").style,{left:f.x*ee+"px",top:f.y*ee+"px",width:f.width*ee+"px",height:f.height*ee+"px"})}function wt(){se=1,pe=de=0,le()}function bt(){he&&URL.revokeObjectURL(he),he="",r("#picture").removeAttribute("src"),r("#preview-status").hidden=!1,r("#preview-status").textContent="Preparing preview…",ve.hidden=!0,wt()}function xt(e){if(he&&URL.revokeObjectURL(he),!e?.length){ve.hidden=!0,r("#preview-status").textContent="Preview unavailable. Check the selected frame and refresh.",r("#preview-status").hidden=!1;return}he=URL.createObjectURL(new Blob([e],{type:"image/png"})),r("#picture").onload=()=>{ve.hidden=!1,r("#preview-status").hidden=!0,le()},r("#picture").onerror=()=>{ve.hidden=!0,r("#preview-status").hidden=!1,r("#preview-status").textContent="Preview unavailable"},r("#picture").src=he}function We(e){let t=Math.min(6,Math.max(.25,se*e));pe*=t/se,de*=t/se,se=t,le()}function Ft(){r("#illustration").innerHTML=on(),r("#fit").onclick=wt,r("#in").onclick=()=>We(1.25),r("#out").onclick=()=>We(.8),ie.onwheel=e=>{e.preventDefault(),We(e.deltaY<0?1.1:1/1.1)},ie.onpointerdown=e=>{ie.setPointerCapture(e.pointerId),Y={x:e.clientX,y:e.clientY,dx:pe,dy:de}},ie.onpointermove=e=>{Y&&(pe=Y.dx+e.clientX-Y.x,de=Y.dy+e.clientY-Y.y,le())},ie.onpointerup=e=>{if(Y&&Math.hypot(e.clientX-Y.x,e.clientY-Y.y)<4&&!ve.hidden){let s=function(l){if(!(!l?.visible||i<l.x||a<l.y||i>l.x+l.width||a>l.y+l.height)){for(let f of l.children){let h=s(f);if(h)return h}return l}};var t=s;let n=ve.getBoundingClientRect(),i=(e.clientX-n.left)/ee,a=(e.clientY-n.top)/ee,c=s(o.root);c&&k("inspect",{id:c.id})}Y=null},ie.onlostpointercapture=()=>Y=null,new ResizeObserver(le).observe(ie)}function De(){let e="",t=o.search.toLowerCase();function n(i,a){let s=!o.collapsed.has(i.id),c=(i.name+" "+i.output+" "+i.role).toLowerCase().includes(t),l=!t&&i.children.length>0;if(c&&(e+='<div data-layer="'+p(i.id)+'" class="layer'+(o.focused===i.id?" selected":"")+(i.visible&&i.role!=="Ignored"?"":" faded")+'" style="--depth:'+(t?0:Math.min(a,5))+'">'+(l?'<button class="fold" aria-expanded="'+s+'" aria-label="'+(s?"Collapse":"Expand")+" "+p(i.name)+'">'+b(s?"down":"right",12)+"</button>":'<span class="fold"></span>')+'<button class="grow inspect" title="'+p(i.name+"  →  "+i.role)+'">'+Ue(i.role)+'<span class="ellipsis">'+p(i.name)+"</span></button>"+(i.warning?'<span class="warn" title="'+p(i.warning)+'">'+b("alert",13)+"</span>":i.chosen!=="Auto"?'<span title="Studio override" class="badge"></span>':"")+"</div>"),t||s)for(let f of i.children)n(f,a+1)}n(o.root,0),r("#tree").innerHTML=e||'<div class="hint">No layers match this search.</div>'}function Je(e=!1){if(!o.root)return;let t=o.layers.find(l=>l.id===o.focused)||o.root;if(e){let l=t;for(;l.parent;)o.collapsed.delete(l.parent.id),l=l.parent;De(),r("#tree .selected")?.scrollIntoView({block:"nearest"})}else _(".layer").forEach(l=>l.classList.toggle("selected",l.dataset.layer===t.id));let n=t.kind[0]+t.kind.slice(1).replaceAll("_"," ").toLowerCase(),i=["Auto",...o.classes].map(l=>'<option value="'+l+'" '+(l===t.chosen?"selected":"")+">"+(l==="Auto"?"Auto · "+t.role:l)+"</option>").join(""),a=t.image?'<label>Existing image ID<input id="asset" inputmode="numeric" value="'+p(t.asset)+'" placeholder="Upload on export"></label><p>Use an existing Roblox image to skip uploading this layer.</p>':"";r("#details").innerHTML='<div class="pane stack"><div class="row">'+Ue(t.role,18)+'<div class="grow"><h3 class="ellipsis" title="'+p(t.name)+'">'+p(t.name)+"</h3><small>"+p(n)+" · "+Math.round(t.width)+" × "+Math.round(t.height)+'</small></div></div></div><div class="pane stack"><div class="row"><b>Studio properties</b><div class="spacer"></div><button class="link" id="reset" title="Clear class, name and image preferences">Reset</button></div><label>Class<div class="selector"><span class="leading">'+b("studio",15)+'</span><select id="class">'+i+"</select>"+b("down",14)+'</div></label><label>Studio name<input id="name" value="'+p(t.output)+'" maxlength="100" autocomplete="off" placeholder="Use layer name"></label>'+a+(t.warning?'<div class="hint warning">'+p(t.warning)+"</div>":"")+'<p>These settings leave your Figma layer name intact.</p></div><div class="pane stack"><b>Screen sizing</b><div class="segments"><button id="scale" title="Relative positions and sizes">Scale</button><button id="offset" title="Pixel positions and sizes">Pixels</button></div><label class="check"><input id="aspect" type="checkbox" '+(o.applyAspectRatio?"checked":"")+">Lock layer proportions</label></div>";let s=(l,f)=>k("metadata",{id:t.id,field:l,value:f});for(let l of["name","class","asset"]){let f=r("#"+l);f&&(f.onchange=()=>s(l,f.value),f.onkeydown=h=>{h.key==="Enter"&&f.blur()})}r("#reset").onclick=()=>s("reset","");let c=()=>{for(let l of["scale","offset"])r("#"+l).classList.toggle("on",l===o.positionMode),r("#"+l).setAttribute("aria-pressed",String(l===o.positionMode)),r("#"+l).onclick=()=>{o.positionMode=l,c()}};c(),r("#aspect").onchange=l=>o.applyAspectRatio=l.target.checked,le()}var Oe;function kt(e,t){let n=t?.length?URL.createObjectURL(new Blob([t],{type:"image/png"})):"";o.thumbs.set(e,n);let i=_("[data-thumb]").find(a=>a.dataset.thumb===e);i&&n&&(i.innerHTML='<img alt="" src="'+n+'">')}function an(){let e=o.layers.filter(t=>t.image);r("#images").innerHTML=e.length?'<div class="stack"><div><h3>Images</h3><p>Select a layer to set an existing Roblox ID or change its class.</p></div><div>'+e.map(t=>{let n=o.assets.get(t.id),i=t.asset?"Linked":n?.state||"Needs upload",a=t.asset||n?.asset?.replace("rbxassetid://","")||n?.detail||Math.round(t.width)+" × "+Math.round(t.height),s=o.thumbs.get(t.id);return'<div tabindex="0" role="button" class="row item" data-inspect="'+p(t.id)+'"><div class="thumb" data-thumb="'+p(t.id)+'">'+(s?'<img alt="" src="'+s+'">':b("image"))+'</div><div class="grow"><b class="wrap">'+p(t.output)+"</b><p>"+p(a)+'</p></div><small class="'+(i==="Failed"?"bad":t.asset||n?.asset?"good":"")+'">'+p(i)+"</small>"+b("right",13)+"</div>"}).join("")+"</div></div>":'<div class="blank">'+b("check",28)+"<h3>All layers are editable</h3><p>This screen needs no image uploads. Choose an image class to flatten a layer.</p></div>",Oe?.disconnect(),Oe=new IntersectionObserver(t=>{for(let n of t){let i=n.target.dataset.thumb;n.isIntersecting&&!o.thumbs.has(i)&&(Oe.unobserve(n.target),o.thumbs.set(i,null),k("thumbnail",{id:i,rev:o.rev}))}},{root:r("#images")}),_("[data-thumb]").forEach(t=>Oe.observe(t))}function sn(){let e=o.layers.filter(t=>t.warning);r("#review").innerHTML='<div class="stack"><div><h3>Before you export</h3><p>Check any differences between your design and Studio.</p></div><div class="hint '+(e.length?"":"good")+'">'+(e.length?e.length+" layer notes":"No layer warnings")+" · "+o.counts.upload+" images to prepare</div><div>"+e.map(t=>'<div role="button" tabindex="0" class="item row" data-inspect="'+p(t.id)+'">'+Ue(t.role)+'<div class="grow"><b>'+p(t.name)+"</b><p>"+p(t.warning)+"</p></div>"+b("right")+"</div>").join("")+"</div><p>Fonts and gradients may look different in Studio. Check the result on your target devices.</p><details><summary>Recent activity</summary><pre>"+p(o.log.join(`
+`)||"No exports this session")+"</pre></details></div>"}function ge(e){o.tab=e;for(let t of["preview","images","review"])r("#"+t).hidden=t!==e,r("#tab-"+t).setAttribute("aria-selected",String(t===e));e==="preview"&&le(),e==="images"&&an(),e==="review"&&sn()}function Mt(e){let t=o.root;o.rev=e.rev,o.counts=e.counts||{},o.root=e.hierarchy,o.focused=e.inspected||"",r("main").hidden=!o.root,r("#welcome").hidden=!!o.root,o.layers=[],o.assets.clear();for(let i of o.thumbs.values())i&&URL.revokeObjectURL(i);if(o.thumbs.clear(),(!o.root||t?.id!==o.root.id)&&(o.collapsed.clear(),o.search=r("#search").value="",r("#searchbox").hidden=!0,o.tab="preview",Pe(null),bt()),H(),!o.root)return;function n(i,a){i.parent=a,o.layers.push(i),i.children.forEach(s=>n(s,i))}n(o.root,null),r("#pinned").innerHTML=b("pin",14)+'<span class="ellipsis">Pinned · '+p(o.root.name)+"</span>",r("#layer-count").textContent=o.layers.length,r("#image-count").textContent=o.counts.images,r("#issue-count").textContent=o.counts.issues,r("#issue-count").classList.toggle("warn",!!o.counts.issues),De(),Je(),ge(o.tab)}function Ct(){r("#tree").onclick=e=>{let t=e.target.closest("[data-layer]");if(!t)return;let n=t.dataset.layer;e.target.closest(".fold")?.tagName==="BUTTON"?(o.collapsed.has(n)?o.collapsed.delete(n):o.collapsed.add(n),De()):k("inspect",{id:n})},r("#find").onclick=()=>{r("#searchbox").hidden=!r("#searchbox").hidden,r("#searchbox").hidden?(o.search=r("#search").value="",De()):r("#search").focus()},r("#search").oninput=e=>{o.search=e.target.value,De()},r("#search").onkeydown=e=>{e.key==="Escape"&&r("#find").click()},_("[data-tab]").forEach(e=>e.onclick=()=>ge(e.dataset.tab)),r("#refresh").onclick=()=>k("refresh");for(let e of["#images","#review"])r(e).onclick=t=>{let n=t.target.closest("[data-inspect]");n&&k("inspect",{id:n.dataset.inspect})},r(e).onkeydown=t=>{(t.key==="Enter"||t.key===" ")&&t.target.click()}}var E=Uint8Array,j=Uint16Array,nt=Int32Array,it=new E([0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0,0,0,0]),rt=new E([0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13,0,0]),St=new E([16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15]),Rt=function(e,t){for(var n=new j(31),i=0;i<31;++i)n[i]=t+=1<<e[i-1];for(var a=new nt(n[30]),i=1;i<30;++i)for(var s=n[i];s<n[i+1];++s)a[s]=s-n[i]<<5|i;return{b:n,r:a}},Et=Rt(it,2),ln=Et.b,Qe=Et.r;ln[28]=258,Qe[258]=28;var Ut=Rt(rt,0),Hn=Ut.b,zt=Ut.r,_e=new j(32768);for(y=0;y<32768;++y)re=(y&43690)>>1|(y&21845)<<1,re=(re&52428)>>2|(re&13107)<<2,re=(re&61680)>>4|(re&3855)<<4,_e[y]=((re&65280)>>8|(re&255)<<8)>>1;var re,y,Re=(function(e,t,n){for(var i=e.length,a=0,s=new j(t);a<i;++a)e[a]&&++s[e[a]-1];var c=new j(t);for(a=1;a<t;++a)c[a]=c[a-1]+s[a-1]<<1;var l;if(n){l=new j(1<<t);var f=15-t;for(a=0;a<i;++a)if(e[a])for(var h=a<<4|e[a],u=t-e[a],d=c[e[a]-1]++<<u,w=d|(1<<u)-1;d<=w;++d)l[_e[d]>>f]=h}else for(l=new j(i),a=0;a<i;++a)e[a]&&(l[a]=_e[c[e[a]-1]++]>>15-e[a]);return l}),me=new E(288);for(y=0;y<144;++y)me[y]=8;var y;for(y=144;y<256;++y)me[y]=9;var y;for(y=256;y<280;++y)me[y]=7;var y;for(y=280;y<288;++y)me[y]=8;var y,Ze=new E(32);for(y=0;y<32;++y)Ze[y]=5;var y,cn=Re(me,9,0);var un=Re(Ze,5,0);var Lt=function(e){return(e+7)/8|0},Pt=function(e,t,n){return(t==null||t<0)&&(t=0),(n==null||n>e.length)&&(n=e.length),new E(e.subarray(t,n))};var fn=["unexpected EOF","invalid block type","invalid length/literal","invalid distance","stream finished","no stream handler",,"no callback","invalid UTF-8 data","invalid extra field","date not in range 1980-2099","filename too long","stream finishing","invalid zip data","comment too long"],Me=function(e,t,n){var i=new Error(t||fn[e]);if(i.code=e,Error.captureStackTrace&&Error.captureStackTrace(i,Me),!n)throw i;return i};var oe=function(e,t,n){n<<=t&7;var i=t/8|0;e[i]|=n,e[i+1]|=n>>8},Ie=function(e,t,n){n<<=t&7;var i=t/8|0;e[i]|=n,e[i+1]|=n>>8,e[i+2]|=n>>16},Ke=function(e,t){for(var n=[],i=0;i<e.length;++i)e[i]&&n.push({s:i,f:e[i]});var a=n.length,s=n.slice();if(a<=1){var c=a&&n[0].s,l=new E(c+1);return l[c]=1,{t:l,l:1}}n.sort(function(G,A){return G.f-A.f}),n.push({s:-1,f:25001});var f=n[0],h=n[1],u=0,d=1,w=2;for(n[0]={s:-1,f:f.f+h.f,l:f,r:h};d!=a-1;)f=n[n[u].f<n[w].f?u++:w++],h=n[u!=d&&n[u].f<n[w].f?u++:w++],n[d++]={s:-1,f:f.f+h.f,l:f,r:h};for(var T=s[0].s,i=1;i<a;++i)s[i].s>T&&(T=s[i].s);var M=new j(T+1),F=et(n[d-1],M,0);if(F>t){var i=0,C=0,S=F-t,z=1<<S;for(s.sort(function(A,g){return M[g.s]-M[A.s]||A.f-g.f});i<a;++i){var W=s[i].s;if(M[W]>t)C+=z-(1<<F-M[W]),M[W]=t;else break}for(C>>=S;C>0;){var N=s[i].s;M[N]<t?C-=1<<t-M[N]++-1:++i}for(;i>=0&&C;--i){var I=s[i].s;M[I]==t&&(--M[I],++C)}F=t}return{t:new E(M),l:F}},et=function(e,t,n){return e.s==-1?Math.max(et(e.l,t,n+1),et(e.r,t,n+1)):t[e.s]=n},At=function(e){for(var t=e.length;t&&!e[--t];);for(var n=new j(++t),i=0,a=e[0],s=1,c=function(f){n[i++]=f},l=1;l<=t;++l)if(e[l]==a&&l!=t)++s;else{if(!a&&s>2){for(;s>138;s-=138)c(32754);s>2&&(c(s>10?s-11<<5|28690:s-3<<5|12305),s=0)}else if(s>3){for(c(a),--s;s>6;s-=6)c(8304);s>2&&(c(s-3<<5|8208),s=0)}for(;s--;)c(a);s=1,a=e[l]}return{c:n.subarray(0,i),n:t}},Te=function(e,t){for(var n=0,i=0;i<t.length;++i)n+=e[i]*t[i];return n},Bt=function(e,t,n){var i=n.length,a=Lt(t+2);e[a]=i,e[a+1]=i>>8,e[a+2]=e[a]^255,e[a+3]=e[a+1]^255;for(var s=0;s<i;++s)e[a+s+4]=n[s];return(a+4+i)*8},Dt=function(e,t,n,i,a,s,c,l,f,h,u){oe(t,u++,n),++a[256];for(var d=Ke(a,15),w=d.t,T=d.l,M=Ke(s,15),F=M.t,C=M.l,S=At(w),z=S.c,W=S.n,N=At(F),I=N.c,G=N.n,A=new j(19),g=0;g<z.length;++g)++A[z[g]&31];for(var g=0;g<I.length;++g)++A[I[g]&31];for(var ue=Ke(A,7),v=ue.t,te=ue.l,O=19;O>4&&!v[St[O-1]];--O);var be=h+5<<3,q=Te(a,me)+Te(s,Ze)+c,X=Te(a,w)+Te(s,F)+c+14+3*O+Te(A,v)+2*A[16]+3*A[17]+7*A[18];if(f>=0&&be<=q&&be<=X)return Bt(t,u,e.subarray(f,f+h));var J,R,$,ae;if(oe(t,u,1+(X<q)),u+=2,X<q){J=Re(w,T,0),R=w,$=Re(F,C,0),ae=F;var Ge=Re(v,te,0);oe(t,u,W-257),oe(t,u+5,G-1),oe(t,u+10,O-4),u+=14;for(var g=0;g<O;++g)oe(t,u+3*g,v[St[g]]);u+=3*O;for(var K=[z,I],ze=0;ze<2;++ze)for(var xe=K[ze],g=0;g<xe.length;++g){var Q=xe[g]&31;oe(t,u,Ge[Q]),u+=v[Q],Q>15&&(oe(t,u,xe[g]>>5&127),u+=xe[g]>>12)}}else J=cn,R=me,$=un,ae=Ze;for(var g=0;g<l;++g){var U=i[g];if(U>255){var Q=U>>18&31;Ie(t,u,J[Q+257]),u+=R[Q+257],Q>7&&(oe(t,u,U>>23&31),u+=it[Q]);var Fe=U&31;Ie(t,u,$[Fe]),u+=ae[Fe],Fe>3&&(Ie(t,u,U>>5&8191),u+=rt[Fe])}else Ie(t,u,J[U]),u+=R[U]}return Ie(t,u,J[256]),u+R[256]},hn=new nt([65540,131080,131088,131104,262176,1048704,1048832,2114560,2117632]),pn=new E(0),dn=function(e,t,n,i,a,s){var c=s.z==null?e.length:s.z,l=new E(i+c+5*(1+Math.ceil(c/7e3))+a),f=l.subarray(i,l.length-a),h=s.l,u=(s.r||0)&7,d=s.w||0;if(t){u&&(f[0]=s.r>>3);for(var w=hn[t-1],T=w>>13,M=w&8191,F=(1<<n)-1,C=s.p||new j(32768),S=s.h||new j(F+1),z=Math.ceil(n/3),W=2*z,N=function(Xe){return(e[Xe]^e[Xe+1]<<z^e[Xe+2]<<W)&F},I=new nt(25e3),G=new j(288),A=new j(32),g=0,ue=0,v=s.i||0,te=0,O=d;v+2<c;++v){var be=N(v),q=v&32767,X=S[be];if(C[q]=X,S[be]=q,d<=v){var J=c-v;if((g>7e3||te>24576)&&(J>423||!h)){u=Dt(e,f,0,I,G,A,ue,te,O,v-O,u),te=g=ue=0,O=v;for(var R=0;R<286;++R)G[R]=0;for(var R=0;R<30;++R)A[R]=0}var $=2,ae=0,Ge=M,K=q-X&32767;if(J>2&&be==N(v-K))for(var ze=Math.min(T,J)-1,xe=Math.min(32767,v),Q=Math.min(258,J);K<=xe&&--Ge&&q!=X;){if(e[v+$]==e[v+$-K]){for(var U=0;U<Q&&e[v+U]==e[v+U-K];++U);if(U>$){if($=U,ae=K,U>ze)break;for(var Fe=Math.min(K,U-2),lt=0,R=0;R<Fe;++R){var Ne=v-K+R&32767,Kt=C[Ne],ct=Ne-Kt&32767;ct>lt&&(lt=ct,X=Ne)}}}q=X,X=C[q],K+=q-X&32767}if(ae){I[te++]=268435456|Qe[$]<<18|zt[ae];var ut=Qe[$]&31,ft=zt[ae]&31;ue+=it[ut]+rt[ft],++G[257+ut],++A[ft],d=v+$,++g}else I[te++]=e[v],++G[e[v]]}}for(v=Math.max(v,d);v<c;++v)I[te++]=e[v],++G[e[v]];u=Dt(e,f,h,I,G,A,ue,te,O,v-O,u),h||(s.r=u&7|f[u/8|0]<<3,u-=7,s.h=S,s.p=C,s.i=v)}else{for(var Qt=Math.max(c,d+h),v=d;v<Qt;v+=65535){var qe=v+65535;qe>=c&&(f[u/8|0]=h,qe=c),u=Bt(f,u+1,e.subarray(v,qe))}s.i=c}return Pt(l,0,i+Lt(u)+a)},vn=(function(){for(var e=new Int32Array(256),t=0;t<256;++t){for(var n=t,i=9;--i;)n=(n&1&&-306674912)^n>>>1;e[t]=n}return e})(),gn=function(){var e=-1;return{p:function(t){for(var n=e,i=0;i<t.length;++i)n=vn[n&255^t[i]]^n>>>8;e=n},d:function(){return~e}}};var mn=function(e,t,n,i,a){if(!a&&(a={l:1},t.dictionary)){var s=t.dictionary.subarray(-32768),c=new E(s.length+e.length);c.set(s),c.set(e,s.length),e=c,a.w=s.length}return dn(e,t.level==null?6:t.level,t.mem==null?a.l?Math.ceil(Math.max(8,Math.min(13,Math.log(e.length)))*1.5):20:12+t.mem,n,i,a)},ot=function(e,t){var n={};for(var i in e)n[i]=e[i];for(var i in t)n[i]=t[i];return n};var D=function(e,t,n){for(;n;++t)e[t]=n,n>>>=8},ce=function(e,t,n){for(;n;++t)n-=e[t]=n%256,n/=256};function yn(e,t){return mn(e,t||{},0,0)}var Ot=function(e,t,n,i){for(var a in e){var s=e[a],c=t+a,l=i;Array.isArray(s)&&(l=ot(i,s[1]),s=s[0]),ArrayBuffer.isView(s)?n[c]=[s,l]:(n[c+="/"]=[new E(0),l],Ot(s,c,n,i))}},It=typeof TextEncoder<"u"&&new TextEncoder,wn=typeof TextDecoder<"u"&&new TextDecoder,bn=0;try{wn.decode(pn,{stream:!0}),bn=1}catch{}function He(e,t){if(t){for(var n=new E(e.length),i=0;i<e.length;++i)n[i]=e.charCodeAt(i);return n}if(It)return It.encode(e);for(var a=e.length,s=new E(e.length+(e.length>>1)),c=0,l=function(u){s[c++]=u},i=0;i<a;++i){if(c+5>s.length){var f=new E(c+8+(a-i<<1));f.set(s),s=f}var h=e.charCodeAt(i);h<128||t?l(h):h<2048?(l(192|h>>6),l(128|h&63)):h>55295&&h<57344?(h=65536+((h&1023)<<10)|e.charCodeAt(++i)&1023,l(240|h>>18),l(128|h>>12&63),l(128|h>>6&63),l(128|h&63)):(l(224|h>>12),l(128|h>>6&63),l(128|h&63))}return Pt(s,0,c)}var Zt=function(e){var t=0;if(e)for(var n in e){var i=e[n].length;t+=i+4}return t>65535&&Me(9),t},tt=function(e,t,n){return Math.max(e,t,n)>4294967295?n<0?20:28:0},Tt=function(e,t,n,i,a,s,c,l){var f=i.length,h=l&&l.length,u=n.extra,d=n.size;u&&u[1]&&Me(9),D(e,t,c>=0?33639248:67324752),t+=4,c>=0&&(e[t++]=20,e[t++]=n.os),e[t]=20,t+=2,e[t++]=n.flag<<1|(s<0&&8),e[t++]=a&&8,e[t++]=n.compression,e[t++]=n.compression>>8;var w=new Date(n.mtime==null?Date.now():n.mtime),T=w.getFullYear()-1980;if((T<0||T>119)&&Me(10),D(e,t,T<<25|w.getMonth()+1<<21|w.getDate()<<16|w.getHours()<<11|w.getMinutes()<<5|w.getSeconds()>>1),t+=4,s>=0){var M=tt(d,s,c);if(M){var F=new E(M-4);u=ot(u||{},{1:F}),ce(F,0,d),ce(F,8,s),c>=0&&(ce(F,16,c),c=4294967295),d=s=4294967295}D(e,t,n.crc),D(e,t+4,s),D(e,t+8,d)}D(e,t+12,f),D(e,t+14,Zt(u)),t+=16,c>=0&&(D(e,t,h),D(e,t+6,n.attrs),D(e,t+10,c),t+=14),e.set(i,t),t+=f;for(var C in u){var S=u[C],z=S.length;D(e,t,+C),D(e,t+2,z),e.set(S,t+4),t+=4+z}return h&&(e.set(l,t),t+=h),t},xn=function(e,t){return e>65535||t>4294967295?98:22},Fn=function(e,t,n,i,a,s){(i>65535||s>4294967295)&&(D(e,t,101075792),e[t+4]=44,e[t+12]=e[t+14]=45,ce(e,t+24,i),ce(e,t+32,i),ce(e,t+40,a),ce(e,t+48,s),D(e,t+56,117853008),ce(e,t+64,t+n),e[t+72]=1,i=65535,a=s=4294967295,t+=76),D(e,t,101010256),D(e,t+8,i),D(e,t+10,i),D(e,t+12,a),D(e,t+16,s)};function Ht(e,t){t||(t={});var n=Object.create(null),i=[];Ot(e,"",n,t);var a=0,s=0;for(var c in n){var l=n[c],f=l[0],h=l[1],u=h.level==0?0:8,d=He(c),w=d.length,T=h.comment,M=T&&He(T),F=M?M.length:0,C=Zt(h.extra);w>65535&&Me(11),F>65535&&Me(15);var S=u?yn(f,h):f,z=S.length,W=gn();W.p(f),i.push(ot(h,{size:f.length,crc:W.d(),c:S,f:d,m:M,u:w!=c.length||M&&T.length!=F,o:a,compression:u}));var N=30+w+C+tt(f.length,z,-1)+z;s+=N+46+w+C+tt(f.length,z,a)+F,a+=N}for(var I=new E(s+xn(i.length,a)),G=a,A=s-a,g=0;g<i.length;++g){var d=i[g];I.set(d.c,Tt(I,d.o,d,d.f,d.u,d.c.length,-1)),a=Tt(I,a,d,d.f,d.u,d.c.length,d.o,d.m)}return Fn(I,a,0,i.length,A,G),I}var je=r("#dialog"),x=(e,t,n="primary")=>'<button class="'+n+' wide" id="'+e+'">'+p(t)+"</button>",ye=(e,t,n,i,a=!1)=>'<button id="'+e+'" class="choice'+(a?" recommend":"")+'">'+b(t,19)+'<span class="grow"><b>'+p(n)+"</b><small>"+p(i)+"</small></span>"+b("right",14)+"</button>",Ee=()=>p(o.config.origin),qt=()=>o.config.local?'<div class="hint">Keep <b>FigRo Connect</b> running on this computer while you use this feature.</div>':"",we=()=>"<details><summary>Privacy &amp; storage</summary><p>Preview, class settings, file preparation and ZIP packaging run in Figma. FigRo writes an ID on your document and any Studio overrides on the layers. Your original names stay intact.</p><p>FigRo Connect at <b>"+Ee()+"</b> handles optional pairing and sign-in. When you send a layout, its layer names, text, geometry, styles, IDs and image references are held until collected or for up to five minutes. Pairing lasts up to 30 minutes.</p><p>For uploads, Connect receives image names, PNGs, the owner ID and your API key or sign-in token, and forwards the upload to Roblox. Sign-in uses a browser redirect and short-lived authorization data. The application does not log credentials.</p><p>Access tokens stay in the session. A key is stored in Figma client storage only if you choose Remember. Upload history stores owner IDs, image fingerprints and asset IDs. Forget keys and clear image history separately in Settings. Roblox retains uploaded assets.</p></details>";function L(e,t,n){o.screen=e,r("#dialog-title").textContent=t,r("#feedback").hidden=!0,r("#modal").innerHTML='<div class="stack">'+n+"</div>",r("#modal").scrollTop=0,r("#close").disabled=o.busy,je.open||je.showModal()}function V(){o.busy||(o.screen==="signing"&&k("cancel-login"),o.screen=null,o.intent="",je.close())}function st(){if(Z()){L("paired","Studio is paired","<p>Send a layout to the paired Studio window, then review and apply it there. This session ends in about "+Math.max(1,Math.ceil((o.pairedUntil-Date.now())/6e4))+" minutes.</p>"+x("leave","Disconnect Studio","soft")+we()),r("#leave").onclick=()=>k("leave");return}L("pair","Pair with Studio",qt()+'<ol><li>In Roblox Studio, open <b>Plugins → FigRo</b>.</li><li>Choose <b>Pair with Figma</b> and allow HTTP access when prompted.</li><li>Enter the 10 characters shown there.</li></ol><form id="pair-form" class="stack"><input id="code" aria-label="Studio code" required maxlength="16" placeholder="XXXXX-XXXXX" autocomplete="off" spellcheck="false">'+x("link","Pair Studio")+"</form><small>Code valid for five minutes. Only your paired Studio receives the layout sent via "+Ee()+".</small>"+we()),r("#code").focus(),r("#pair-form").onsubmit=e=>{e.preventDefault();let t=r("#code").value.toUpperCase().replace(/[-\s]/g,"");if(!/^[A-Z2-9]{10}$/.test(t))return Ye("Enter the 10 letters and numbers shown in Studio.");r("#link").disabled=!0,r("#feedback").hidden=!0,k("pair",{code:t})}}var jt=e=>'<label>Upload to<div class="selector"><span class="leading">'+b("user",15)+'</span><select id="'+e+'"><option value="user">Personal account</option><option value="group">Group</option></select>'+b("down",14)+"</div></label>";function Se(e=!0){let t=o.account;if(t){if(L("account","Upload account",'<div class="row hint good">'+b(t.kind,20)+"<div><b>"+p(t.name)+"</b><br>"+p(ke())+" · "+(t.signedIn?"Roblox sign-in":"Open Cloud key")+"</div></div>"+(t.signedIn?jt("destination")+'<label id="group-label">Group ID<input id="group-id" inputmode="numeric" value="'+(t.kind==="group"?p(t.id):"")+'"></label><p>Choose a group you authorized during sign-in. Roblox verifies access during upload.</p>'+x("change-owner","Use this owner"):"")+x("logout","Disconnect account","soft")+"<small>Disconnect ends this session. To erase remembered keys, open Settings.</small>"+we()),t.signedIn){let a=r("#destination");a.value=t.kind,a.onchange=()=>r("#group-label").hidden=a.value!=="group",a.onchange(),r("#change-owner").onclick=()=>k("change-owner",{kind:a.value,id:r("#group-id").value.trim()})}r("#logout").onclick=()=>k("logout");return}let n=o.profiles.map((a,s)=>ye("profile-"+s,a.kind,a.name,(a.kind==="group"?"Group ":"User ")+a.id)).join(""),i='<details id="advanced" '+(o.oauth===!1?"open":"")+'><summary>Use an Open Cloud API key</summary><form class="stack" id="key-form"><div class="row">'+jt("kind")+'<label id="id-label"><span>User ID</span><input id="owner-id" inputmode="numeric" required pattern="[1-9][0-9]{0,19}" placeholder="Numeric ID"></label></div><label>API key<input type="password" id="key" autocomplete="off" required placeholder="Assets write permission"></label><small>Uploads pass your key, PNGs, names and owner ID through <b>'+Ee()+'</b> to Roblox. Only use a service you trust. Access is checked on upload.</small><label class="check"><input id="remember" type="checkbox" '+(o.readable?"":"disabled")+'>Remember key in Figma client storage</label><label id="name-label" hidden>Account label<input id="profile-name" maxlength="64" placeholder="Optional"></label>'+x("use-key","Use key")+"</form></details>";L("connect","Connect Roblox","<p>Only needed for new image uploads. Screens without images and ZIP downloads work signed out.</p>"+(o.intent?x("offline","Download a ZIP without signing in","soft"):"")+qt()+'<div id="oauth">'+(o.oauth===!1?'<div class="hint">Roblox sign-in is off on this service. Use a key below or download a ZIP.</div>':x("login","Sign in with Roblox"))+"</div>"+(n?"<small>Saved accounts</small>"+n:"")+i+we()),r("#offline")&&(r("#offline").onclick=()=>Ce("zip")),r("#login")&&(r("#login").onclick=()=>{L("signing","Finish in your browser","<p>Approve access on Roblox, then return to this window. You can cancel if the browser did not open.</p><progress></progress>"+x("cancel","Cancel","soft")),r("#cancel").onclick=()=>{k("cancel-login"),Se(!1)},k("login")}),o.profiles.forEach((a,s)=>r("#profile-"+s).onclick=()=>k("use-profile",{profile:a.kind+":"+a.id})),r("#kind").onchange=a=>r("#id-label span").textContent=a.target.value==="group"?"Group ID":"User ID",r("#remember").onchange=a=>r("#name-label").hidden=!a.target.checked,r("#key-form").onsubmit=a=>{a.preventDefault(),k("use-key",{kind:r("#kind").value,id:r("#owner-id").value.trim(),name:r("#profile-name").value,key:r("#key").value,remember:r("#remember").checked}),r("#key").value=""},e&&k("health")}function at(e,t,n,i){L("confirm",e,"<p>"+p(t)+"</p>"+x("confirm",i)+x("cancel","Cancel","soft")),r("#cancel").onclick=Xt,r("#confirm").onclick=()=>{k(n,{confirmed:!0}),V()}}function Xt(){L("settings","Settings","<div><b>FigRo "+p(o.config.version)+"</b><p>"+(o.config.local?"Local":"Hosted")+" · "+Ee()+"</p></div>"+ye("manage","user","Upload account",ke())+ye("pairing","link","Studio connection",Z()?"Paired":"Enter a pairing code")+we()+'<details><summary>Storage &amp; document links</summary><div class="stack">'+x("clear","Clear image history","soft")+x("forget","Forget all saved keys","soft danger")+x("fork","Start new document links","soft")+"</div></details><details><summary>Recent activity</summary><pre>"+p(o.log.join(`
+`)||"No exports this session")+"</pre></details>"),r("#manage").onclick=()=>Se(),r("#pairing").onclick=st,r("#clear").onclick=()=>at("Clear image history?","Future exports may upload these images again. This leaves existing Roblox assets in place.","clear-cache","Clear history"),r("#forget").onclick=()=>at("Forget all keys?","This disconnects Roblox and removes saved keys, including older profiles. Revoke keys separately in Creator Dashboard.","forget","Forget all keys"),r("#fork").onclick=()=>at("Start new document links?","Use this on a duplicated Figma file. Every screen in this file will create a new Studio link. Existing screens stay in Studio.","new-document-id","Start new links")}function kn(){L("help","Your first import",'<ol><li>Select one frame in Figma, or create an editable sample below.</li><li>Check <b>Layers</b> and <b>Images</b>. The pinned screen stays selected for export as you inspect children.</li><li>Choose <b>Export</b>, then <b>Copy for Studio</b>. For large screens, download the layout file.</li><li>In Studio, open <b>Plugins → FigRo</b>, paste the layout or choose the file, then review and apply.</li><li>Change a label in Figma and export the same frame again. Review the update in Studio. Your local scripts stay attached.</li></ol><div class="row">'+x("shop","Try sample shop","soft")+x("quests","Daily quests","soft")+"</div>"+we());for(let e of["shop","quests"])r("#"+e).onclick=()=>{V(),$t(e)}}function $t(e){o.busy=!0,H(),ne("Creating editable layers…"),k("sample",{key:e})}function Yt(){o.intent="";let e=o.counts.upload;L("export","Export "+o.root.output,"<p>"+o.counts.editable+" editable layers · "+o.counts.images+" images · "+o.counts.skipped+" skipped</p>"+(e?'<div class="hint">Up to <b>'+e+"</b> images need uploading for copy, send or file. Review the owner before uploading, or choose ZIP to work offline.</div>":"")+ye("send","send","Send to Studio",Z()?"Paired · Review on arrival":"Pair once with your Studio window",Z())+ye("copy","copy","Copy for Studio","Paste directly into the importer",!Z())+ye("file","file","Download layout","Save a .figro.json file for Studio")+ye("zip","zip","Download package","Layout and PNGs · No uploads or sign-in"));for(let t of["copy","send","file","zip"])r("#"+t).onclick=()=>Ce(t)}function Ce(e){if(!o.root){V();return}if(o.intent=e,e==="send"&&!Z())return st();let t=o.counts.upload;if(e!=="zip"&&t){if(!o.account)return Se();let n={owner:dt(),approvedImages:t,rootId:o.root.id};L("upload","Confirm image uploads",'<div class="hint"><b>'+p(o.root.output)+"</b><br>Up to "+t+" new images · "+p(ke())+"</div><p>FigRo reuses identical images for this owner. New PNGs, asset names, owner ID and your "+(o.account.signedIn?"sign-in token":"API key")+" pass through <b>"+Ee()+"</b> to Roblox.</p><p>Check that <b>"+p(o.account.name)+"</b> should own the new assets. You can review the layout in Studio before applying it.</p>"+x("upload","Upload and "+(e==="send"?"send":e==="copy"?"copy":"download"))+x("edit-owner","Change owner","soft")+x("offline","Download ZIP instead","link")+we()),r("#upload").onclick=()=>Gt(e,n),r("#edit-owner").onclick=()=>Se(),r("#offline").onclick=()=>Ce("zip");return}Gt(e,{rootId:o.root.id})}function Gt(e,t){o.busy=!0,o.assets.clear(),H(),L("working","Preparing "+o.root.output,'<p id="progress-text">Reading layers…</p><progress id="progress"></progress>'),k("export",{action:e,...t,positionMode:o.positionMode,applyAspectRatio:o.applyAspectRatio})}function Nt(e,t,n){let i=document.createElement("a");i.href=URL.createObjectURL(new Blob([t],{type:n})),i.download=e,document.body.appendChild(i),i.click(),i.remove(),setTimeout(()=>URL.revokeObjectURL(i.href),3e4)}function Mn(e){e.focus(),e.select();try{return document.execCommand("copy")}catch{return!1}}function Vt(e){o.busy=!1,H(),o.tab==="images"&&ge("images");let{action:t,json:n,rootName:i,fileName:a,images:s}=e,c=()=>Nt(a+".json",n,"application/json");Le(t==="send"?"Layout queued for Studio":t==="zip"?"Package created":"Layout prepared");try{if(t==="zip"){let l={[a+".json"]:He(n)};for(let[h,u]of Object.entries(s))l["images/"+h]=new Uint8Array(u);let f=()=>Nt(a+".zip",Ht(l,{level:0}),"application/zip");f(),L("done","Package ready","<p>Unzip the package. "+(Object.keys(s).length?"Upload the PNGs as Roblox images and keep the filename prefixes. Select the corresponding decals in Studio and choose <b>Match selected decals</b> in FigRo. ":"")+"Choose the included layout file in Studio to review the import.</p>"+x("again","Download again","soft")+x("done","Done")),r("#again").onclick=f}else if(t==="send")L("done","Sent to Studio","<p>Open the paired FigRo window in Studio. Review <b>"+p(i)+"</b> and choose Create or Update.</p><small>Uncollected layouts expire in five minutes. Sending never edits your place automatically.</small>"+x("done","Done"));else{let l=t==="copy";l||c(),L("done",l?"Layout ready":"Layout file ready",'<p id="result">In Roblox Studio, open <b>Plugins → FigRo</b>. '+(l?"Paste the layout and review the import.":"Open the downloaded file and review the import.")+'</p><details id="raw" open><summary>Layout JSON</summary><textarea aria-label="Layout JSON" readonly spellcheck="false"></textarea></details><div class="row">'+x("copy-again","Copy layout","soft")+x("get-file","Download file","soft")+"</div>"+x("done","Done"));let f=r("#raw textarea");f.value=n;let h=()=>{r("#raw").open=!0;let u=Mn(f);r("#dialog-title").textContent=u?"Copied for Studio":"Copy your layout",r("#raw").open=!u,r("#result").textContent=u?"In Studio, open Plugins → FigRo, paste the layout and review the import.":"Press Ctrl+C or ⌘C to copy the selected layout, or download the file."};r("#copy-again").onclick=h,r("#get-file").onclick=c,l?h():r("#raw").open=!1}r("#done").onclick=V}catch{L("failed","Could not save the file","<p>Check download permissions, or try a smaller frame.</p>"+x("retry","Try again")),r("#retry").onclick=()=>Vt(e)}}function Wt(e){switch(e.type){case"export-complete":return Vt(e);case"progress":r("#progress")&&(r("#progress-text").textContent=e.text+" · "+e.current+" of "+e.total,r("#progress").max=e.total,r("#progress").value=e.current);break;case"export-error":o.busy=!1,H(),Le("Export stopped before completion"),L("failed","Export stopped","<p>"+p(e.message)+"</p>"+x("retry","Review options")+x("offline","Download package","soft")+(o.counts.images?x("review-images","Review images","link"):"")),r("#retry").onclick=()=>o.root?Yt():V(),r("#offline").onclick=()=>Ce("zip"),r("#review-images")&&(r("#review-images").onclick=()=>{V(),ge("images")});break;case"link":o.pairedUntil=e.pairedUntil,H(),o.screen==="pair"&&Z()?o.intent==="send"?Ce("send"):(V(),ne("Studio paired")):o.screen==="paired"&&!Z()&&(V(),ne("Studio disconnected"));break;case"connection":Object.assign(o,{account:e.account,profiles:e.profiles,oauth:e.oauth,readable:e.readable}),H();break;case"health":o.screen==="connect"&&!e.oauth&&(r("#oauth").innerHTML='<div class="hint">Browser sign-in is off on this service. Use a key below or download a ZIP.</div>',r("#advanced").open=!0);break;case"account-updated":case"signed-in":o.intent&&o.account?Ce(o.intent):(V(),ne(e.action==="forget"?"All saved keys removed":o.account?"Upload owner set to "+ke():"Account disconnected"));break;case"error":if(e.action==="health"&&o.screen!=="connect")break;if(e.action==="sample"&&(o.busy=!1,H()),e.action==="login"){if(o.screen!=="signing")break;Se(!1)}r("#link")&&(r("#link").disabled=!1),Ye(e.message);break;case"sample-ready":o.busy=!1,H(),ne("Sample added to your Figma page");break;case"cache-cleared":ne("Image history cleared");break;case"notice":Le(e.message),ne(e.message);break}}function Jt(){r("#close").onclick=V,je.oncancel=e=>{e.preventDefault(),V()},r("#pair").onclick=st,r("#account").onclick=()=>Se(),r("#export").onclick=Yt,r("#settings").onclick=Xt,r("#help").onclick=kn,_("[data-sample]").forEach(e=>e.onclick=()=>$t(e.dataset.sample)),setInterval(()=>{(o.pairedUntil&&!Z()||o.account?.expiresAt&&o.account.expiresAt<Date.now())&&k("status")},1e4)}for(let e of _("[data-icon]"))e.innerHTML=b(e.dataset.icon);Ft();Ct();Jt();vt();H();window.addEventListener("message",e=>{if(e.source!==parent)return;let t=e.data?.pluginMessage;if(t)switch(t.type){case"init":o.config=t,o.classes=t.classes,r("#version").textContent=t.version.split(".").slice(0,2).join(".");break;case"screen":Mt(t);break;case"selection":Pe(t.candidate),t.inspected!==o.focused&&(o.focused=t.inspected,Je(!0));break;case"preview":t.rev===o.rev&&xt(t.bytes);break;case"thumbnail":t.rev===o.rev&&kt(t.id,t.bytes);break;case"asset":o.assets.set(t.id,t),o.tab==="images"&&!o.busy&&ge("images");break;default:Wt(t)}});k("ready");})();
 
-        // ── Console ────────────────────────────────────────────
-        const consoleEl = document.getElementById('console');
-
-        function log(msg, type = '') {
-            const line = document.createElement('div');
-            line.className = `console-line ${type}`;
-            line.textContent = `> ${msg}`;
-            consoleEl.insertBefore(line, consoleEl.firstChild);
-            while (consoleEl.children.length > 80) consoleEl.removeChild(consoleEl.lastChild);
-        }
-
-        function setStatus(text, color = 'var(--green)') {
-            document.getElementById('statusText').textContent = text;
-            document.getElementById('statusDot').style.background = color;
-        }
-
-        // ── Profile / Login ────────────────────────────────────
-        function updateProfileUI() {
-            const init = document.getElementById('avatarInitial');
-            const avatarImg = document.getElementById('avatarImg');
-            const username = document.getElementById('topbarUsername');
-            const logoutBtn = document.getElementById('logoutBtn');
-
-            if (robloxUsername && userId) {
-                init.textContent = robloxUsername.charAt(0).toUpperCase();
-                username.textContent = robloxUsername;
-                username.classList.remove('placeholder');
-                logoutBtn.style.display = 'block';
-                // Try to show avatar from cache if available
-                if (profiles[activeProfile] && profiles[activeProfile].avatarUrl) {
-                    avatarImg.style.display = 'block';
-                    init.style.display = 'none';
-                    avatarImg.src = profiles[activeProfile].avatarUrl;
-                } else {
-                    avatarImg.style.display = 'none';
-                    init.style.display = 'flex';
-                }
-            } else {
-                init.textContent = '?';
-                username.textContent = 'Login';
-                username.classList.add('placeholder');
-                logoutBtn.style.display = 'none';
-                avatarImg.style.display = 'none';
-                init.style.display = 'flex';
-            }
-        }
-
-        // Load profiles on startup
-        parent.postMessage({ pluginMessage: { type: 'load-profiles' } }, '*');
-
-        // ── Login Modal ─────────────────────────────────────────
-        function renderProfiles() {
-            const list = document.getElementById('profilesList');
-            const entries = Object.entries(profiles);
-
-            if (!entries.length) {
-                list.innerHTML = '<div class="no-select-msg">No saved profiles</div>';
-                return;
-            }
-
-            list.innerHTML = '';
-            entries.forEach(([id, p]) => {
-                const item = document.createElement('div');
-                item.className = 'profile-item' + (id === activeProfile ? ' active' : '');
-
-                const avatarHtml = p.avatarUrl
-                    ? `<div class="profile-avatar"><img src="${p.avatarUrl}" alt="" /></div>`
-                    : `<div class="profile-avatar"><span style="display:flex;align-items:center;justify-content:center;height:100%;font-size:16px;font-weight:700;">${(p.name || 'U').charAt(0).toUpperCase()}</span></div>`;
-
-                item.innerHTML = `
-                    ${avatarHtml}
-                    <div class="profile-info">
-                        <div class="profile-name">${p.name || 'Unnamed'}</div>
-                        <div class="profile-userid">ID: ${p.userId}</div>
-                    </div>
-                    <button class="profile-delete" data-id="${id}" title="Delete profile">✕</button>
-                `;
-
-                item.onclick = (e) => {
-                    if (e.target.classList.contains('profile-delete')) return;
-                    switchToProfile(id);
-                };
-
-                item.querySelector('.profile-delete').onclick = (e) => {
-                    e.stopPropagation();
-                    if (!confirm(`Delete profile "${p.name}"?`)) return;
-                    parent.postMessage({ pluginMessage: { type: 'delete-profile', profileId: id } }, '*');
-                };
-
-                list.appendChild(item);
-            });
-        }
-
-        function switchToProfile(id) {
-            const p = profiles[id];
-            if (!p) return;
-            activeProfile = id;
-            userId = p.userId;
-            apiKey = p.apiKey;
-            robloxUsername = p.name;
-            parent.postMessage({ pluginMessage: { type: 'save-settings', userId, apiKey, robloxUsername, activeProfile } }, '*');
-            document.getElementById('loginOverlay').classList.remove('show');
-            updateProfileUI();
-            log(`Switched to "${robloxUsername}" (ID: ${userId})`, 's');
-            setStatus(`Logged in as ${robloxUsername}`);
-        }
-
-        // Tab switching
-        document.querySelectorAll('.login-tab').forEach(tab => {
-            tab.onclick = () => {
-                document.querySelectorAll('.login-tab').forEach(t => t.classList.remove('active'));
-                document.querySelectorAll('.login-tab-content').forEach(c => c.classList.remove('active'));
-                tab.classList.add('active');
-                document.getElementById('tab' + tab.dataset.tab.charAt(0).toUpperCase() + tab.dataset.tab.slice(1)).classList.add('active');
-
-                if (tab.dataset.tab === 'profiles') {
-                    parent.postMessage({ pluginMessage: { type: 'load-profiles' } }, '*');
-                }
-            };
-        });
-
-        document.getElementById('profileArea').onclick = () => {
-            document.getElementById('loginUserId').value = userId;
-            document.getElementById('loginApiKey').value = apiKey;
-            document.getElementById('profileName').value = robloxUsername;
-            document.getElementById('loginStatus').style.display = 'none';
-
-            // Reset to connect tab
-            document.querySelectorAll('.login-tab').forEach(t => t.classList.remove('active'));
-            document.querySelectorAll('.login-tab-content').forEach(c => c.classList.remove('active'));
-            document.getElementById('tabConnect').classList.add('active');
-            document.querySelector('.login-tab[data-tab="connect"]').classList.add('active');
-
-            document.getElementById('loginOverlay').classList.add('show');
-        };
-
-        document.getElementById('loginCancelBtn').onclick = () => document.getElementById('loginOverlay').classList.remove('show');
-
-        // OAuth Login
-        const BACKEND_URL = 'https://figroexporter-tawny.vercel.app';
-        const CLIENT_ID = '6051993114266710234';
-
-        document.getElementById('oauthLoginBtn').onclick = () => {
-            const sessionId = Math.random().toString(36).substring(2) + Date.now().toString(36);
-            const redirectUri = encodeURIComponent(BACKEND_URL + '/oauth/callback');
-            const authUrl = `https://apis.roblox.com/oauth/v1/authorize?client_id=${CLIENT_ID}&redirect_uri=${redirectUri}&response_type=code&scope=openid%20profile%20asset:write&state=${sessionId}`;
-            parent.postMessage({ pluginMessage: { type: 'open-url', url: authUrl } }, '*');
-            
-            log('OAuth window opened. Waiting for authentication...', 'i');
-            
-            // Start polling for auth completion
-            const status = document.getElementById('loginStatus');
-            status.style.display = 'block';
-            status.className = 'login-status testing';
-            status.textContent = 'Waiting for Roblox login...';
-            
-            let pollCount = 0;
-            const maxAttempts = 60; // 2 minutes
-            const pollInterval = setInterval(async () => {
-                pollCount++;
-                
-                try {
-                    const res = await fetch(BACKEND_URL + '/api/check-auth?sessionId=' + sessionId);
-                    const data = await res.json();
-                    
-                    if (res.ok && data.status === 'success' && data.access_token) {
-                        clearInterval(pollInterval);
-                        
-                        // Save the OAuth profile
-                        const profileId = data.userId + '_oauth_' + Date.now();
-                        const profile = { userId: String(data.userId), apiKey: data.access_token, name: data.username || 'OAuth User' };
-                        profiles[profileId] = profile;
-                        activeProfile = profileId;
-                        userId = String(data.userId);
-                        apiKey = data.access_token;
-                        robloxUsername = data.username;
-
-                        parent.postMessage({ pluginMessage: { type: 'save-settings', profiles } }, '*');
-                        parent.postMessage({ pluginMessage: { type: 'save-settings', userId, apiKey, robloxUsername, activeProfile } }, '*');
-
-                        document.getElementById('loginOverlay').classList.remove('show');
-                        updateProfileUI();
-                        log(`Logged in as ${robloxUsername} (ID: ${userId}) via OAuth`, 's');
-                        setStatus(`Logged in as ${robloxUsername}`);
-                    } else if (pollCount >= maxAttempts) {
-                        clearInterval(pollInterval);
-                        status.className = 'login-status error';
-                        status.textContent = 'Authentication timed out. Please try again.';
-                    }
-                } catch (err) {
-                    if (pollCount >= maxAttempts) {
-                        clearInterval(pollInterval);
-                        status.className = 'login-status error';
-                        status.textContent = 'Authentication timed out. Please try again.';
-                    }
-                }
-            }, 2000);
-        };
-
-        document.getElementById('exchangeCodeBtn').onclick = async () => {
-            const code = document.getElementById('oauthCodeInput').value.trim();
-            const status = document.getElementById('loginStatus');
-            if (!code) { alert('Enter the authorization code'); return; }
-
-            status.style.display = 'block';
-            status.className = 'login-status testing';
-            status.textContent = 'Exchanging code for token...';
-
-            try {
-                const res = await fetch(BACKEND_URL + '/api/exchange', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ code, redirectUri: BACKEND_URL + '/oauth/callback' })
-                });
-                const data = await res.json();
-
-                if (data.access_token) {
-                    // Get user info
-                    const userRes = await fetch('https://users.roblox.com/v1/users/me', {
-                        headers: { 'Authorization': `Bearer ${data.access_token}` }
-                    });
-                    const userData = await userRes.json();
-
-                    if (userData.id) {
-                        const profileId = userData.id + '_oauth_' + Date.now();
-                        const profile = { userId: String(userData.id), apiKey: data.access_token, name: userData.name || 'OAuth User' };
-                        profiles[profileId] = profile;
-                        activeProfile = profileId;
-                        userId = String(userData.id);
-                        apiKey = data.access_token;
-                        robloxUsername = userData.name;
-
-                        parent.postMessage({ pluginMessage: { type: 'save-settings', profiles } }, '*');
-                        parent.postMessage({ pluginMessage: { type: 'save-settings', userId, apiKey, robloxUsername, activeProfile } }, '*');
-
-                        document.getElementById('loginOverlay').classList.remove('show');
-                        updateProfileUI();
-                        log(`Logged in as ${robloxUsername} (ID: ${userId}) via OAuth`, 's');
-                        setStatus(`Logged in as ${robloxUsername}`);
-                    }
-                } else {
-                    status.className = 'login-status error';
-                    status.textContent = 'Error: ' + (data.error_description || data.error);
-                }
-            } catch (err) {
-                status.className = 'login-status error';
-                status.textContent = 'Request failed: ' + err.message;
-            }
-        };
-
-        // Test connection
-        document.getElementById('testConnBtn').onclick = async () => {
-            const uid = document.getElementById('loginUserId').value.trim();
-            const key = document.getElementById('loginApiKey').value.trim();
-
-            if (!uid) { alert('Enter your User ID'); return; }
-            if (!key) { alert('Enter your API Key'); return; }
-
-            const status = document.getElementById('loginStatus');
-            status.style.display = 'block';
-            status.className = 'login-status testing';
-            status.textContent = 'Testing connection...';
-
-            try {
-                const res = await fetch(BACKEND_URL + '/api/test-connection', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ apiKey: key, userId: uid })
-                });
-                const data = await res.json();
-
-                if (data.success) {
-                    status.className = 'login-status success';
-                    status.textContent = `Connected! User: ${data.displayName || uid}`;
-                } else {
-                    status.className = 'login-status error';
-                    status.textContent = data.error || 'Connection failed';
-                }
-            } catch (err) {
-                status.className = 'login-status error';
-                status.textContent = 'Connection failed: ' + err.message;
-            }
-        };
-
-        // Save & Connect
-        document.getElementById('loginBtn').onclick = () => {
-            const uid = document.getElementById('loginUserId').value.trim();
-            const key = document.getElementById('loginApiKey').value.trim();
-            const name = document.getElementById('profileName').value.trim() || 'Profile ' + uid;
-
-            if (!uid) { alert('Enter your User ID'); return; }
-            if (!key) { alert('Enter your API Key'); return; }
-
-            const profileId = uid + '_' + Date.now();
-            const newProfile = { userId: uid, apiKey: key, name };
-
-            // Save to profiles
-            profiles[profileId] = newProfile;
-            parent.postMessage({ pluginMessage: { type: 'save-settings', profiles } }, '*');
-
-            // Apply as current
-            activeProfile = profileId;
-            userId = uid; apiKey = key; robloxUsername = name;
-            parent.postMessage({ pluginMessage: { type: 'save-settings', userId, apiKey, robloxUsername, activeProfile } }, '*');
-
-            document.getElementById('loginOverlay').classList.remove('show');
-            updateProfileUI();
-            log(`Logged in as ${robloxUsername} (ID: ${userId})`, 's');
-            setStatus(`Logged in as ${robloxUsername}`);
-        };
-
-        document.getElementById('logoutBtn').onclick = () => {
-            if (!confirm('Log out?')) return;
-            parent.postMessage({ pluginMessage: { type: 'logout' } }, '*');
-            userId = ''; apiKey = ''; robloxUsername = ''; activeProfile = null;
-            updateProfileUI();
-            log('Logged out.', 'w');
-        };
-
-        // ── Settings ────────────────────────────────────────────
-        document.getElementById('settingsBtn').onclick = () => {
-            document.getElementById('apiKeyInput').value = apiKey;
-            document.getElementById('userIdInput').value = userId;
-            document.getElementById('settingsOverlay').classList.add('show');
-        };
-
-        document.getElementById('settingsCloseBtn').onclick = () => {
-            const k = document.getElementById('apiKeyInput').value.trim();
-            const u = document.getElementById('userIdInput').value.trim();
-            if (k) { apiKey = k; parent.postMessage({ pluginMessage: { type: 'save-settings', apiKey: k } }, '*'); }
-            if (u) { userId = u; parent.postMessage({ pluginMessage: { type: 'save-settings', userId: u } }, '*'); }
-            document.getElementById('settingsOverlay').classList.remove('show');
-        };
-
-        document.getElementById('clearCacheBtn').onclick = () => {
-            if (!confirm('Clear upload cache?')) return;
-            parent.postMessage({ pluginMessage: { type: 'clear-cache' } }, '*');
-            log('Cache cleared.', 'w');
-        };
-
-        document.getElementById('resetSettingsBtn').onclick = () => {
-            if (!confirm('Reset all?')) return;
-            apiKey = ''; userId = '';
-            document.getElementById('apiKeyInput').value = '';
-            document.getElementById('userIdInput').value = '';
-            parent.postMessage({ pluginMessage: { type: 'reset-settings' } }, '*');
-            log('Settings reset.', 'w');
-        };
-
-        // ── Position Mode Selector ───────────────────────────────
-        document.querySelectorAll('#positionModeSelector .mode-btn').forEach(btn => {
-            btn.onclick = () => {
-                document.querySelectorAll('#positionModeSelector .mode-btn').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                positionMode = btn.dataset.mode;
-                parent.postMessage({ pluginMessage: { type: 'save-settings', positionMode: positionMode } }, '*');
-                log(`Position mode: ${positionMode}`, 'i');
-            };
-        });
-
-        // ── Aspect Ratio Toggle ──────────────────────────────────
-        document.getElementById('aspectRatioOff').onclick = () => {
-            document.getElementById('aspectRatioOff').classList.add('active');
-            document.getElementById('aspectRatioOn').classList.remove('active');
-            applyAspectRatio = false;
-            parent.postMessage({ pluginMessage: { type: 'save-settings', applyAspectRatio: false } }, '*');
-        };
-        document.getElementById('aspectRatioOn').onclick = () => {
-            document.getElementById('aspectRatioOn').classList.add('active');
-            document.getElementById('aspectRatioOff').classList.remove('active');
-            applyAspectRatio = true;
-            parent.postMessage({ pluginMessage: { type: 'save-settings', applyAspectRatio: true } }, '*');
-        };
-
-        // ── Sections Sidebar ───────────────────────────────────
-        document.getElementById('refreshBtn').onclick = () => parent.postMessage({ pluginMessage: { type: 'refresh-sections' } }, '*');
-
-        function renderSections() {
-            const list = document.getElementById('sectionsList');
-            const footer = document.getElementById('sidebarFooter');
-
-            if (!sections.length) {
-                list.innerHTML = '<div class="no-select-msg">No sections found.<br>Add frames to your Figma page.</div>';
-                footer.textContent = '0 items';
-                return;
-            }
-
-            list.innerHTML = '';
-            sections.forEach(s => {
-                const el = document.createElement('div');
-                el.className = 'section-item' + (s.id === selectedSectionId ? ' active' : '');
-                el.innerHTML = `<span class="s-icon">◻</span><span class="s-name" title="${s.name}">${s.name}</span><span class="s-meta">${s.width}×${s.height}</span>`;
-                el.onclick = () => selectSection(s.id);
-                list.appendChild(el);
-            });
-            footer.textContent = `${sections.length} section${sections.length !== 1 ? 's' : ''}`;
-        }
-
-        function selectSection(id) {
-            selectedSectionId = id;
-            highlightedNodeId = null;
-            parent.postMessage({ pluginMessage: { type: 'select-section', sectionId: id } }, '*');
-            renderSections();
-            hideHighlight();
-            hideLayerInfo();
-        }
-
-        // ── Hierarchy Tree ──────────────────────────────────────
-        function renderHierarchyTree(node, container, depth = 0) {
-            if (!node) return;
-
-            const div = document.createElement('div');
-            div.className = 'h-node' + (node.id === highlightedNodeId ? ' sel' : '');
-            div.dataset.id = node.id;
-
-            let indent = '';
-            for (let i = 0; i < depth; i++) indent += '<span class="h-ind"></span>';
-
-            div.innerHTML = `${indent}<span class="h-dot" style="background:${node.tagColor||'#888'}"></span><span class="h-name">${node.name}</span><span class="h-type">${node.tagType||node.figmaType||node.type}</span>`;
-            div.onclick = e => { e.stopPropagation(); selectNode(node.id); };
-            container.appendChild(div);
-
-            if (node.children && node.children.length) {
-                for (const child of node.children) renderHierarchyTree(child, container, depth + 1);
-            }
-        }
-
-        function renderTree(hierarchy) {
-            const tree = document.getElementById('hierarchyTree');
-            tree.innerHTML = '';
-            if (!hierarchy) { tree.innerHTML = '<div class="no-select-msg" style="padding:10px;">Select a section first</div>'; return; }
-            renderHierarchyTree(hierarchy, tree);
-
-            // Auto-scroll to the selected/highlighted node after rendering
-            if (highlightedNodeId) {
-                const selectedEl = tree.querySelector(`[data-id="${highlightedNodeId}"]`);
-                if (selectedEl) {
-                    selectedEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                }
-            }
-        }
-
-        function selectNode(id) {
-            selectedNodeId = id;
-            parent.postMessage({ pluginMessage: { type: 'select-node', nodeId: id } }, '*');
-            document.querySelectorAll('.h-node').forEach(el => el.classList.toggle('sel', el.dataset.id === id));
-            // Scroll the clicked node into view
-            const tree = document.getElementById('hierarchyTree');
-            const clickedEl = tree.querySelector(`[data-id="${id}"]`);
-            if (clickedEl) {
-                clickedEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }
-        }
-
-        // ── Highlight Overlay ───────────────────────────────────
-        function showHighlight(relX, relY, nodeW, nodeH, scale) {
-            const box = document.getElementById('highlightBox');
-            const img = document.getElementById('previewImg');
-
-            if (!img.clientWidth || !sectionWidth) { hideHighlight(); return; }
-
-            const displayScale = scale || (img.clientWidth / sectionWidth);
-            const left = relX * displayScale;
-            const top = relY * displayScale;
-            const w = nodeW * displayScale;
-            const h = nodeH * displayScale;
-
-            box.style.left = left + 'px';
-            box.style.top = top + 'px';
-            box.style.width = w + 'px';
-            box.style.height = h + 'px';
-            box.style.display = 'block';
-        }
-
-        function hideHighlight() {
-            document.getElementById('highlightBox').style.display = 'none';
-        }
-
-        // ── Layer Info (Tagger) ─────────────────────────────────
-        function showLayerInfo(node) {
-            document.getElementById('layerInfoEmpty').style.display = 'none';
-            document.getElementById('layerInfo').style.display = 'block';
-
-            const color = node.tagColor || node.color || '#888';
-            const type = node.tagType || node.type || 'Frame';
-
-            document.getElementById('layerDot').style.background = color;
-            document.getElementById('layerName').textContent = node.name;
-            document.getElementById('layerBadge').textContent = type;
-            document.getElementById('layerBadge').style.background = color;
-            document.getElementById('layerDim').textContent = `${Math.round(node.width)}×${Math.round(node.height)}`;
-
-            const typeToDataType = {
-                'Frame': 'Frame', 'Frame (Group)': 'Frame', 'Frame (Circle)': 'Frame',
-                'CanvasGroup': 'CanvasGroup', 'TextLabel': 'TextLabel', 'TextButton': 'TextButton',
-                'TextBox': 'TextBox', 'ImageLabel': 'ImageLabel', 'ImageLabel (Vector)': 'ImageLabel',
-                'ImageButton': 'ImageButton', 'ScrollingFrame': 'ScrollingFrame',
-                'ViewportFrame': 'ViewportFrame', 'Ignored': 'Ignored',
-            };
-            const mappedType = typeToDataType[type] || 'Frame';
-            document.querySelectorAll('.type-btn').forEach(btn => {
-                btn.classList.toggle('active', btn.getAttribute('data-type') === mappedType);
-            });
-        }
-
-        function hideLayerInfo() {
-            document.getElementById('layerInfoEmpty').style.display = 'block';
-            document.getElementById('layerInfo').style.display = 'none';
-        }
-
-        // ── Type buttons (auto-apply on click) ───────────────────
-        document.querySelectorAll('.type-btn').forEach(btn => {
-            btn.onclick = () => {
-                if (!selectedNodeId) return;
-                const type = btn.getAttribute('data-type');
-
-                parent.postMessage({ pluginMessage: { type: 'set-node-type', nodeId: selectedNodeId, robloxType: type } }, '*');
-
-                document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-
-                const colorMap = {
-                    'Frame': '#888888', 'CanvasGroup': '#ff9f43', 'TextLabel': '#44cc88',
-                    'TextButton': '#4488ff', 'TextBox': '#54a0ff', 'ImageLabel': '#e6a817',
-                    'ImageButton': '#4488ff', 'ScrollingFrame': '#aa55cc', 'ViewportFrame': '#cc8833',
-                    'Ignored': '#666666'
-                };
-                document.getElementById('layerBadge').textContent = type;
-                document.getElementById('layerBadge').style.background = colorMap[type] || '#888';
-                document.getElementById('layerDot').style.background = colorMap[type] || '#888';
-            };
-        });
-
-        document.getElementById('resetLayerBtn').onclick = () => {
-            if (!selectedNodeId) return;
-            parent.postMessage({ pluginMessage: { type: 'reset-tags', scope: 'selection' } }, '*');
-            document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
-        };
-
-        document.getElementById('resetSelBtn').onclick = () => parent.postMessage({ pluginMessage: { type: 'reset-tags', scope: 'selection' } }, '*');
-        document.getElementById('resetChildBtn').onclick = () => parent.postMessage({ pluginMessage: { type: 'reset-tags', scope: 'children' } }, '*');
-
-        // ── Image Manager ───────────────────────────────────────
-        function renderImageManager() {
-            const grid = document.getElementById('imgGrid');
-            const badge = document.getElementById('imgCount');
-            const panel = document.getElementById('imagePanel');
-            const entries = Object.entries(exportImages).filter(([,d]) => !d.deleted);
-
-            badge.textContent = entries.length;
-
-            if (!entries.length) {
-                grid.innerHTML = '<div class="no-select-msg" style="padding:8px;">Export to see images</div>';
-                return;
-            }
-
-            grid.innerHTML = '';
-            entries.forEach(([name, data]) => {
-                const card = document.createElement('div');
-                card.className = 'img-card' + (data.skipped ? ' skip' : '');
-                const preview = `data:image/png;base64,${data.base64}`;
-                card.innerHTML = `
-                    <img class="img-thumb" src="${preview}" alt="${name}" />
-                    <div class="img-info" title="${name}">${name}</div>
-                    <div class="img-actions">
-                        <button class="img-btn skip" data-name="${name}">✕</button>
-                        <button class="img-btn del" data-name="${name}">🗑</button>
-                    </div>
-                `;
-                card.querySelector('.skip').onclick = () => { data.skipped = !data.skipped; renderImageManager(); log(`${data.skipped?'Skipped':'Enabled'}: ${name}`, data.skipped?'w':'i'); };
-                card.querySelector('.del').onclick = () => { data.deleted = true; renderImageManager(); log(`Removed: ${name}`, 'w'); };
-                grid.appendChild(card);
-            });
-        }
-
-        // ── Export Buttons ──────────────────────────────────────
-        document.getElementById('zipBtn').onclick = () => {
-            if (!currentSchema) return;
-            parent.postMessage({ pluginMessage: { type: 'export', isZipMode: true, positionMode, applyAspectRatio } }, '*');
-            log('Generating ZIP...', 'i');
-        };
-
-        document.getElementById('uploadBtn').onclick = () => {
-            if (!apiKey || !userId) { alert('Login first (top-right profile icon).'); return; }
-            if (!currentSchema) return;
-            parent.postMessage({ pluginMessage: { type: 'export', isZipMode: false, apiKey, userId, positionMode, applyAspectRatio } }, '*');
-            log('Starting upload...', 'i');
-        };
-
-        document.getElementById('copyJsonBtn').onclick = () => {
-            if (!currentSchema) return;
-            const json = JSON.stringify(currentSchema, null, 2);
-            
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(json).then(() => {
-                    log('JSON copied to clipboard! Paste it in Roblox plugin.', 's');
-                    setStatus('JSON copied!', 'var(--green)');
-                }).catch(() => {
-                    fallbackCopy(json);
-                });
-            } else {
-                fallbackCopy(json);
-            }
-        };
-
-        function fallbackCopy(text) {
-            const textarea = document.createElement('textarea');
-            textarea.value = text;
-            textarea.style.position = 'fixed';
-            textarea.style.opacity = '0';
-            document.body.appendChild(textarea);
-            textarea.select();
-            try {
-                document.execCommand('copy');
-                log('JSON copied to clipboard! Paste it in Roblox plugin.', 's');
-                setStatus('JSON copied!', 'var(--green)');
-            } catch (e) {
-                log('Failed to copy JSON', 'e');
-            }
-            document.body.removeChild(textarea);
-        }
-
-        document.getElementById('exportBtn').onclick = () => {
-            if (!apiKey || !userId) { alert('Login first.'); return; }
-            if (!selectedSectionId) return;
-            parent.postMessage({ pluginMessage: { type: 'export', isZipMode: false, apiKey, userId } }, '*');
-            log('Exporting...', 'i');
-        };
-
-        // ── Messages from code.ts ───────────────────────────────
-        window.onmessage = async (event) => {
-            const msg = event.data.pluginMessage;
-            if (!msg) return;
-
-            switch (msg.type) {
-                case 'load-settings':
-                    apiKey = msg.apiKey || '';
-                    userId = msg.userId || '';
-                    robloxUsername = msg.robloxUsername || '';
-                    updateProfileUI();
-                    break;
-
-                case 'profiles-loaded':
-                    profiles = msg.profiles || {};
-                    activeProfile = msg.activeProfile;
-                    renderProfiles();
-                    break;
-
-                case 'connection-result':
-                    const status = document.getElementById('loginStatus');
-                    if (msg.success) {
-                        status.className = 'login-status success';
-                        status.textContent = `✓ Connected! Welcome, ${msg.displayName || msg.userId}!`;
-
-                        // Update avatar in profiles and topbar
-                        const uid = msg.userId;
-                        for (const id in profiles) {
-                            if (profiles[id].userId === uid) {
-                                profiles[id].avatarUrl = msg.avatarUrl;
-                                profiles[id].displayName = msg.displayName;
-                            }
-                        }
-                        parent.postMessage({ pluginMessage: { type: 'save-settings', profiles } }, '*');
-                        updateProfileUI();
-                    } else {
-                        status.className = 'login-status error';
-                        status.textContent = `✕ ${msg.error || 'Connection failed'}`;
-                    }
-                    break;
-
-                case 'logged-out':
-                    userId = ''; apiKey = ''; robloxUsername = '';
-                    updateProfileUI();
-                    break;
-
-                case 'log':
-                    log(msg.message, msg.logType || '');
-                    break;
-
-                case 'sections-list':
-                    sections = msg.sections || [];
-                    renderSections();
-                    log(`Found ${sections.length} section${sections.length !== 1 ? 's' : ''}`, 'i');
-                    break;
-
-                case 'selection-change':
-                    // Update hierarchy and sync highlighted node
-                    currentHierarchy = msg.hierarchy || currentHierarchy;
-                    if (msg.highlightedNodeId) highlightedNodeId = msg.highlightedNodeId;
-                    renderTree(currentHierarchy);
-
-                    if (msg.selectedNode) {
-                        showLayerInfo(msg.selectedNode);
-                    }
-
-                    if (msg.valid !== undefined) {
-                        document.getElementById('exportBtn').disabled = !(msg.valid > 0);
-                        if (msg.valid > 0) setStatus(`${msg.valid} valid layer${msg.valid > 1 ? 's' : ''} selected`, 'var(--blue)');
-                    }
-
-                    if (msg.hierarchy) {
-                        selectedSectionId = msg.selectedNode ? msg.selectedNode.id : selectedSectionId;
-                    }
-                    break;
-
-                case 'preview-image':
-                    sectionWidth = msg.sectionWidth || 0;
-                    sectionHeight = msg.sectionHeight || 0;
-                    document.getElementById('previewPlaceholder').style.display = 'none';
-                    const wrap = document.getElementById('previewWrapper');
-                    const img = document.getElementById('previewImg');
-                    wrap.style.display = 'inline-block';
-                    img.src = msg.base64;
-                    img.onload = () => {
-                        sectionWidth = msg.sectionWidth || img.naturalWidth;
-                        sectionHeight = msg.sectionHeight || img.naturalHeight;
-
-                        // Auto-scale to fit the preview area container
-                        const area = document.getElementById('previewArea');
-                        const availW = area.clientWidth - 40;  // padding
-                        const availH = area.clientHeight - 40;
-
-                        const scaleX = availW / sectionWidth;
-                        const scaleY = availH / sectionHeight;
-                        const scale = Math.min(scaleX, scaleY, 1); // never scale up
-
-                        const displayW = Math.round(sectionWidth * scale);
-                        const displayH = Math.round(sectionHeight * scale);
-
-                        img.style.width = displayW + 'px';
-                        img.style.height = displayH + 'px';
-                        img.style.objectFit = 'contain';
-
-                        // Update overlay size
-                        const overlay = document.getElementById('previewOverlay');
-                        overlay.style.width = displayW + 'px';
-                        overlay.style.height = displayH + 'px';
-
-                        // Re-show highlight if any
-                        if (highlightedNodeData && sectionWidth > 0) {
-                            showHighlight(highlightedNodeData.x, highlightedNodeData.y, highlightedNodeData.w, highlightedNodeData.h, scale);
-                        }
-                    };
-                    document.getElementById('previewName').textContent = msg.nodeName || '';
-                    break;
-
-                case 'node-highlighted':
-                    highlightedNodeId = msg.nodeId;
-                    document.querySelectorAll('.h-node').forEach(el => el.classList.toggle('sel', el.dataset.id === msg.nodeId));
-
-                    if (msg.nodeName) document.getElementById('previewName').textContent = msg.nodeName;
-
-                    if (msg.relX !== undefined && msg.nodeWidth && sectionWidth) {
-                        highlightedNodeData = { x: msg.relX, y: msg.relY, w: msg.nodeWidth, h: msg.nodeHeight };
-                        const img = document.getElementById('previewImg');
-                        if (img.clientWidth) {
-                            const scale = img.clientWidth / sectionWidth;
-                            showHighlight(msg.relX, msg.relY, msg.nodeWidth, msg.nodeHeight, scale);
-                        }
-                    } else {
-                        hideHighlight();
-                    }
-
-                    // Get the actual node data from hierarchy instead of creating a fake node
-                    if (msg.nodeName && msg.hierarchy) {
-                        const findNode = (node, targetId) => {
-                            if (node.id === targetId) return node;
-                            if (node.children) {
-                                for (const child of node.children) {
-                                    const found = findNode(child, targetId);
-                                    if (found) return found;
-                                }
-                            }
-                            return null;
-                        };
-                        const hierarchyNode = findNode(msg.hierarchy, msg.nodeId);
-                        if (hierarchyNode) {
-                            showLayerInfo(hierarchyNode);
-                        } else {
-                            const fakeNode = { name: msg.nodeName, type: 'Node', width: msg.nodeWidth || 0, height: msg.nodeHeight || 0, tagType: 'Frame', tagColor: '#888', color: '#888' };
-                            showLayerInfo(fakeNode);
-                        }
-                    } else if (msg.nodeName) {
-                        const fakeNode = { name: msg.nodeName, type: 'Node', width: msg.nodeWidth || 0, height: msg.nodeHeight || 0, tagType: 'Frame', tagColor: '#888', color: '#888' };
-                        showLayerInfo(fakeNode);
-                    }
-                    break;
-
-                case 'image-found':
-                    log(`Found image: ${msg.name} (${(msg.size/1024).toFixed(1)} KB)`, 'i');
-                    break;
-
-                case 'node-type-applied':
-                    // Update badge and buttons immediately without waiting for Figma to process
-                    selectedNodeId = msg.nodeId;
-                    document.getElementById('layerName').textContent = msg.nodeName;
-                    document.getElementById('layerBadge').textContent = msg.robloxType;
-                    document.getElementById('layerBadge').style.background = msg.tagColor;
-                    document.getElementById('layerDot').style.background = msg.tagColor;
-
-                    document.querySelectorAll('.type-btn').forEach(btn => {
-                        btn.classList.toggle('active', btn.getAttribute('data-type') === msg.robloxType);
-                    });
-                    break;
-
-                case 'hierarchy-updated':
-                    // Full hierarchy was rebuilt — re-render tree with correct selection
-                    currentHierarchy = msg.hierarchy;
-                    highlightedNodeId = msg.selectedNodeId;
-                    renderTree(currentHierarchy);
-                    
-                    // Also update the layer info panel with the correct type
-                    if (msg.selectedNodeId && currentHierarchy) {
-                        const findNode = (node, targetId) => {
-                            if (node.id === targetId) return node;
-                            if (node.children) {
-                                for (const child of node.children) {
-                                    const found = findNode(child, targetId);
-                                    if (found) return found;
-                                }
-                            }
-                            return null;
-                        };
-                        const hierarchyNode = findNode(currentHierarchy, msg.selectedNodeId);
-                        if (hierarchyNode) {
-                            showLayerInfo(hierarchyNode);
-                        }
-                    }
-                    break;
-
-                case 'export-complete':
-                    currentSchema = msg.schema;
-                    if (msg.isZipMode) {
-                        log('Generating ZIP...', 'i');
-                        try {
-                            const zip = new JSZip();
-                            zip.file('ui_import.json', JSON.stringify(msg.schema, null, 2));
-                            for (const [name, bytes] of Object.entries(msg.images || {})) {
-                                zip.file(name.replace('Images/', ''), bytes, { binary: true });
-                            }
-                            const blob = await zip.generateAsync({ type: 'blob' });
-                            const a = document.createElement('a');
-                            a.href = URL.createObjectURL(blob);
-                            a.download = 'FigRoExporter.zip';
-                            a.click();
-                            URL.revokeObjectURL(a.href);
-                            log('ZIP ready!', 's');
-                            setStatus('ZIP downloaded!', 'var(--green)');
-                        } catch(e) { log(`ZIP error: ${e.message}`, 'e'); }
-                    } else {
-                        log(`Export done. ${msg.imageCount || 0} images.`, 's');
-                        parent.postMessage({ pluginMessage: { type: 'start-uploads', apiKey, userId } }, '*');
-                    }
-                    break;
-
-                case 'upload-progress':
-                    log(msg.status, 'i');
-                    setStatus(msg.status, 'var(--blue)');
-                    break;
-
-                case 'uploads-complete':
-                    currentSchema = msg.schema;
-                    log(`Done! ${msg.successCount}/${msg.totalCount} uploaded (${msg.skippedCount} cached).`, 's');
-                    setStatus(`Done — ${msg.successCount} uploaded`, 'var(--green)');
-                    document.getElementById('copyJsonBtn').disabled = false;
-                    document.getElementById('copyJsonBtn').title = 'Click to copy JSON for Roblox importer';
-                    break;
-            }
-        };
-
-        let highlightedNodeData = null;
-        updateProfileUI();
-        setStatus('Ready — Select a section to begin');
     </script>
-</body>
-
+  </body>
 </html>

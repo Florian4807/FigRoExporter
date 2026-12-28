@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.rbxl binary
+*.rbxm binary
+*.zip binary
+figma-plugin/code.js linguist-generated
+figma-plugin/ui.html linguist-generated
+roblox-plugin/FigRoImporter.lua linguist-generated
+samples/layouts/* linguist-generated

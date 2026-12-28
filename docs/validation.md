@@ -1,0 +1,49 @@
+# FigRo release checks
+
+The build is local until someone explicitly publishes the plugins and deploys the service. A successful automated run does not authorize either action.
+
+## Repeatable build
+
+Use Node 22.14 or newer and a clean checkout. On Windows PowerShell you can use npm.cmd if script execution is restricted.
+
+1. Run `npm run setup` and `npm run setup:panel`. The first Studio test also downloads a pinned Lune archive if Lune 0.11.2 is unavailable on PATH. Its checksum is checked before extraction.
+2. Run `npm run release:windows`. This builds the lightweight edition, the Windows x64 bundle with its Node license, standalone samples and archive checksums.
+3. Run `npm run test:panel` and `npm run test:packages`. Keep the configured port available for the packaged service checks. Review the screenshots under test-results.
+4. Check the generated manifest, code.js, ui.html, importer and layouts against your source tree. Keep the version in all packages and the configuration synchronized.
+5. Verify the SHA-256 digest beside each ZIP. Every archive also has an internal checksum list. Only files explicitly listed by the release script are packed.
+6. In a separate checkout, build the hosted variant using a test HTTPS address and a numeric test plugin ID. Run `node tests/hosted.mjs` to exercise its bundled handler with a local stand-in. Never publish these test settings.
+
+The GitHub Actions workflow runs on a pull request to main, a version tag or a manual build. It stores downloadable artifacts, without deploying services or publishing to stores. Review third-party license terms and your own distribution terms before a commercial launch.
+
+## What automated checks cover
+
+- The Figma tests execute the compiled sandbox with simulated document, selection, rendering and storage APIs. They check pinned roots, layer names, manual references, account and owner changes, offline exports, upload failure recovery and image reuse.
+- The browser check drives the compiled HTML and sandbox in Chromium while blocking external requests. The host supplies the sample preview and simulated Roblox responses. It exercises three widths, copy, file, image manager, ZIP, pairing and group confirmation.
+- Service tests use real loopback HTTP with fake upstream responses. They check pairing expiry, one-use tickets, owner routing, denial, error redaction and shared-store operations.
+- The Luau tests compile the distributed plugin and exercise the importer with Roblox datatypes through Lune. They check validation, stable identity, protected edits, history cancellation, legacy metadata migration, matching selected decals and sample reloads.
+- The transfer test sends six layouts from the compiled Figma sandbox through local Connect to the Luau receiver and planner. It checks that revised shop artwork and prices preserve a wired button, local position and caption. It reorders 30 inventory cards, keeps one removed card and a local child, and verifies that repeated art uploads once per owner. A simulated group upload failure blocks delivery until retry, which sends only the failed image to the simulated asset service.
+- Package tests verify the ZIP entries, launch the extracted services, send and collect a layout and load the offline guide at desktop and mobile widths.
+
+## Studio results on 28 December 2026
+
+Tested the FigRo 2.0.0 local import engine in Studio Edit mode on temporary copies of both sample places. The generated importer in both ZIPs had SHA-256 `1c00e26b56b32e2879171ca6ad047f7730d34c22264352634797accadb7a2290`.
+
+- Both original layouts proposed zero writes. The second shop layout proposed four property updates on the untouched shop.
+- With a renamed Buy button, an attached LocalScript and a locally edited caption, the update applied three properties. Undo restored the price to 400 and Redo returned it to 325. After saving and reopening, the script, button name and caption remained, and the same revision proposed zero writes.
+- Redrawing Buy with the same name and moving a locally deleted Buy under a new parent each stopped the import before any writes.
+
+These checks ran the generated import code directly. The desktop Figma UI, Studio dock, live plugin pairing and Roblox uploads still need separate checks.
+
+## Before public release
+
+Use private development files, an isolated Studio test place and authorized test accounts. Record the exact build and any issues. Keep credentials, pairing codes and design contents out of public test reports.
+
+- [ ] Install the Figma manifest through Figma desktop. Run on a preselected frame, a blank page and a nested component. Select a child named Buy #2, change class and reset it. Check that its original name and the root remain correct.
+- [ ] Confirm the shop and quests samples create native, editable Figma layers. Check text and spacing with Inter available and with a design that uses mixed fonts. Review gradients, image bounds, masks, scrolling and layout on phone and desktop aspect ratios.
+- [ ] Open the actual Studio toolbar and dock, resize, close and reopen the widget. Check both themes, file selection, copy and paste, a long layout, a malformed layout and manual decal matching.
+- [ ] Open each generated sample place in Studio. Reimport the equivalent JSON and expect zero proposed changes. Apply the second shop layout and expect a new caption, price, button color and category color. Repeat it and expect no writes.
+- [ ] Attach a local script, rename a button and edit the caption in Studio. Review and update. Confirm the script, linked button, local name and caption survive. Check Undo, Redo, save, reopen and repeat.
+- [ ] In separate copies, redraw Buy with the same name, then try moving a button in Figma after deleting it in Studio. Both reviews should stop before any writes. Restore the original layer and parent, export again and verify the local deletion stays in effect.
+- [ ] Test pairing with the real plugins and Connect, including denying HTTP permission, closing the dock, expiring a code and disconnecting. A received design must always wait for review. Check direct transfer across two machines when using hosted mode.
+- [ ] With explicit approval for test uploads, check sign-in acceptance, cancellation, expiry, an authorized user, an authorized group, a denied group, moderation and an image that changes under the same layer name. Verify the actual owner in Roblox.
+- [ ] Check production hosting configuration, support contact, terms, log redaction, privacy notice, backups, rate limits, secret rotation and retirement of older routes. Verify the real plugin ID, domain and callback before submitting to the stores.

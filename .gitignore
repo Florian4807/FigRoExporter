@@ -8,3 +8,15 @@ key.md
 *.pem
 *.key
 node_modules/
+
+# Local development and release output
+.vercel/
+reference-project/
+reference-project-cloned/
+*.tsbuildinfo
+dist/
+.playwright/
+test-results/
+coverage/
+.tools/
+figma-plugin/icons/

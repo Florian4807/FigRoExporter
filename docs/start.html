@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>FigRo · Getting started</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font:
+          16px/1.6 'Segoe UI',
+          Inter,
+          Arial,
+          sans-serif;
+        color: #f2f2fb;
+        background: #14151b;
+        --dim: #b6b8c9;
+        --line: #353640;
+        --accent: #bca9ff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      main,
+      header,
+      footer {
+        max-width: 1080px;
+        padding: 0 34px;
+        margin: auto;
+      }
+      header,
+      footer,
+      .brand,
+      nav {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+      }
+      header {
+        justify-content: space-between;
+        height: 77px;
+      }
+      .brand {
+        font-size: 23px;
+        font-weight: 700;
+        letter-spacing: -1px;
+        gap: 9px;
+      }
+      small {
+        font-size: 13px;
+        color: var(--dim);
+        font-weight: 500;
+        letter-spacing: 0;
+      }
+      nav,
+      footer {
+        font-size: 14px;
+      }
+      a {
+        color: var(--accent);
+        text-underline-offset: 4px;
+        text-decoration-thickness: 1px;
+      }
+      a:hover {
+        color: white;
+      }
+      nav a {
+        text-decoration: none;
+        color: var(--dim);
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(40px, 4.6vw, 62px);
+        line-height: 1.04;
+        letter-spacing: -0.055em;
+        margin: 16px 0 22px;
+      }
+      h2 {
+        font-size: 30px;
+        line-height: 1.2;
+        letter-spacing: -0.036em;
+        margin-bottom: 24px;
+      }
+      h3 {
+        font-size: 19px;
+        margin-bottom: 9px;
+      }
+      p,
+      li {
+        color: var(--dim);
+        margin-bottom: 12px;
+      }
+      b {
+        color: #fafaff;
+        font-weight: 600;
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: 1fr 1.15fr;
+        align-items: center;
+        gap: 42px;
+        padding: 50px 0 60px;
+        border-top: 1px solid var(--line);
+      }
+      img {
+        max-width: 100%;
+        display: block;
+        border-radius: 16px;
+      }
+      .hero img {
+        box-shadow: 0 20px 50px #09091255;
+      }
+      .eyebrow {
+        font-size: 12px;
+        color: #77ebca;
+        letter-spacing: 0.14em;
+        font-weight: 700;
+      }
+      .cta {
+        display: inline-block;
+        background: var(--accent);
+        color: #161329;
+        text-decoration: none;
+        padding: 10px 18px;
+        border-radius: 9px;
+        margin-top: 12px;
+        font-weight: 600;
+      }
+      .cta:hover {
+        color: #161329;
+        background: #cebeff;
+      }
+      section {
+        padding: 38px 0;
+        border-top: 1px solid var(--line);
+      }
+      .split {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 40px;
+      }
+      code {
+        color: #d7ccff;
+        font-size: 0.88em;
+        overflow-wrap: anywhere;
+      }
+      ol {
+        margin: 0;
+        padding-left: 1.4em;
+      }
+      li {
+        padding-left: 5px;
+      }
+      li::marker {
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .note {
+        font-size: 14px;
+        line-height: 1.5;
+        background: #22232d;
+        border-radius: 10px;
+        padding: 16px;
+        margin-top: 18px;
+        margin-bottom: 0;
+      }
+      details {
+        padding: 16px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      details p {
+        margin: 10px 0 2px;
+      }
+      footer {
+        padding-bottom: 44px;
+      }
+      @media (max-width: 760px) {
+        .hero,
+        .split {
+          grid-template-columns: 1fr;
+          gap: 24px;
+        }
+        .hero {
+          padding: 25px 0;
+        }
+        main,
+        header,
+        footer {
+          padding-inline: 20px;
+        }
+        nav {
+          gap: 12px;
+        }
+        nav a:last-child {
+          display: none;
+        }
+        footer {
+          flex-wrap: wrap;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+          <path fill="#B9A2FF" d="M5 3h23l-5 7H5z" />
+          <path fill="#8D77FE" d="M5 12h16l-5 7H5z" />
+          <path fill="#6DEECD" d="M5 21h8l-8 9z" /></svg
+        >FigRo <small>{{version}}</small>
+      </div>
+      <nav><a href="#install">Setup</a><a href="#try">First import</a><a href="#transfer">Pairing</a></nav>
+    </header>
+    <main>
+      <div class="hero">
+        <div>
+          <div class="eyebrow">QUICK START</div>
+          <h1>Bring a Figma frame into Studio.</h1>
+          <p>
+            Try an editable shop, change a price, then update the same screen while keeping your Studio edits.
+          </p>
+          <a class="cta" href="#install">Set up FigRo →</a>
+        </div>
+        <img src="Examples/shop.jpg" alt="The Item shop sample running in Roblox Studio" />
+      </div>
+      <section id="install">
+        <p>
+          Want to look around first? Open <code>Examples/Item shop.rbxl</code> or
+          <code>Examples/Daily quests.rbxl</code> in Roblox Studio. Both projects contain editable UI with no
+          scripts. Use a fresh place to follow the Figma exercise.
+        </p>
+        <h2>Install the two plugins</h2>
+        <div class="split">
+          <div>
+            <h3>Figma desktop</h3>
+            <ol>
+              <li>Extract the whole ZIP to a folder you plan to keep. Open a Figma design file.</li>
+              <li>Choose <b>Plugins → Development → Import plugin from manifest</b>.</li>
+              <li>Select <code>Figma/manifest.json</code>. Keep the other two files beside it.</li>
+              <li>Open <b>FigRo</b> from Development.</li>
+            </ol>
+          </div>
+          <div>
+            <h3>Roblox Studio</h3>
+            <ol>
+              <li>Open a blank place and find the local <b>Plugins Folder</b> in Studio's Plugins menu.</li>
+              <li>Back up any previous FigRo plugin outside that folder. Keep just one version active.</li>
+              <li>Copy <code>Studio/FigRoImporter.lua</code> into that folder and restart Studio.</li>
+              <li>Open <b>Plugins → FigRo</b>. Start in Edit mode.</li>
+            </ol>
+          </div>
+        </div>
+        <p class="note">
+          Install only plugins you trust. Local Studio plugins run with broad permissions. The bundled
+          importer contains its source. Keep this folder out of your published game.
+        </p>
+      </section>
+      <section id="try">
+        <div class="split">
+          <div>
+            <h2>Try your first import</h2>
+            <ol>
+              <li>
+                In an empty area of a Figma file, open FigRo and choose <b>Try sample shop</b>. If a frame is
+                already pinned, open the question mark to find the sample.
+              </li>
+              <li>Choose <b>Export Item shop → Copy for Studio</b>. No account or service is required.</li>
+              <li>
+                In Studio, paste into FigRo. Choose <b>Review import</b>, then <b>Create Item shop</b>. Use
+                the layout file for large screens.
+              </li>
+              <li>
+                Rename the <b>Buy</b> button under <b>Speed tonic</b> in Explorer. Change the price in the
+                original Figma frame, then export it again.
+              </li>
+              <li>
+                Check <b>Changes</b> and <b>Kept</b>. Choose <b>Update Item shop</b>. The new price should
+                appear on the same renamed control. Try Studio Undo.
+              </li>
+            </ol>
+          </div>
+          <div>
+            <img loading="lazy" src="Examples/quests.jpg" alt="Daily quests sample in Studio" />
+            <p class="note">
+              <b>Only using Studio?</b> Try Item shop under Try a sample, then the second import to see the
+              change from 400 to 325. Daily quests is a separate project. These samples demonstrate UI only.
+            </p>
+            <p class="note">
+              Choose one route for each sample. The built-in Studio shop has a different source ID from a shop
+              created in Figma. Use a fresh place when switching between them.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section id="transfer">
+        <h2>Optional connections</h2>
+        <div class="split">
+          <div>
+            <h3>Send directly to Studio</h3>
+            <p><!-- transfer --></p>
+            <p>
+              Choose <b>Pair with Figma</b> in Studio. In Figma choose <b>Pair Studio</b>, enter the code,
+              then export with <b>Send to Studio</b>.
+            </p>
+            <p>The code is usable once for five minutes. Review incoming layouts before applying them.</p>
+          </div>
+          <div>
+            <h3>Prepare images</h3>
+            <p>
+              The Images tab lists flattened layers. Enter an existing Roblox image ID or connect an
+              authorized Roblox account. Confirm the exact user or group that will own new uploads.
+            </p>
+            <p>
+              Sign-in depends on the service. Open Cloud keys are supported with Assets write permission. The
+              key or token and image data pass through <code>{{origin}}</code> to Roblox.
+              <a href="Privacy.txt">Read how data is handled</a>.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section>
+        <h2>Troubleshooting</h2>
+        <details>
+          <summary>How do I use a ZIP without a key?</summary>
+          <p>
+            Unzip it, upload the PNGs to Roblox while keeping the full filenames, then select their decals in
+            Explorer. Choose <b>More import tools → Match selected decals</b>. Open the included layout. You
+            can also set an existing image ID on a layer in Figma and export again.
+          </p>
+        </details>
+        <details>
+          <summary>Why does another frame stay pinned?</summary>
+          <p>
+            Inspecting a layer keeps the current screen. Select the new frame in Figma and click
+            <b>Use … as screen</b> above the tree to switch.
+          </p>
+        </details>
+        <details>
+          <summary>Why is a change kept or blocked?</summary>
+          <p>
+            Local edits, linked names and locked properties are protected. Moved layers, class changes and
+            duplicate IDs require review. <a href="Updates.txt">Read the full update rules</a>.
+          </p>
+        </details>
+        <details>
+          <summary>Studio cannot connect</summary>
+          <p>
+            Confirm both plugins came from the same download. Check the service, allow the plugin's HTTP
+            prompt, keep the importer open on its home screen and request a new pairing code. You can always
+            open a layout file.
+          </p>
+        </details>
+      </section>
+    </main>
+    <footer>
+      <small>FigRo {{version}}</small><a href="Privacy.txt">Privacy</a><a href="Updates.txt">Reimport rules</a
+      ><a href="Third-party notices.txt">Licenses</a>
+    </footer>
+  </body>
+</html>

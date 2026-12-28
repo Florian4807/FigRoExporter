@@ -1,0 +1,62 @@
+name: Build FigRo
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.23.1'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm run setup
+      - name: Install Chromium for offline checks
+        run: npm run setup:panel
+      - name: Build and test both downloads
+        run: npm run release:windows
+      - name: Exercise the Figma panel
+        run: npm run test:panel
+      - name: Check both packaged services and guides
+        run: npm run test:packages
+      - name: Check reproducible plugin outputs
+        run: git diff --exit-code -- figma-plugin/code.js figma-plugin/manifest.json figma-plugin/ui.html roblox-plugin/FigRoImporter.lua samples/layouts
+      - name: Store verified downloads
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: FigRo-downloads
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+          if-no-files-found: error
+          compression-level: 0
+
+  hosted-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FIGRO_SERVICE_ORIGIN: https://connect.figro.test
+      FIGRO_FIGMA_ID: '1234567890123456789'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.23.1'
+          package-manager-cache: false
+      - run: npm run setup
+      - run: npm run release:hosted
+      - run: node tests/hosted.mjs

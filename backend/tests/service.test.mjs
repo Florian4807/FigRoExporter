@@ -1,0 +1,251 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { config } from '../../scripts/config.mjs';
+import { createService } from '../src/service.mjs';
+import { memoryStore, redisStore } from '../src/store.mjs';
+
+const sample = {
+  figmaVersion: '2.0',
+  documentId: 'test-document',
+  root: { id: '1:1', name: 'Shop', width: 320, height: 400, children: [] },
+};
+const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+
+async function helper(t, options = {}) {
+  let time = Date.now();
+  const now = () => time;
+  const app = createService({
+    now,
+    request: async () => {
+      throw Error('Unmocked network request');
+    },
+    config: { ...config, local: true },
+    env: {},
+    ...options,
+  });
+  const server = createServer(app).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    server.close();
+    server.closeAllConnections();
+    app.close();
+  });
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  async function call(route, body = {}, expected = 200, headers = {}) {
+    const raw = Buffer.isBuffer(body);
+    const res = await fetch(origin + '/v2/' + route, {
+      method: 'POST',
+      headers: {
+        'X-FigRo-Protocol': '2',
+        'Content-Type': raw ? 'image/png' : 'application/json',
+        ...headers,
+      },
+      body: raw ? body : JSON.stringify(body),
+    });
+    const result = await res.json();
+    assert.equal(res.status, expected, route + ' returned ' + res.status + ' ' + (result.error || ''));
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    return result;
+  }
+  return {
+    call,
+    origin,
+    advance: (ms) => {
+      time += ms;
+    },
+  };
+}
+
+test('pair once, send, protect unread screen, receive exactly once and disconnect', async (t) => {
+  const { call } = await helper(t);
+  const { code, receiver } = await call('link/start');
+  assert.match(code, /^[A-Z2-9]{10}$/);
+  assert.equal((await call('link/receive', { receiver })).paired, false);
+  const { sender } = await call('link/connect', { code: code.toLowerCase() });
+  assert.notEqual(sender, receiver);
+  await call('link/connect', { code }, 410);
+  await call('link/receive', { receiver: sender }, 410);
+  await call('link/send', { sender: receiver, layout: sample }, 410);
+  await call('link/send', { sender, layout: sample });
+  await call('link/send', { sender, layout: sample }, 409);
+  const taken = await Promise.all([call('link/receive', { receiver }), call('link/receive', { receiver })]);
+  assert.deepEqual(
+    taken.filter((m) => m.layout).map((m) => m.layout),
+    [sample],
+  );
+  await call('link/close', { receiver });
+  await call('link/send', { sender, layout: sample }, 410);
+});
+
+test('pairing, queued layouts and sessions expire independently', async (t) => {
+  const { call, advance } = await helper(t);
+  const first = await call('link/start');
+  advance(301000);
+  await call('link/connect', { code: first.code }, 410);
+  const { receiver, code } = await call('link/start');
+  const { sender } = await call('link/connect', { code });
+  await call('link/send', { sender, layout: sample });
+  advance(301000);
+  assert.deepEqual(await call('link/receive', { receiver }), { paired: true, layout: null });
+  advance(1500000);
+  await call('link/receive', { receiver }, 410);
+  await call('link/send', { sender, layout: sample }, 410);
+});
+
+test('bad payloads and foreign browser origins are rejected before delivery', async (t) => {
+  const { call, origin } = await helper(t);
+  const { code } = await call('link/start');
+  const { sender } = await call('link/connect', { code });
+  for (const layout of [
+    null,
+    { ...sample, apiKey: 'secret' },
+    { ...sample, root: { ...sample.root, isImage: true } },
+    { ...sample, root: { ...sample.root, children: [sample.root] } },
+  ])
+    await call('link/send', { sender, layout }, 400);
+  await call(
+    'link/send',
+    { sender, layout: { ...sample, tooLarge: 'x'.repeat(config.maxLayoutBytes + 1024) } },
+    413,
+  );
+  await call('health', {}, 403, { origin: 'https://elsewhere.example' });
+  await call('health', {}, 200, { origin: 'null' });
+  assert.equal((await fetch(origin + '/v2/health')).status, 400);
+  assert.equal((await call('health')).oauth, false);
+  await call('auth/start', {}, 503);
+});
+
+test('login has separate single-use state and pickup ticket, no identity or token logs', async (t) => {
+  const seen = [],
+    logs = [];
+  for (const method of ['log', 'warn', 'error', 'info'])
+    t.mock.method(console, method, (...args) => logs.push(args));
+  const { origin, call } = await helper(t, {
+    env: { ROBLOX_CLIENT_ID: '123', ROBLOX_CLIENT_SECRET: 'dummy-secret' },
+    request: async (url, init) => {
+      seen.push(url);
+      if (url.endsWith('/token')) {
+        assert.equal(init.body.get('client_secret'), 'dummy-secret');
+        assert.equal(init.body.get('code'), 'one-time');
+        assert.equal(init.body.get('code_verifier').length, 43);
+        return Response.json({
+          access_token: 'dummy-access',
+          refresh_token: 'dummy-refresh',
+          expires_in: 900,
+        });
+      }
+      assert.equal(init.headers.Authorization, 'Bearer dummy-access');
+      return Response.json({ sub: '100', name: 'Tester' });
+    },
+  });
+  const { ticket, url } = await call('auth/start');
+  const params = new URL(url).searchParams;
+  assert.equal(params.get('code_challenge_method'), 'S256');
+  assert(!url.includes(ticket));
+  const state = params.get('state');
+  const path = origin + '/oauth/callback?state=' + state + '&code=one-time';
+  assert((await call('auth/poll', { ticket })).pending);
+  const response = await fetch(path);
+  assert.equal(response.status, 200);
+  assert.doesNotMatch(await response.text(), /dummy|Tester|one-time/);
+  assert.equal((await fetch(path)).status, 400);
+  assert((await call('auth/poll', { ticket: state })).pending);
+  const identity = await call('auth/poll', { ticket });
+  assert.equal(identity.accessToken, 'dummy-access');
+  assert.equal(identity.userId, '100');
+  assert(!JSON.stringify(identity).includes('dummy-refresh'));
+  assert((await call('auth/poll', { ticket })).pending);
+  assert.equal(seen.length, 2);
+  assert.deepEqual(logs, []);
+});
+
+test('cancelled authorization, expired approvals and failed writes cannot report success', async (t) => {
+  const store = memoryStore();
+  const { call, origin } = await helper(t, { store, env: { ROBLOX_CLIENT_ID: '123' } });
+  const start = await call('auth/start');
+  const state = new URL(start.url).searchParams.get('state');
+  const denied = await fetch(origin + '/oauth/callback?state=' + state + '&error=secretValue');
+  assert.equal(denied.status, 400);
+  assert.doesNotMatch(await denied.text(), /secretValue/);
+  await call('auth/poll', { ticket: start.ticket }, 403);
+  const next = await call('auth/start');
+  const originalSet = store.set;
+  store.set = (key, ...args) => {
+    if (key.includes(':approval:')) throw Error('test-storage-error');
+    return originalSet(key, ...args);
+  };
+  const res = await fetch(
+    origin + '/oauth/callback?code=abc&state=' + new URL(next.url).searchParams.get('state'),
+  );
+  assert.equal(res.status, 400);
+  assert.doesNotMatch(await res.text(), /Roblox connected|test-storage-error/);
+});
+
+test('upload sends the exact selected creator and only the intended Roblox credential', async (t) => {
+  const owners = [];
+  const { call } = await helper(t, {
+    request: async (url, init) => {
+      if (url.endsWith('/assets')) {
+        const payload = JSON.parse(init.body.get('request'));
+        assert.equal(payload.assetType, 'Image');
+        assert.equal(payload.displayName, 'Shop - Gem');
+        owners.push(payload.creationContext.creator);
+        assert.deepEqual(
+          init.headers,
+          owners.length === 1 ? { 'x-api-key': 'test-key' } : { Authorization: 'Bearer fake' },
+        );
+        return Response.json({ path: 'operations/operation-1' });
+      }
+      assert.equal(url, 'https://apis.roblox.com/assets/v1/operations/operation-1');
+      return Response.json({ done: true, response: { assetId: '123' } });
+    },
+  });
+  for (const [owner, credentials] of [
+    ['user:22', { 'x-api-key': 'test-key' }],
+    ['group:22', { Authorization: 'Bearer fake' }],
+  ]) {
+    const { operation } = await call('assets/upload', png, 200, {
+      'x-figro-owner': owner,
+      'x-figro-name': 'Shop%20-%20Gem',
+      ...credentials,
+    });
+    assert.equal((await call('assets/status', { operation }, 200, credentials)).assetId, '123');
+  }
+  assert.deepEqual(owners, [{ userId: '22' }, { groupId: '22' }]);
+  await call('assets/upload', png, 400, { 'x-api-key': 'dummy', 'x-figro-owner': 'group:0' });
+  await call('assets/status', { operation: 'invalid' }, 400, { 'x-api-key': 'dummy' });
+});
+
+test('API failures are actionable without echoing an upstream payload', async (t) => {
+  let status = 401;
+  const { call } = await helper(t, { request: async () => new Response('secret-value', { status }) });
+  for (status of [401, 403, 429, 500]) {
+    const result = await call(
+      'assets/status',
+      { operation: 'operations/op' },
+      status === 500 ? 502 : status,
+      { 'x-api-key': 'secret-value' },
+    );
+    assert(!result.error.includes('secret-value'));
+  }
+});
+
+test('shared store uses atomic take and conditional writes', async () => {
+  const sent = [];
+  const store = redisStore(
+    { UPSTASH_REDIS_REST_URL: 'https://example.invalid', UPSTASH_REDIS_REST_TOKEN: 'secret' },
+    async (_, req) => {
+      const args = JSON.parse(req.body);
+      sent.push(args);
+      return Response.json({ result: args[0] === 'GETDEL' ? '{"ok":true}' : 'OK' });
+    },
+  );
+  assert(await store.set('k', { ok: true }, 30, true));
+  assert.deepEqual(await store.take('k'), { ok: true });
+  assert.deepEqual(sent, [
+    ['SET', 'k', '{"ok":true}', 'EX', 30, 'NX'],
+    ['GETDEL', 'k'],
+  ]);
+});
