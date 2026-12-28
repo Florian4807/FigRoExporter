@@ -109,54 +109,62 @@ function pack() {
     spark(47, 93, 22, 'FFB7E6'),
   ];
 }
+function fitArt(node) {
+  const scaled = { ...node, children: node.children.map(fitArt) };
+  for (const key of ['x', 'y', 'width', 'height', 'fontSize', 'cornerRadius']) {
+    if (node[key]) scaled[key] = Math.round(node[key] * 0.8 * 10) / 10;
+  }
+  return scaled;
+}
 function card(x, name, rarity, cost, background, accent, art) {
-  return rect(name, x, 117, 220, 310, '302955', 20, [
-    rect('Illustration', 10, 10, 200, 151, background, 14, [
-      spot('Halo', 37, 12, 126, background[0]),
-      spark(20, 24, 14, 'FFFFFF'),
-      spot('Light', 172, 81, 6, 'FFFFFF'),
-      spot('Light', 42, 115, 5, 'FFFFFF'),
-      spark(162, 39, 16, 'FFFFFF'),
-      ...art,
+  // Room on both sides for the larger touch controls on compact tablets.
+  return rect(name, x, 117, 152, 310, '302955', 20, [
+    rect('Illustration', 8, 8, 136, 148, background, 14, [
+      spot('Halo', 10, 16, 116, background[0]),
+      spark(11, 18, 12, 'FFFFFF'),
+      spot('Light', 122, 83, 5, 'FFFFFF'),
+      spot('Light', 11, 113, 5, 'FFFFFF'),
+      spark(111, 31, 14, 'FFFFFF'),
+      ...art.map(fitArt).map((node) => ({ ...node, x: node.x - 12, y: node.y + 12 })),
     ]),
-    label('Category', rarity, 16, 176, 188, 14, 11, accent),
-    label('Item name', name, 10, 196, 200, 28, 22),
+    label('Category', rarity, 6, 170, 140, 18, 14, accent),
+    label('Item name', name, 4, 190, 144, 28, 20),
     rect(
       'Buy',
-      14,
-      244,
-      192,
-      50,
+      31,
+      232,
+      90,
+      60,
       accent,
-      13,
-      [label('Price', cost, 26, 12, 140, 26, 20, '211A3A')],
+      20,
+      [label('Price', cost, 7, 15, 76, 30, 22, '211A3A')],
       'TextButton',
     ),
   ]);
 }
 function shop(revision) {
   return rect('Item shop', 0, 0, 760, 456, ['241F47', '17152E'], 28, [
-    label('Title', 'Item shop', 34, 27, 400, 43, 35, 'FFFFFF', 'LEFT'),
+    label('Title', 'Item shop', 142, 27, 302, 43, 35, 'FFFFFF', 'LEFT'),
     label(
       'Caption',
       revision ? 'A new drop just landed!' : 'Fresh picks for your next run',
-      36,
+      144,
       74,
-      480,
-      21,
-      16,
+      300,
+      23,
+      18,
       'BFB9E0',
       'LEFT',
       'Medium',
     ),
-    rect('Balance', 566, 36, 156, 48, '3E3765', 24, [
+    rect('Balance', 462, 36, 156, 48, '3E3765', 24, [
       spot('Token', 12, 8, 32, ['FFF3A1', 'FFAC18']),
       label('Star', '★', 16, 10, 24, 26, 18, 'C07407'),
       label('Amount', '2,450', 55, 10, 85, 28, 22, 'FFEA9C', 'LEFT'),
     ]),
-    card(32, 'Gold pack', 'CURRENCY', '250', ['87552F', '553651'], 'FFDA66', coins()),
+    card(142, 'Gold pack', 'CURRENCY', '250', ['87552F', '553651'], 'FFDA66', coins()),
     card(
-      270,
+      304,
       'Speed tonic',
       'POWER-UP',
       revision ? '325' : '400',
@@ -164,7 +172,13 @@ function shop(revision) {
       revision ? '9DD2FF' : '6CEEDB',
       bottle('72FCE0', '18AECD'),
     ),
-    card(508, 'Mystery box', 'LIMITED', '750', ['954EAD', '543778'], 'F2A7FA', pack()),
+    card(466, 'Mystery box', 'LIMITED', '750', ['954EAD', '543778'], 'F2A7FA', pack()),
+    spark(63, 172, 24, '605883'),
+    spark(94, 149, 12, '8C7BB2'),
+    spot('Stardust', 55, 216, 6, '8471AD'),
+    spark(675, 210, 26, '63527D'),
+    spark(650, 247, 12, '9477B9'),
+    spot('Stardust', 709, 197, 6, '947FB7'),
   ]);
 }
 function quests() {
@@ -174,23 +188,23 @@ function quests() {
     ['Find 4 hidden keys', 1, 4, 'CCACFF'],
   ];
   return rect('Daily quests', 0, 0, 760, 456, ['192F45', '131C33'], 28, [
-    label('Title', 'Daily quests', 36, 26, 404, 46, 36, 'FFFFFF', 'LEFT'),
-    label('Reset', 'Resets in  08h 24m', 446, 38, 276, 26, 17, 'AED3E1', 'RIGHT', 'Medium'),
+    label('Title', 'Daily quests', 114, 26, 296, 46, 36, 'FFFFFF', 'LEFT'),
+    label('Reset', 'Resets in  08h 24m', 428, 38, 210, 26, 17, 'AED3E1', 'RIGHT', 'Medium'),
     ...rows.map(([title, n, total, color], i) =>
-      rect('Quest ' + (i + 1), 32, 95 + i * 112, 696, 100, '253A56', 18, [
-        spot('Badge', 18, 17, 66, color),
-        label('Number', '0' + (i + 1), 27, 32, 48, 36, 24, '1D2440'),
-        label('Task', title, 108, 16, 364, 31, 22, 'FFFFFF', 'LEFT'),
-        rect('Track', 110, 60, 302, 12, '18283E', 6, [
-          rect('Progress', 0, 0, (302 * n) / total, 12, color, 6),
+      rect('Quest ' + (i + 1), 110, 95 + i * 112, 540, 100, '253A56', 18, [
+        spot('Badge', 64, 21, 58, color),
+        label('Number', '0' + (i + 1), 69, 32, 48, 36, 22, '1D2440'),
+        label('Task', title, 138, 16, 214, 31, 20, 'FFFFFF', 'LEFT'),
+        rect('Track', 140, 60, 130, 12, '18283E', 6, [
+          rect('Progress', 0, 0, (130 * n) / total, 12, color, 6),
         ]),
-        label('Count', n + ' / ' + total, 426, 54, 82, 23, 16, color, 'LEFT'),
+        label('Count', n + ' / ' + total, 280, 54, 72, 23, 16, color, 'LEFT'),
         rect(
           'Reward',
-          532,
-          25,
-          144,
-          50,
+          358,
+          20,
+          130,
+          60,
           n === total ? color : '304967',
           14,
           [
@@ -198,8 +212,8 @@ function quests() {
               'Action',
               n === total ? 'Claim' : 'In progress',
               10,
-              12,
-              124,
+              17,
+              110,
               26,
               18,
               n === total ? '19283B' : 'BACDE8',

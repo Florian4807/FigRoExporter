@@ -12,11 +12,19 @@ The source is the Figma document ID and root layer ID. Each generated object has
 
 ## Second import
 
-Edit the original frame, export again and review **Changes** and **Kept**. Choose **Update**. The importer recomputes its plan just before applying it. If the review changed, check the new list before confirming. Studio Undo covers the import as one recording.
+Edit the original frame and export it again. Check the destination, then review the three lists.
+
+- **New** lists objects to add. New branches are added as a unit. Go back and edit your Figma export if you do not want them.
+- **Changes** shows the current Studio value and the proposed Figma value. In a narrow window the tab reads **Edits**. Choose **Skip** to defer a property, or **Include** to bring it back. **Skip all** and **Select all** cover every page of changes. Text and its rich-text mode stay together.
+- **Kept** shows Studio edits, protected properties and removed layers. These entries are read-only.
+
+Apply the selected changes. Skipping a property leaves its previous import history intact. It will be offered again if the same change is still applicable next time. **Sync import history** can appear when values already match or older history needs upgrading. This only refreshes the link metadata.
+
+FigRo checks the linked objects, values and locks again just before applying. If the place changed, it refreshes the review and waits for you to confirm again. Studio Undo covers a completed import in one recording.
 
 | Situation | Result |
 | --- | --- |
-| Figma changes a property untouched in Studio | The existing instance receives the new value. |
+| Figma changes a property untouched in Studio | The existing instance receives the new value if selected. |
 | A developer changes the same property in Studio | The Studio value stays. The property appears under Kept. |
 | A designer changes an existing layer name | The linked instance retains its Studio name so code can keep finding it. Set a Studio name before first import. |
 | A new layer has a unique ID | FigRo adds the branch unless its name conflicts with a local child, a sibling kept after removal from Figma, or a sibling whose Studio name differs from the design. |
@@ -42,6 +50,6 @@ For older screens without source IDs or history, rename or archive the original 
 
 ## Example
 
-In Studio, start with the built-in Item shop. Under Speed tonic, rename Buy to PurchaseTonic and attach a LocalScript. Change Caption in Studio. Open Item shop · second import and review the plan. The price should go from 400 to 325, the button color should change, and the edited caption, script and name should remain. Repeat the import to confirm that it is up to date.
+In Studio, start with the built-in Item shop. Under Speed tonic, rename Buy to PurchaseTonic and attach a LocalScript. Change Caption in Studio. Choose **Try second import**. Skip the price and apply the two color changes. The edited caption, script and name should remain. Choose **Review again**, apply the price change from 400 to 325 and review once more to verify there are no changes left.
 
 The built-in samples and the supplied example JSON files share IDs. A new sample created in Figma has its own IDs. Use a separate place or rename the earlier screen when switching sources.

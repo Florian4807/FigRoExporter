@@ -109,7 +109,13 @@ end, function(layout)
             extra.Parent = cards[1]
             print("REORDER")
         else
-            assert(review.added == 0 and table.find(review.notes, "Absent in Figma, kept Card0"))
+            local keptCard = false
+            for _, note in ipairs(review.notes) do
+                if note.reason == "Absent in Figma" and note.path == "Inventory / Card0" then
+                    keptCard = true
+                end
+            end
+            assert(review.added == 0 and keptCard)
             apply(review)
             local inventory = starter.Inventory.Inventory
             local cardCount = 0

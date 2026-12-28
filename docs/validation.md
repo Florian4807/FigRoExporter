@@ -44,6 +44,16 @@ Used the development manifest in Figma desktop, a local copy of that Studio impo
 
 The 2.0 shop fit the desktop, phone and tablet viewports without clipped text. The default jump control overlapped the rightmost purchase button on small phones and tablets. This was a layout issue in the sample. The test did not use real purchases, upload any Roblox assets or publish a place. Upload tests used simulated upstream responses.
 
+### Studio review and touch layouts on 28 December 2026
+
+Tested the FigRo 2.1 release candidate with local copies of the sample projects. Changing Caption while the review was open stopped the first confirmation without writing to the shop. The refreshed review kept the local caption and the skipped price. Applying the two selected colors left the price and its history at 400. The next review offered the single remaining change to 325. Studio Undo and Redo restored all three properties together on a full revision.
+
+The review remained usable at a floating content width of 176 px. Below 166 px the dock asks for more space. Scrolling and resizing preserved which changes were skipped.
+
+The release candidate importer with SHA-256 `a4c5e18fcabaf1a915668dbdc3e21f74bf407079509cc89a9a2706ab544d13d1` opened the generated Item shop with zero writes. The Studio file picker opened the second layout, which offered four changes and applied them after confirmation. The paste field rejected incomplete JSON, then accepted the original 30,836-byte layout and showed all four reverse changes before applying them. The next review showed zero writes.
+
+Both samples passed 30 landscape presets in Studio Play mode. [Measurements and tablet screenshot](device-checks.md) include the actual viewport after device insets. These are simulator checks using the default controls. Verify custom controls and interactions on your target devices.
+
 ## Before public release
 
 Use private development files, an isolated Studio test place and authorized test accounts. Record the exact build and any issues. Keep credentials, pairing codes and design contents out of public test reports.

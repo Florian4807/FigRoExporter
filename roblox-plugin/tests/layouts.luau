@@ -26,10 +26,10 @@ env.HttpService = {
         return serde.decode("json", value)
     end,
 }
-local plan, commit, match, same, snapshot = luau.load(
+local plan, commit, match, same, snapshot, value, countSelected, confirm, summary = luau.load(
     "local positionMode\n"
         .. source:sub(start, stop - 1)
-        .. "\nreturn planImport,commitChanges,matchSelected,sameReview,snapshot",
+        .. "\nreturn planImport,commitChanges,matchSelected,sameReview,snapshot,reviewValue,selectedCount,confirmationLabel,importSummary",
     { environment = env, injectGlobals = true }
 )()
 local function fixture(name)
@@ -39,16 +39,60 @@ local first = fixture("Item shop")
 local revision = fixture("Item shop v2")
 local a = plan(first)
 assert(#a.additions == a.added and a.added > 100)
+assert(same(a, plan(first)))
+local different = fixture("Item shop")
+different.root.children[2].characters = "Unreviewed"
+assert(not same(a, plan(different)))
 commit(a)
 local root = starter["Item shop"]["Item shop"]
 assert(root.BackgroundTransparency == 0 and root:FindFirstChildWhichIsA("UIGradient"))
+assert(root["Gold pack"].Illustration.Star.TextSize == 34)
+for _, layer in ipairs(root:GetDescendants()) do
+    if layer:IsA("TextLabel") then
+        assert(layer.TextSize % 1 == 0 and layer.TextSize >= 1 and layer.TextSize <= 100)
+    end
+end
 assert(root["Gold pack"].Buy:IsA("TextButton") and root["Gold pack"].Buy.Text == "")
 local nextPlan = plan(revision)
+assert(same(nextPlan, plan(revision)))
+local priceLabel = root["Speed tonic"].Buy.Price
+local priceRow
+for _, row in ipairs(nextPlan.updates) do
+    if row.path == "Item shop / Speed tonic / Buy / Price" then
+        priceRow = row
+    end
+end
+assert(priceRow and priceRow.field == "Text" and priceRow.before == "400" and priceRow.after == "325")
+local custom = plan(revision, { [priceRow.key] = true })
+assert(same(nextPlan, custom) and custom.edited == 3 and custom.skipped == 1)
+assert(value(roblox.Color3.fromRGB(108, 238, 219)) == "#6CEEDB")
+assert(value(roblox.UDim2.new(0.5, 0, 0, 8)) == "50%, 8 px")
+assert(value("") == "(empty)" and value(false) == "Off")
+assert(value("a\nb"):find("a\\nb", 1, true))
+assert(value(root.UIGradient.Color):find("#241F47", 1, true))
+assert(countSelected(nextPlan, { [priceRow.key] = true }) == 3)
+assert(confirm(custom, 3) == "Apply 3 changes" and confirm(custom, 1) == "Apply 1 change")
+assert(confirm(custom, 0) == "Skip this update")
+assert(summary(custom) == "3 changes applied  ·  1 skipped")
+local copy = priceLabel:Clone()
+local parent = priceLabel.Parent
+priceLabel.Parent, copy.Parent = nil, parent
+assert(not same(nextPlan, plan(revision)), "Swapping an identical-looking object must invalidate approval")
+copy:Destroy()
+priceLabel.Parent = parent
+priceLabel:SetAttribute("FigRoLocked", true)
+assert(not same(nextPlan, plan(revision)))
+priceLabel:SetAttribute("FigRoLocked", nil)
 assert(same(nextPlan, plan(revision)))
 root.Caption.Text = "Local caption"
 local changed = plan(revision)
 assert(not same(nextPlan, changed))
 assert(#changed.notes == 1 and #changed.updates == changed.edited)
+assert(changed.notes[1].before == "Local caption" and changed.notes[1].after == "A new drop just landed!")
+root.Caption.Text = "Different caption"
+assert(not same(changed, plan(revision)), "Kept values can change even if paths and counts stay identical")
+root.Caption.Text = "Local caption"
+print("Review compares values, locks and linked instances independently of selections")
 commit(changed)
 assert(#plan(revision).changes == 0 and root.Caption.Text == "Local caption")
 assert(root["Speed tonic"].Buy.Price.Text == "325")

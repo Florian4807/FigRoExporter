@@ -181,7 +181,13 @@ assert(restored.Shop.BuyButton:FindFirstChildWhichIsA("LocalScript"))
 restored.Shop.New:Destroy()
 local withoutNew = plan(data)
 assert(#withoutNew.changes == 0)
-assert(table.find(withoutNew.notes, "Kept local removal of New"))
+local removedNew = false
+for _, note in ipairs(withoutNew.notes) do
+    if note.reason == "Removed in Studio" and note.path == "Shop / New" then
+        removedNew = true
+    end
+end
+assert(removedNew)
 table.remove(root.children)
 table.insert(buy.children, new)
 blocked("removed in Studio")
@@ -194,3 +200,47 @@ assert(not restored.Shop:FindFirstChild("Wrapper"))
 root.children[#root.children] = new
 assert(#plan(data).changes == 0)
 print("Serialized model reload and local subtree removal passed")
+
+-- A deferred field must not move its baseline even when another edit to
+-- the same instance is committed in the same recording.
+local liveButton = restored.Shop.BuyButton
+local originalBaseline = serde.decode("json", liveButton:GetAttribute("FigRoBase"))
+buy.characters, buy.fontSize = "Later", 22
+local offer = plan(data)
+local skip = {}
+for _, row in ipairs(offer.updates) do
+    skip[row.key] = true
+end
+local count = history.count
+local deferred = plan(data, skip)
+assert(deferred.skipped == 2 and #deferred.changes == 0 and deferred.edited == 0)
+apply(deferred)
+assert(history.count == count)
+for _, row in ipairs(offer.updates) do
+    if row.field == "TextSize" then
+        skip[row.key] = nil
+    end
+end
+local partial = plan(data, skip)
+assert(partial.edited == 1 and partial.skipped == 1)
+apply(partial)
+assert(history.count == count + 1 and liveButton.TextSize == 22 and liveButton.Text == "Fresh after reload")
+local after = serde.decode("json", liveButton:GetAttribute("FigRoBase"))
+assert(after.Text == originalBaseline.Text and after.TextSize ~= originalBaseline.TextSize)
+local again = plan(data)
+assert(again.edited == 1 and again.updates[1].field == "Text")
+assert(again.updates[1].before == "Fresh after reload" and again.updates[1].after == "Later")
+apply(again)
+assert(liveButton.Text == "Later" and #plan(data).changes == 0)
+print("Partial imports preserve deferred history and skipping everything creates no recording")
+
+buy.richText = "<b>Today</b>"
+local formatted = plan(data)
+assert(formatted.edited == 2 and formatted.updates[1].key == formatted.updates[2].key)
+assert(#plan(data, { [formatted.updates[1].key] = true }).changes == 0)
+liveButton.Text = "Local plain text"
+assert(#plan(data).changes == 0 and not liveButton.RichText)
+liveButton.Text = "Later"
+apply(plan(data))
+assert(liveButton.RichText and liveButton.Text == buy.richText)
+print("Text and markup mode stay together across local edits, deferral and approval")

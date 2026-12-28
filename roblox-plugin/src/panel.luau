@@ -96,6 +96,15 @@ end
 
 local function makePanel(host, light, active)
     local colors = palette(light)
+    -- A floating widget can shrink below the minimum requested from Studio.
+    local function layoutMode()
+        local size = host.AbsoluteSize
+        if size.X < 166 or size.Y < 228 then
+            return "tiny"
+        end
+        return if size.X < 298 then "compact" else "regular"
+    end
+    local mode, compact
     local page, draft, pairMode, pairText, busy = "home", "", "idle", "", false
     local pending, queued, applied, statusText, statusTone
     local expanded, detailPage = "updates", 1
@@ -157,7 +166,8 @@ local function makePanel(host, light, active)
                 elseif style == "accent" then colors.accent
                 else colors.text,
             BackgroundTransparency = if disabled then 0.6 else 0,
-            TextSize = 14,
+            TextSize = if compact then 13 else 14,
+            TextWrapped = compact,
             Font = Enum.Font.BuilderSansMedium,
             BorderSizePixel = 0,
             TextTruncate = Enum.TextTruncate.AtEnd,
@@ -167,7 +177,7 @@ local function makePanel(host, light, active)
             Selectable = not disabled,
         })
         corners(obj, 7)
-        padding(obj, 7, 0)
+        padding(obj, if compact then 3 else 7, 0)
         if not disabled then
             obj.MouseButton1Click:Connect(function()
                 if not busy then
@@ -253,13 +263,13 @@ local function makePanel(host, light, active)
         review(draft, "Clipboard")
     end
 
-    local function examples()
-        local function sample(name)
-            return function()
-                samples = samples or HttpService:JSONDecode(SAMPLE_LAYOUTS)
-                review(samples[name], "Sample")
-            end
+    local function sample(name)
+        return function()
+            samples = samples or HttpService:JSONDecode(SAMPLE_LAYOUTS)
+            review(samples[name], "Sample")
         end
+    end
+    local function examples()
         local box = card(body, "Examples")
         caption(box, "Title", "Try a sample", 15, colors.text, true)
         local line = row(box, "Choices")
@@ -372,31 +382,170 @@ local function makePanel(host, light, active)
         end
     end
 
-    local function details(plan)
+    local function swatch(parent, name, value, x)
+        local chip = frame(parent, name, 14, value)
+        chip.Size = UDim2.fromOffset(14, 14)
+        chip.Position = UDim2.fromOffset(x, 4)
+        corners(chip, 4)
+        local hex = caption(parent, name .. "Hex", reviewValue(value), 14, colors.text, false, 22)
+        hex.Position = UDim2.fromOffset(x + 20, 0)
+        hex.Size = UDim2.fromOffset(78, 22)
+    end
+
+    local function compareValues(parent, item, included, index)
+        local before, after = reviewValue(item.before), reviewValue(item.after)
+        if
+            not compact
+            and not item.reason
+            and typeof(item.before) == "Color3"
+            and typeof(item.after) == "Color3"
+        then
+            local line = frame(parent, "Swatches", 22)
+            swatch(line, "Before", item.before, 0)
+            local arrow = caption(line, "Arrow", "→", 16, colors.dim, false, 22)
+            arrow.Size = UDim2.fromOffset(22, 22)
+            arrow.Position = UDim2.fromOffset(92, 0)
+            swatch(line, "After", item.after, 121)
+        elseif not item.reason and #before + #after <= 32 then
+            caption(
+                parent,
+                "Diff",
+                before .. "  →  " .. after,
+                16,
+                if included then colors.mint else colors.dim,
+                true
+            )
+        else
+            local limit = 110
+            local full = pending.expanded[item.key]
+            local function value(name, label, text, tint)
+                caption(parent, name, label .. "    " .. (if full then text else short(text, limit)), 14, tint)
+            end
+            value("Before", "Studio", before, if item.reason then colors.text else colors.dim)
+            value("After", "Figma", after, if included then colors.mint else colors.dim)
+            if short(before, limit) ~= before or short(after, limit) ~= after then
+                button(
+                    parent,
+                    "Expand" .. index,
+                    if full then "Collapse values" else "Show full values",
+                    function()
+                        pending.expanded[item.key] = not full
+                        render(true)
+                    end,
+                    "accent"
+                )
+            end
+        end
+    end
+
+    local function propertyRow(parent, item, index)
+        local included = not item.reason and not pending.skipped[item.key]
+        local tile = frame(parent, "Detail" .. index, nil, colors.surface)
+        corners(tile, 9)
+        padding(tile, 12, 10)
+        flow(tile, 3)
+        local head = frame(tile, "Property", 28)
+        local title = caption(
+            head,
+            "Name",
+            item.field or item.reason,
+            15,
+            if item.field then colors.text else colors.amber,
+            true,
+            28
+        )
+        if not item.reason then
+            local option = button(
+                if compact then tile else head,
+                "Toggle" .. index,
+                if included then "Skip" else "Include",
+                function()
+                    pending.skipped[item.key] = if included then true else nil
+                    render(true)
+                end,
+                if included then "normal" else "accent",
+                if compact then UDim2.new(1, 0, 0, 28) else UDim2.fromOffset(76, 28)
+            )
+            if compact then
+                option.LayoutOrder = 100000
+            else
+                title.Size = UDim2.new(1, -82, 0, 28)
+                option.Position = UDim2.new(1, -76, 0, 0)
+            end
+        elseif item.field and compact then
+            caption(tile, "Reason", item.reason, 13, colors.amber, true)
+        elseif item.field then
+            title.Size = UDim2.new(1, -100, 0, 28)
+            local reason = caption(head, "Reason", item.reason, 13, colors.amber, true, 28)
+            reason.Size = UDim2.fromOffset(98, 28)
+            reason.Position = UDim2.new(1, -98, 0, 0)
+            reason.TextXAlignment = Enum.TextXAlignment.Right
+        end
+        caption(tile, "Path", item.path, 13, colors.dim)
+        if item.field then
+            compareValues(tile, item, included, index)
+        end
+    end
+
+    local function choices(plan, selected)
+        local line = frame(body, "Selection", 30)
+        local label = if compact
+            then selected .. " / " .. #plan.updates
+            else selected .. " of " .. #plan.updates .. " selected"
+        local width = if compact then 68 else 96
+        local count = caption(line, "Count", label, 14, colors.text, true, 30)
+        count.Size = UDim2.new(1, -width - 8, 0, 30)
+        local all = selected == #plan.updates
+        local toggleAll = button(line, "ToggleAll", if all then "Skip all" else "Select all", function()
+            table.clear(pending.skipped)
+            if all then
+                for _, item in ipairs(plan.updates) do
+                    pending.skipped[item.key] = true
+                end
+            end
+            render(true)
+        end, "accent", UDim2.fromOffset(width, 30))
+        toggleAll.Position = UDim2.new(1, -width, 0, 0)
+    end
+
+    local function details(plan, selected)
         local counts = frame(body, "Sections", 36)
         flow(counts, 6, true)
         for _, entry in ipairs({ { "additions", "New" }, { "updates", "Changes" }, { "notes", "Kept" } }) do
             local key, name = entry[1], entry[2]
-            button(counts, key, name .. " " .. #plan[key], function()
+            if compact and key == "updates" then
+                name = "Edits"
+            end
+            button(counts, key, name .. (if compact then "\n" else " ") .. #plan[key], function()
                 expanded = key
                 detailPage = 1
                 render()
             end, if key == expanded then "primary" else "normal", UDim2.new(1 / 3, -4, 0, 36))
         end
         local list = plan[expanded]
-        local box = card(body, "ChangeList")
-        local headers = { additions = "New objects", updates = "Properties to update", notes = "Kept in Studio" }
-        caption(box, "Title", headers[expanded], 15, colors.text, true)
         if #list == 0 then
-            caption(box, "Empty", "No items in this section.", 13, colors.dim)
+            local empty = {
+                additions = "No new objects.",
+                updates = "No property changes.",
+                notes = "No local edits to keep.",
+            }
+            caption(body, "Empty", empty[expanded], 14, colors.dim)
+            return
         end
-        local pageSize = 12
+        if expanded == "updates" then
+            choices(plan, selected)
+        elseif expanded == "notes" then
+            caption(body, "Kept", "These stay as they are in Studio.", 14, colors.amber, true)
+        else
+            caption(body, "New", "These objects will be added together.", 14, colors.text, true)
+        end
+        local pageSize = if expanded == "additions" then 24 else 8
         local pages = math.ceil(#list / pageSize)
         local first = (detailPage - 1) * pageSize + 1
         if pages > 1 then
-            local line = row(box, "Pages")
+            local line = row(body, "Pages")
             local third = UDim2.new(1 / 3, -6, 0, 36)
-            button(line, "Previous", "Previous", function()
+            button(line, "Previous", if compact then "Prev" else "Previous", function()
                 detailPage -= 1
                 render()
             end, "normal", third, detailPage <= 1)
@@ -408,8 +557,13 @@ local function makePanel(host, light, active)
                 render()
             end, "normal", third, detailPage >= pages)
         end
+        local box = if expanded == "additions" then card(body, "ChangeList") else body
         for i = first, math.min(#list, first + pageSize - 1) do
-            caption(box, "Detail" .. i, list[i], 13, if expanded == "notes" then colors.amber else colors.dim)
+            if expanded == "additions" then
+                caption(box, "Detail" .. i, list[i], 13, colors.dim)
+            else
+                propertyRow(box, list[i], i)
+            end
         end
     end
 
@@ -417,27 +571,36 @@ local function makePanel(host, light, active)
         local plan = pending.plan
         local name = (plan.target or plan.staged).Name
         notice(body)
-        local box = card(body, "Destination")
-        caption(box, "Action", if plan.target then "UPDATE SCREEN" else "NEW SCREEN", 12, colors.accent, true)
+        local selected = selectedCount(plan, pending.skipped)
+        local box = frame(body, "Destination")
+        flow(box, 4)
         caption(box, "Screen", name, 21, colors.text, true)
-        caption(box, "Path", pending.from .. "  /  StarterGui  /  " .. name, 13, colors.dim)
-        if plan.target then
+        local action = if plan.target then "Update in StarterGui" else "Create in StarterGui"
+        caption(box, "Path", pending.from .. "  /  " .. action, 13, colors.dim)
+        if selected == 0 and plan.historyOnly > 0 and plan.added == 0 then
             caption(
                 box,
-                "Summary",
-                "Local scripts stay attached. Review changed and protected properties below.",
+                "Sync",
+                "Only the import history needs updating. Visible properties stay as they are.",
                 13,
                 colors.dim
             )
         end
-        details(plan)
+        details(plan, selected)
         local line = row(foot, "Actions")
-        button(line, "Back", "Back", reset, "normal", UDim2.new(0, 76, 0, 36))
-        local label = (if plan.target then "Update " else "Create ") .. name
-        if #plan.changes == 0 then
-            label = "Done"
+        local width = if compact then 46 else 76
+        local label = confirmationLabel(plan, selected)
+        if compact then
+            if not plan.target then
+                label = "Create"
+            elseif plan.added + selected > 0 then
+                label = "Apply " .. (plan.added + selected)
+            elseif plan.historyOnly > 0 then
+                label = "Sync history"
+            end
         end
-        button(line, "Apply", label, apply, "primary", UDim2.new(1, -84, 0, 36))
+        button(line, "Back", "Back", reset, "normal", UDim2.new(0, width, 0, 36))
+        button(line, "Apply", label, apply, "primary", UDim2.new(1, -width - 8, 0, 36))
     end
 
     local function success()
@@ -448,6 +611,15 @@ local function makePanel(host, light, active)
         if applied.changed then
             caption(box, "Undo", "Use Studio Undo to revert this import in one step.", 13, colors.dim)
         end
+        if applied.skipped > 0 then
+            caption(
+                box,
+                "Skipped",
+                "Skipped changes will be offered again the next time you import this design.",
+                13,
+                colors.dim
+            )
+        end
         button(box, "Select", "Select in Explorer", function()
             if applied.target.Parent == StarterGui then
                 Selection:Set({ applied.target })
@@ -457,13 +629,22 @@ local function makePanel(host, light, active)
             end
         end)
         notice(body)
-        if applied.from == "Sample" and applied.name == "Item shop" then
+        if applied.sample then
             caption(
                 body,
                 "NextStep",
-                "Try a revision. Rename a Buy button, then open Item shop · second import. The price and color change while your name stays in Studio.",
+                if applied.sample == "Item shop"
+                    then "Try renaming Buy under Speed tonic in Explorer. Then review a lower price and new colors. Your name stays in Studio."
+                    else "Review the same revision again to see what remains. Approved changes will not be repeated.",
                 14,
                 colors.dim
+            )
+            button(
+                body,
+                "ReviewRevision",
+                if applied.sample == "Item shop" then "Try second import" else "Review again",
+                sample("Item shop v2"),
+                "accent"
             )
         end
         button(foot, "NextImport", "Import another screen", reset, "primary")
@@ -496,7 +677,7 @@ local function makePanel(host, light, active)
         caption(
             box,
             "Step4",
-            "4   Send the same frame again to update the original screen. Review local edits under Kept.",
+            "4   Send the same frame again. Skip any property you want to revisit later. Text and its markup mode stay together. Local edits under Kept stay in Studio.",
             14,
             colors.dim
         )
@@ -523,12 +704,20 @@ local function makePanel(host, light, active)
 
     render = function(keepScroll)
         local scroll = if keepScroll and body then body.CanvasPosition else Vector2.zero
+        mode = layoutMode()
+        compact = mode == "compact"
         if panel then
             panel:Destroy()
         end
         order, paste, reviewButton = 0, nil, nil
         panel = frame(host, "FigRo", 0, colors.base)
         panel.Size = UDim2.fromScale(1, 1)
+        if mode == "tiny" then
+            body, foot = nil, nil
+            padding(panel, 8, 10)
+            caption(panel, "Resize", "Enlarge FigRo to continue.", 14, colors.text, true)
+            return
+        end
         local head = frame(panel, "Header", 55, colors.surface)
         local mark = frame(head, "Mark", 24)
         mark.Size = UDim2.fromOffset(24, 24)
@@ -543,8 +732,9 @@ local function makePanel(host, light, active)
         title.Size = UDim2.fromOffset(57, 28)
         title.Position = UDim2.fromOffset(46, 13)
         local version = caption(head, "Version", VERSION, 12, colors.dim, false, 24)
-        version.Size = UDim2.fromOffset(50, 24)
+        version.Size = UDim2.new(1, -190, 0, 24)
         version.Position = UDim2.fromOffset(105, 16)
+        version.Visible = not compact
         if page == "home" then
             local help = button(head, "Help", "Guide", showGuide, "normal", UDim2.fromOffset(66, 30))
             help.Position = UDim2.new(1, -81, 0, 12)
@@ -560,11 +750,11 @@ local function makePanel(host, light, active)
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
             ScrollingDirection = Enum.ScrollingDirection.Y,
         })
-        padding(body, 14, 14)
+        padding(body, if compact then 8 else 14, 14)
         flow(body, 12)
         foot = frame(panel, "Footer", 62, colors.surface)
         foot.Position = UDim2.new(0, 0, 1, -62)
-        padding(foot, 14, 13)
+        padding(foot, if compact then 8 else 14, 13)
         if page == "review" then
             reviewPage()
         elseif page == "done" then
@@ -593,6 +783,10 @@ local function makePanel(host, light, active)
         report(nil)
         render()
     end
+    local function firstSection(plan)
+        expanded = if #plan.updates > 0 then "updates" elseif #plan.additions > 0 then "additions" else "notes"
+        detailPage = 1
+    end
     review = function(input, from)
         if busy then
             return
@@ -609,7 +803,7 @@ local function makePanel(host, light, active)
                     "This layout looks incomplete. Choose the downloaded JSON file or copy the full layout again."
                 )
             end
-            return { data = data, plan = planImport(data), from = from }
+            return { data = data, plan = planImport(data), from = from, skipped = {}, expanded = {} }
         end)
         busy = false
         if not ok then
@@ -619,11 +813,7 @@ local function makePanel(host, light, active)
         end
         page, pending = "review", result
         report(nil)
-        expanded = if #pending.plan.updates > 0
-            then "updates"
-            elseif #pending.plan.additions > 0 then "additions"
-            else "notes"
-        detailPage = 1
+        firstSection(pending.plan)
         if #pending.plan.changes == 0 then
             report(
                 if #pending.plan.notes > 0
@@ -662,10 +852,11 @@ local function makePanel(host, light, active)
         end
         busy = true
         local ok, result = pcall(function()
-            local fresh = planImport(pending.data)
+            local fresh = planImport(pending.data, pending.skipped)
             if not sameReview(pending.plan, fresh) then
                 pending.plan = fresh
-                detailPage = 1
+                firstSection(fresh)
+                table.clear(pending.expanded)
                 report("The place changed during review. Check the refreshed list before you apply.", "amber")
                 return
             end
@@ -673,20 +864,21 @@ local function makePanel(host, light, active)
             local changed = #fresh.changes > 0
             local target = fresh.target or fresh.staged
             applied = {
-                title = if not changed
-                    then "Up to date"
+                title = if not changed and fresh.skipped > 0
+                    then "Update skipped"
+                    elseif not changed then "Up to date"
                     elseif fresh.target then "Screen updated"
                     else "Screen created",
                 target = target,
                 name = target.Name,
                 from = pending.from,
+                sample = if pending.from == "Sample" and pending.data == samples["Item shop"]
+                    then "Item shop"
+                    elseif pending.from == "Sample" and pending.data == samples["Item shop v2"] then "Item shop v2"
+                    else nil,
                 changed = changed,
-                summary = string.format(
-                    "%d new objects, %d property updates, %d kept.",
-                    fresh.added,
-                    fresh.edited,
-                    #fresh.notes
-                ),
+                skipped = fresh.skipped,
+                summary = importSummary(fresh),
             }
             if pending.from == "Clipboard" then
                 draft = ""
@@ -719,12 +911,18 @@ local function makePanel(host, light, active)
         return active() and not busy and page == "home" and draft == "" and not queued
     end)
     render()
+    local resize = host:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        if mode ~= layoutMode() then
+            render(true)
+        end
+    end)
     return {
         changeTheme = function(isLight)
             colors = palette(isLight)
             render(true)
         end,
         destroy = function()
+            resize:Disconnect()
             receiver.dispose()
             panel:Destroy()
         end,

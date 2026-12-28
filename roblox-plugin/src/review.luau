@@ -1,0 +1,96 @@
+-- Keep display formatting separate from comparisons and saved FigRoBase values.
+local function reviewValue(value)
+    local kind = typeof(value)
+    if kind == "Color3" then
+        return "#" .. string.upper(canonical(value))
+    elseif kind == "boolean" then
+        return if value then "On" else "Off"
+    elseif kind == "number" then
+        return tostring(math.round(value * 1000000) / 1000000)
+    elseif kind == "UDim" then
+        if value.Scale == 0 then
+            return tostring(value.Offset) .. " px"
+        end
+        local ratio = reviewValue(value.Scale * 100) .. "%"
+        if value.Offset == 0 then
+            return ratio
+        end
+        return ratio .. (if value.Offset < 0 then " − " else " + ") .. math.abs(value.Offset) .. " px"
+    elseif kind == "UDim2" or kind == "Vector2" then
+        return reviewValue(value.X) .. ", " .. reviewValue(value.Y)
+    elseif kind == "EnumItem" then
+        return value.Name
+    elseif kind == "Font" then
+        local family = value.Family:match("([^/]+)%.json$") or value.Family
+        return family
+            .. " "
+            .. value.Weight.Name
+            .. (if value.Style.Name == "Normal" then "" else " " .. value.Style.Name)
+    elseif kind == "ColorSequence" or kind == "NumberSequence" then
+        local points = {}
+        for _, stop in ipairs(value.Keypoints) do
+            table.insert(points, reviewValue(stop.Value) .. " at " .. reviewValue(stop.Time * 100) .. "%")
+        end
+        return table.concat(points, "  /  ")
+    end
+    local text = tostring(value)
+    if text == "" then
+        return "(empty)"
+    end
+    -- Expose whitespace-only edits and line breaks in the review.
+    if text:match("^%s") or text:match("%s$") or text:find("[%c]") then
+        return "“" .. text:gsub("\n", "\\n"):gsub("\r", "\\r"):gsub("\t", "\\t") .. "”"
+    end
+    return text
+end
+
+local function selectedCount(plan, skipped)
+    local count = 0
+    for _, item in ipairs(plan.updates) do
+        if not skipped[item.key] then
+            count += 1
+        end
+    end
+    return count
+end
+
+local function quantity(n, singular)
+    return tostring(n) .. " " .. singular .. (if n == 1 then "" else "s")
+end
+
+local function confirmationLabel(plan, selected)
+    if not plan.target then
+        return "Create " .. plan.staged.Name
+    end
+    if plan.added > 0 then
+        if selected > 0 then
+            return "Add " .. plan.added .. "  ·  Update " .. selected
+        end
+        return "Add " .. quantity(plan.added, "object")
+    elseif selected > 0 then
+        return "Apply " .. quantity(selected, "change")
+    elseif plan.historyOnly > 0 then
+        return "Sync import history"
+    end
+    return if #plan.updates > 0 then "Skip this update" else "Done"
+end
+
+local function importSummary(plan)
+    local parts = {}
+    if plan.added > 0 then
+        table.insert(parts, quantity(plan.added, "new object"))
+    end
+    if plan.edited > 0 then
+        table.insert(parts, quantity(plan.edited, "change") .. " applied")
+    end
+    if #plan.notes > 0 then
+        table.insert(parts, #plan.notes .. " kept")
+    end
+    if plan.skipped > 0 then
+        table.insert(parts, plan.skipped .. " skipped")
+    end
+    if plan.historyOnly > 0 and plan.edited + plan.added == 0 then
+        table.insert(parts, "Import history synced")
+    end
+    return if #parts > 0 then table.concat(parts, "  ·  ") else "No changes needed."
+end

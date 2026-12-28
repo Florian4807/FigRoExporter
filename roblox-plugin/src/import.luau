@@ -390,7 +390,9 @@ local function buildUI(node, parentInstance, parentW, parentH, childIndex)
             obj.Text = node.characters or ""
         end
 
-        obj.TextSize = node.fontSize or 14
+        -- Studio stores integer text sizes, while the offline place builder
+        -- retains fractions. Use the same value for both import histories.
+        obj.TextSize = math.clamp(math.floor(node.fontSize or 14), 1, 100)
         obj.TextScaled = node.textScaled == true
 
         -- Set text color from fills
@@ -834,7 +836,7 @@ end
 -- A generated modifier is identified by its owning layer and role. Studio-only
 -- children have no ID, so they never become part of an update by accident.
 local function indexTree(screen, incoming)
-    local byId, ordered = {}, {}
+    local byId, ordered, observed = {}, {}, {}
     local function visit(obj, parentId)
         local id = obj:GetAttribute("FigRoId")
         if incoming and not id then
@@ -845,12 +847,23 @@ local function indexTree(screen, incoming)
             assert(not byId[id], "Duplicate FigRo layer ID at " .. obj.Name .. ". Resolve the duplicate first.")
             byId[id] = obj
             table.insert(ordered, obj)
+            -- Retain the values seen at review time. Reading a live Instance
+            -- again at confirmation would also see changes made in the meantime.
+            observed[id] = {
+                object = if incoming then nil else obj,
+                parent = if incoming then parentId else obj.Parent,
+                class = obj.ClassName,
+                index = if incoming then #ordered else nil,
+                history = obj:GetAttribute("FigRoBase"),
+                locked = obj:GetAttribute("FigRoLocked"),
+                fields = snapshot(obj),
+            }
         end
         for _, child in ipairs(obj:GetChildren()) do
             visit(child, id)
         end
         if incoming then
-            local base = snapshot(obj)
+            local base = table.clone(observed[id].fields)
             base.format = 2
             -- Remember children separately from the live tree so a locally
             -- deleted control is not resurrected by the next design export.
@@ -862,7 +875,7 @@ local function indexTree(screen, incoming)
         end
     end
     visit(screen)
-    return byId, ordered
+    return byId, ordered, observed
 end
 
 local function findScreen(incoming)
@@ -932,19 +945,29 @@ local function reservedNames(parent, incoming)
     return names
 end
 
-local function planImport(data)
+-- Text and its markup mode must travel together. Keep the two rows visible
+-- so switching RichText can never be hidden inside a text-only approval.
+local function reviewKey(id, field)
+    return id .. "/" .. (if field == "RichText" then "Text" else field)
+end
+
+local function planImport(data, skipped)
     local staged = stage(data)
-    local incoming, ordered = indexTree(staged, true)
+    local incoming, ordered, source = indexTree(staged, true)
     local target = findScreen(staged)
     local plan = {
         staged = staged,
         target = target,
+        source = source,
+        studio = {},
         changes = {},
         notes = {},
         additions = {},
         updates = {},
         added = 0,
         edited = 0,
+        skipped = 0,
+        historyOnly = 0,
     }
     local function change(obj, field, value, attribute)
         table.insert(plan.changes, { obj = obj, field = field, value = value, attribute = attribute })
@@ -961,7 +984,8 @@ local function planImport(data)
         return plan
     end
 
-    local existing, previous = indexTree(target, false)
+    local existing, previous, studio = indexTree(target, false)
+    plan.studio = studio
     assert(existing.screen == target, "Damaged screen metadata. Restore the original FigRo screen.")
     local history, removedFrom = readHistory(previous, existing)
     local omitted, reserved = {}, {}
@@ -977,7 +1001,7 @@ local function planImport(data)
         end
         if not live and (omitted[design.Parent] or removedFrom[id]) then
             omitted[design] = true
-            table.insert(plan.notes, "Kept local removal of " .. design.Name)
+            table.insert(plan.notes, { reason = "Removed in Studio", path = objectPath(design), key = id })
             continue
         end
         if live then
@@ -990,30 +1014,51 @@ local function planImport(data)
                 live.Name .. " moved. Restore its parent or review the hierarchy first."
             )
             local base = history[live]
-            local current, nextValues = snapshot(live), snapshot(design)
+            local current, nextValues = studio[id].fields, source[id].fields
             local dirty = upgradeBaseline(base, live, design, current, nextValues)
+            local changed = false
+            local function localEdit(field)
+                return current[field] ~= base[field] and current[field] ~= nextValues[field]
+            end
+            local keepText = localEdit("Text") or localEdit("RichText")
+            local function detail(field, reason)
+                return {
+                    key = reviewKey(id, field),
+                    path = objectPath(live),
+                    field = field,
+                    before = live[field],
+                    after = design[field],
+                    reason = reason,
+                }
+            end
             for field, requested in pairs(nextValues) do
-                if current[field] ~= base[field] and requested == base[field] then
-                    table.insert(plan.notes, "Local edit  /  " .. objectPath(live) .. "." .. field)
-                elseif requested ~= base[field] then
-                    if current[field] == requested then
+                if current[field] == requested then
+                    if requested ~= base[field] then
                         base[field] = requested
                         dirty = true
-                    elseif
-                        field == "Name"
-                        or current[field] ~= base[field]
-                        or live:GetAttribute("FigRoLocked")
-                    then
-                        local reason = if field == "Name"
-                            then "Studio name"
-                            elseif live:GetAttribute("FigRoLocked") then "Locked"
-                            else "Local edit"
-                        table.insert(plan.notes, reason .. "  /  " .. objectPath(live) .. "." .. field)
+                    end
+                elseif
+                    field == "Name"
+                    or studio[id].locked
+                    or localEdit(field)
+                    or (keepText and (field == "Text" or field == "RichText"))
+                then
+                    local reason = if field == "Name"
+                        then "Studio name"
+                        elseif studio[id].locked then "Protected"
+                        else "Local edit"
+                    table.insert(plan.notes, detail(field, reason))
+                else
+                    local row = detail(field)
+                    table.insert(plan.updates, row)
+                    if skipped and skipped[row.key] then
+                        -- Do not advance the baseline for a deferred change.
+                        -- The next export should offer this property again.
+                        plan.skipped += 1
                     else
                         change(live, field, design[field])
-                        table.insert(plan.updates, objectPath(live) .. "." .. field)
                         base[field] = requested
-                        dirty = true
+                        changed = true
                         plan.edited += 1
                     end
                 end
@@ -1026,6 +1071,9 @@ local function planImport(data)
                 end
             end
             if dirty then
+                plan.historyOnly += 1
+            end
+            if dirty or changed then
                 change(live, "FigRoBase", HttpService:JSONEncode(base), true)
             end
         else
@@ -1051,29 +1099,68 @@ local function planImport(data)
     -- local script, another developer's work or an external reference.
     for _, live in ipairs(previous) do
         if not incoming[live:GetAttribute("FigRoId")] then
-            table.insert(plan.notes, "Absent in Figma, kept " .. live.Name)
+            table.insert(plan.notes, {
+                reason = "Absent in Figma",
+                path = objectPath(live),
+                key = live:GetAttribute("FigRoId"),
+            })
         end
     end
-    table.sort(plan.notes)
-    table.sort(plan.updates)
+    local function compareRows(a, b)
+        if a.path ~= b.path then
+            return a.path < b.path
+        elseif a.field ~= b.field then
+            return (a.field or "") < (b.field or "")
+        end
+        return a.key < b.key
+    end
+    table.sort(plan.notes, compareRows)
+    table.sort(plan.updates, compareRows)
     return plan
 end
 
-local function sameReview(a, b)
-    if a.target ~= b.target or #a.changes ~= #b.changes then
-        return false
-    end
-    for _, key in ipairs({ "additions", "updates", "notes" }) do
-        if #a[key] ~= #b[key] then
+local function sameFields(a, b)
+    for key, value in pairs(a) do
+        if b[key] ~= value then
             return false
         end
-        for i, text in ipairs(a[key]) do
-            if b[key][i] ~= text then
-                return false
-            end
+    end
+    for key in pairs(b) do
+        if a[key] == nil then
+            return false
         end
     end
     return true
+end
+
+local function sameTree(a, b)
+    for id, old in pairs(a) do
+        local new = b[id]
+        if
+            not new
+            or new.object ~= old.object
+            or new.parent ~= old.parent
+            or new.class ~= old.class
+            or new.index ~= old.index
+            or new.history ~= old.history
+            or new.locked ~= old.locked
+            or not sameFields(old.fields, new.fields)
+        then
+            return false
+        end
+    end
+    for id in pairs(b) do
+        if not a[id] then
+            return false
+        end
+    end
+    return true
+end
+
+-- Selections can change the write count. Compare the inputs, including the
+-- actual linked objects, before allowing any subset of the reviewed writes.
+local function sameReview(a, b)
+    return a.target == b.target and sameTree(a.source, b.source) and sameTree(a.studio, b.studio)
 end
 
 local function commitChanges(plan)
