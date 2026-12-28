@@ -273,12 +273,16 @@
         footer {
           padding-inline: 20px;
         }
+        header {
+          height: auto;
+          padding-block: 18px;
+          row-gap: 12px;
+        }
         nav {
-          gap: 12px;
+          gap: 10px 14px;
         }
-        nav a:last-child {
-          display: none;
-        }
+        nav,
+        header,
         footer {
           flex-wrap: wrap;
         }
@@ -294,7 +298,10 @@
           <path fill="#6DEECD" d="M5 21h8l-8 9z" /></svg
         >FigRo <small>{{version}}</small>
       </div>
-      <nav><a href="#install">Setup</a><a href="#try">First import</a><a href="#transfer">Pairing</a></nav>
+      <nav>
+        <a href="#install">Setup</a><a href="#try">First import</a><a href="#preview">Preview</a
+        ><a href="#transfer">Pairing</a>
+      </nav>
     </header>
     <main>
       <div class="hero">
@@ -467,6 +474,45 @@
                 alt="Open a Studio conflict review showing the two captions and the selected Keep Studio option"
             /></a>
             <figcaption>Keep the welcome message and apply three other changes together.</figcaption>
+          </figure>
+        </div>
+      </section>
+      <section id="preview">
+        <div class="split walkthrough">
+          <div>
+            <h2>See the design before you import</h2>
+            <p>Try this in the Studio plugin without a key or an upload.</p>
+            <ol>
+              <li>
+                Click <b>Choose layout or ZIP</b> and open
+                <a href="Examples/Quest badges.figro.zip" download>Examples/Quest badges.figro.zip</a>. Keep
+                this inner ZIP intact.
+              </li>
+              <li>
+                Click <b>Preview</b> above the three empty ID fields. Check all three badges. Switch to
+                <b>100%</b> for detail or <b>Fit</b> for the whole design.
+              </li>
+              <li>
+                Choose <b>Back to images</b> to resume matching. For this example you can stop here. Your
+                place is unchanged.
+              </li>
+            </ol>
+            <p>
+              On your own layout, <b>Load Roblox images</b> checks the linked IDs in Studio.
+              <b>Local only</b> returns to the ZIP thumbnails.
+            </p>
+          </div>
+          <figure>
+            <a href="Examples/studio-preview.png"
+              ><img
+                loading="lazy"
+                src="Examples/studio-preview.png"
+                alt="Studio preview of Quest badges with three local images at 91% scale"
+            /></a>
+            <figcaption>
+              The preview shows the incoming design before local edits and skipped changes. The review lists
+              what will change.
+            </figcaption>
           </figure>
         </div>
       </section>

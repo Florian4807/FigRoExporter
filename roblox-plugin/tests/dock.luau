@@ -64,9 +64,10 @@ local last = assert(source:find("-- Studio toolbar integration", panel, true))
 local env = table.clone(roblox)
 env.Widgets = { new = widget }
 env.task = {
-    defer = function(fn)
-        fn()
+    defer = function(fn, ...)
+        fn(...)
     end,
+    wait = function() end,
 }
 env.MAX_NODES = 5000
 env.VERSION = "test"
@@ -114,6 +115,22 @@ local create = luau.load(
     "local positionMode\n"
         .. source:sub(first, panel - 1)
         .. "\nlocal Instance = Widgets\n"
+        -- Lune instances cannot be parented to our Lua widget tables.
+        -- The engine tree itself is checked separately in artwork.luau.
+        .. [[
+        local makeDesign = preparePreview
+        local function preparePreview(data, art)
+            local design = makeDesign(data, art)
+            local shell = Widgets.new("Frame")
+            shell.Name = design.root.Name
+            design.root:Destroy()
+            design.root = shell
+            for _, row in design.rows do
+                row.object = Widgets.new("ImageLabel")
+            end
+            return design
+        end
+        ]]
         .. source:sub(panel, last - 1)
         .. "\nreturn makePanel",
     { environment = env, injectGlobals = true }
@@ -155,6 +172,14 @@ pasteField().events.Text.fire()
 assert(get("Notice").Visible == false and get("ClearPaste").Visible == false)
 click("Shop")
 assert(recordings == 0 and get("Apply").Text == "Create Item shop")
+get("Body").CanvasPosition = roblox.Vector2.new(0, 95)
+click("Preview")
+assert(not host:FindFirstChild("Apply", true) and not env.StarterGui:FindFirstChild("Item shop"))
+assert(get("Incoming").Text:find("Item shop") and get("ZoomMode").Text == "100%")
+click("ZoomMode")
+assert(get("Zoom").Scale == 1 and get("ZoomMode").Text == "Fit")
+click("Back")
+assert(get("Body").CanvasPosition.Y == 95 and recordings == 0)
 click("Apply")
 local root = env.StarterGui["Item shop"]["Item shop"]
 local price = root["Speed tonic"].Buy.Price
@@ -183,6 +208,13 @@ assert(get("Apply").Text == "Apply 3  ·  Save 1 choice")
 click("updates")
 click("ToggleAll")
 assert(get("Apply").Text == "Save 1 choice")
+click("Preview")
+resize(176)
+resize(160)
+resize(388)
+assert(get("Incoming").Text:find("Item shop"))
+click("Back")
+assert(get("Apply").Text == "Save 1 choice" and recordings == 1)
 click("Apply")
 assert(recordings == 2 and get("State").Text == "Choices saved" and price.Text == "400")
 click("ReviewRevision")
@@ -255,6 +287,19 @@ openImages()
 assert(get("ImageCount").Text == "0 / 5 ready" and not env.StarterGui:FindFirstChild("Icons"))
 enter(1, "rbxtemp://101")
 assert(get("Status1").Text == "Invalid ID")
+click("Preview")
+assert(not host:FindFirstChild("LoadImages", true))
+click("Back")
+assert(get("ImageId1").Text == "rbxtemp://101")
+enter(2, "111")
+click("Preview")
+click("LoadImages")
+assert(get("Sources").Text:find("Check IDs"))
+click("LoadImages")
+assert(get("Sources").Text:find("Images hidden"))
+click("Back")
+assert(get("ImageId2").Text == "111" and not env.StarterGui:FindFirstChild("Icons"))
+enter(2, "")
 click("ReviewImages")
 assert(get("ImageId1").focused)
 enter(1, "101")

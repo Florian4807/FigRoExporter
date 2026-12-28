@@ -38,10 +38,19 @@ env.game = {
         }
     end,
 }
-local read, collect, fill, bind, plan, commit, label, normalize = luau.load(
+local elapsed, tick = 0, nil
+env.task = {
+    wait = function(seconds)
+        elapsed += seconds
+        if tick then
+            tick()
+        end
+    end,
+}
+local read, collect, fill, bind, plan, commit, label, normalize, prepare, fit, crop, track = luau.load(
     "local positionMode\n"
         .. source:sub(first, stop - 1)
-        .. "\nreturn readPackage,collectArtwork,fillArtwork,artworkBindings,planImport,commitChanges,confirmationLabel,imageId",
+        .. "\nreturn readPackage,collectArtwork,fillArtwork,artworkBindings,planImport,commitChanges,confirmationLabel,imageId,preparePreview,previewSize,previewRect,trackPreviewImages",
     { environment = env, injectGlobals = true }
 )()
 local function get(name)
@@ -77,6 +86,58 @@ assert(read(get("layout-only")) == '{"root":{}}')
 local _, preview = open("preview")
 assert(#preview.rows[1].preview == 6400 and preview.rows[1].preview:sub(1, 4) == string.char(1, 90, 100, 255))
 assert(not preview.rows[2].preview)
+do
+    local view = prepare(data, preview)
+    assert(not view.root.Parent and #view.rows == 6 and view.linked == 0)
+    assert(view.rows[1].preview == view.rows[6].preview and view.rows[1].preview == preview.rows[1].preview)
+    for _, item in view.root:GetDescendants() do
+        if item:IsA("GuiObject") then
+            assert(not item.Active and not item.Selectable and not item.Interactable)
+        end
+    end
+    local vec = roblox.Vector2.new
+    local zoom, size = fit({ width = 760, height = 456 }, vec(396, 509), false)
+    assert(zoom == 0.5 and size == vec(380, 228))
+    zoom, size = fit({ width = 760, height = 456 }, vec(176, 509), true)
+    assert(zoom == 1 and size == vec(760, 456))
+    assert(fit({ width = 760, height = 456 }, vec(1080, 800), false) == 1)
+    local off, rect = crop(400, 100)
+    assert(off == vec(0, 15) and rect == vec(40, 10))
+    off, rect = crop(1, 800)
+    assert(off == vec(19, 0) and rect == vec(1, 40))
+    preview.rows[1].text = "1234"
+    local linked = prepare(data, preview)
+    assert(linked.linked == 2 and linked.rows[6].asset == "rbxassetid://1234")
+    assert(linked.rows[6].object.Image == "" and linked.rows[1].object.Image == "")
+    local direct = open("first")
+    direct.root.children[1].children[1].assetId = "rbxassetid://987"
+    local manual = prepare(direct, collect(direct))
+    assert(manual.linked == 1 and manual.rows[1].asset == "rbxassetid://987")
+    assert(manual.rows[1].object.Image == "")
+    assert(data.root.children[1].children[1].assetId == art.rows[1].key)
+    view.root:Destroy()
+    manual.root:Destroy()
+    linked.root:Destroy()
+    local surface = { Parent = true }
+    local late = { IsLoaded = false }
+    local loaded, expired = 0, false
+    local function report(n, timeout)
+        loaded, expired = n, timeout
+    end
+    tick = function()
+        late.IsLoaded = elapsed > 0.3
+    end
+    track(surface, { late, { IsLoaded = true } }, report)
+    assert(loaded == 2 and not expired and elapsed < 1)
+    track(surface, { { IsLoaded = false }, late }, report)
+    assert(loaded == 1 and expired and elapsed < 14)
+    tick = function()
+        surface.Parent = nil
+    end
+    track(surface, { late }, function()
+        error("Preview already closed")
+    end)
+end
 for _, name in
     {
         "bad-layout",
@@ -94,6 +155,21 @@ do
     assert(not pcall(open, name), "Unexpectedly accepted " .. name)
 end
 assert(#starter:GetChildren() == 0 and not next(pool))
+do
+    local raw, bundle = read(fs.readFile("samples/layouts/Quest badges.figro.zip"))
+    local sample = serde.decode("json", raw)
+    local matches = collect(sample, bundle)
+    local scene = prepare(sample, matches)
+    assert(scene.width == 760 and scene.height == 456 and scene.linked == 0 and #scene.rows == 3)
+    assert(scene.root.Name == "Quest badges" and #scene.root:GetDescendants() == 44)
+    for i, rgb in { 0xFFDD70, 0xFF9972, 0xCCACFF } do
+        local row = scene.rows[i]
+        local r, g, b, a = row.preview:byte(3281, 3284)
+        assert((r * 256 + g) * 256 + b == rgb and a == 255 and row.preview:byte(4) == 0)
+        assert(row.object.Parent.Name == "Quest " .. i and row.object.Image == "")
+    end
+    scene.root:Destroy()
+end
 local function matches(n)
     local row = art.rows[n]
     local d = roblox.Instance.new("Decal")

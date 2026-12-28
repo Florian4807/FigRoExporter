@@ -106,7 +106,7 @@ local function makePanel(host, light, active)
     end
     local mode, compact
     local page, draft, pairMode, pairText, busy = "home", "", "idle", "", false
-    local pending, queued, applied, statusText, statusTone, pasteError
+    local pending, queued, applied, statusText, statusTone, pasteError, preview
     local expanded, detailPage = "updates", 1
     local advanced, order = false, 0
     local panel, body, foot, paste, reviewButton, receiver
@@ -685,23 +685,26 @@ local function makePanel(host, light, active)
         end
     end
 
+    local function localContent(pixels)
+        -- Only the dock holds editable pixels. No temporary images enter the place.
+        local image = game:GetService("AssetService"):CreateEditableImage({
+            Size = Vector2.new(PREVIEW_SIDE, PREVIEW_SIDE),
+        })
+        assert(image)
+        table.insert(thumbnails, image)
+        image:WritePixelsBuffer(Vector2.zero, image.Size, buffer.fromstring(pixels))
+        return Content.fromObject(image)
+    end
     local function previewIcon(parent, pixels, index)
         local tile = frame(parent, "Thumbnail" .. index, 40, colors.field)
         tile.Size = UDim2.fromOffset(40, 40)
         corners(tile, 7)
         if pixels then
-            -- Only the dock holds editable pixels. No temporary images enter the place.
             local ok = pcall(function()
-                local image = game:GetService("AssetService"):CreateEditableImage({
-                    Size = Vector2.new(PREVIEW_SIDE, PREVIEW_SIDE),
-                })
-                assert(image)
-                table.insert(thumbnails, image)
-                image:WritePixelsBuffer(Vector2.zero, image.Size, buffer.fromstring(pixels))
                 create("ImageLabel", tile, "Artwork", {
                     BackgroundTransparency = 1,
                     Size = UDim2.fromScale(1, 1),
-                    ImageContent = Content.fromObject(image),
+                    ImageContent = localContent(pixels),
                 })
             end)
             if ok then
@@ -1039,8 +1042,182 @@ local function makePanel(host, light, active)
         button(foot, "Back", "Back to importer", reset, "primary")
     end
 
+    local function designPage(head)
+        local state = preview
+        local function back()
+            page, preview = state.from, nil
+            render(state.scroll)
+        end
+        local area = frame(panel, "DesignPreview", 0)
+        area.Position = UDim2.fromOffset(0, 55)
+        area.Size = UDim2.new(1, 0, 1, -117)
+        local ok, design = pcall(preparePreview, pending.data, pending.art)
+        if not ok then
+            padding(area, 12, 12)
+            caption(area, "PreviewError", "Preview unavailable. Check the screen in Figma.", 14, colors.amber)
+            button(foot, "Back", "Back", back, "primary")
+            return
+        end
+
+        local inset = if compact then 8 else 14
+        local function line(name, y, text, size, tint, bold)
+            local label = caption(area, name, text, size, tint, bold, 20)
+            label.Position = UDim2.fromOffset(inset, y)
+            label.Size = UDim2.new(1, -2 * inset, 0, 20)
+            return label
+        end
+        local heading = if compact then "Incoming design" else "Incoming design  ·  " .. design.root.Name
+        line("Incoming", 6, heading, 15, colors.text, true)
+        local size = line("Dimensions", 26, "", 12, colors.dim)
+        local status = line("Sources", 0, "", 12, colors.dim)
+        status.Position = UDim2.new(0, inset, 1, -24)
+        local canvas = create("CanvasGroup", area, "Clip", {
+            Position = UDim2.fromOffset(0, 50),
+            Size = UDim2.new(1, 0, 1, -78),
+            BackgroundColor3 = colors.field,
+            BorderSizePixel = 0,
+        })
+        local viewport = create("ScrollingFrame", canvas, "Viewport", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ScrollBarThickness = 6,
+            ScrollBarImageColor3 = colors.dim,
+            CanvasSize = UDim2.new(),
+            ScrollingDirection = Enum.ScrollingDirection.XY,
+        })
+        local surface = frame(viewport, "Design", 0)
+        surface.Size = UDim2.fromOffset(design.width, design.height)
+        local scale = create("UIScale", surface, "Zoom")
+        local function fit()
+            local bounds = viewport.AbsoluteSize
+            if bounds.X < 1 or bounds.Y < 1 then
+                return
+            end
+            local zoom, actual = previewSize(design, bounds, state.original)
+            scale.Scale = zoom
+            surface.Position = UDim2.fromOffset(
+                math.max(8, math.floor((bounds.X - actual.X) / 2)),
+                math.max(8, math.floor((bounds.Y - actual.Y) / 2))
+            )
+            viewport.CanvasSize = UDim2.fromOffset(actual.X + 16, actual.Y + 16)
+            if not state.original then
+                viewport.CanvasPosition = Vector2.zero
+            end
+            size.Text = string.format(
+                "%d × %d  ·  %d%%",
+                math.round(design.width),
+                math.round(design.height),
+                math.round(100 * zoom)
+            )
+        end
+        if math.max(design.width, design.height) <= 16384 then
+            local toggle
+            local function changeZoom()
+                state.original = not state.original
+                toggle.Text = if state.original then "Fit" else "100%"
+                fit()
+            end
+            toggle = button(
+                head,
+                "ZoomMode",
+                if state.original then "Fit" else "100%",
+                changeZoom,
+                "normal",
+                UDim2.fromOffset(60, 30)
+            )
+            toggle.Position = UDim2.new(1, -60 - inset, 0, 12)
+        end
+        viewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+        fit()
+
+        local shared, localCount, waiting = {}, 0, {}
+        local function updateStatus(loaded, timedOut)
+            if state.remote then
+                local count = loaded .. " / " .. design.linked
+                if timedOut then
+                    status.Text = count
+                        .. (if compact then "  ·  Check IDs" else " loaded  ·  Check IDs and Roblox access")
+                else
+                    status.Text = (if compact then "Roblox " else "Roblox images  ·  ") .. count .. " loaded"
+                    if not compact and localCount > 0 then
+                        status.Text ..= "  ·  " .. localCount .. " from ZIP"
+                    end
+                end
+                status.TextColor3 = if loaded == design.linked then colors.mint else colors.amber
+            elseif #design.rows > 0 then
+                status.Text = (if compact then "ZIP " else "ZIP thumbnails  ·  ")
+                    .. localCount
+                    .. " / "
+                    .. #design.rows
+                if localCount == 0 then
+                    status.Text = if compact then "Images hidden" else "Images hidden  ·  No ZIP thumbnails"
+                end
+            else
+                status.Text = if compact then "Before local edits" else "Before local edits and skipped changes"
+            end
+        end
+        for _, imageRow in ipairs(design.rows) do
+            local item = imageRow.object
+            if state.remote and imageRow.asset then
+                item.Image = imageRow.asset
+                table.insert(waiting, item)
+            else
+                local shown = false
+                if imageRow.preview then
+                    shown = pcall(function()
+                        local key = imageRow.key
+                        if not shared[key] then
+                            shared[key] = localContent(imageRow.preview)
+                        end
+                        item.ImageContent = shared[key]
+                        item.ImageRectOffset, item.ImageRectSize = previewRect(imageRow.width, imageRow.height)
+                    end)
+                end
+                if shown then
+                    localCount += 1
+                else
+                    item.BackgroundColor3 = colors.accent
+                    item.BackgroundTransparency = 0.6
+                end
+            end
+        end
+        design.root.Parent = surface
+        updateStatus(0, false)
+        if #waiting > 0 then
+            task.defer(trackPreviewImages, surface, waiting, updateStatus)
+        end
+        if state.original and state.pan then
+            task.defer(function()
+                if viewport.Parent then
+                    viewport.CanvasPosition = state.pan
+                end
+            end)
+        end
+        local target = if state.from == "review" then "review" else "images"
+        if design.linked > 0 then
+            local actions = row(foot, "PreviewActions")
+            local backWidth = if compact then 49 else 80
+            button(actions, "Back", "Back", back, "normal", UDim2.fromOffset(backWidth, 36))
+            local label = if state.remote
+                then "Local only"
+                elseif compact then "Load images"
+                else "Load Roblox images"
+            button(actions, "LoadImages", label, function()
+                state.pan = viewport.CanvasPosition
+                state.remote = not state.remote
+                render()
+            end, "primary", UDim2.new(1, -backWidth - 8, 0, 36))
+        else
+            button(foot, "Back", "Back to " .. target, back, "primary")
+        end
+    end
+
     render = function(keepScroll)
-        local scroll = if keepScroll and body then body.CanvasPosition else Vector2.zero
+        local scroll = if typeof(keepScroll) == "Vector2"
+            then keepScroll
+            elseif keepScroll and body then body.CanvasPosition
+            else Vector2.zero
         mode = layoutMode()
         compact = mode == "compact"
         if panel then
@@ -1059,23 +1236,30 @@ local function makePanel(host, light, active)
         local head = frame(panel, "Header", 55, colors.surface)
         local mark = frame(head, "Mark", 24)
         mark.Size = UDim2.fromOffset(24, 24)
-        mark.Position = UDim2.fromOffset(16, 16)
+        mark.Position = UDim2.fromOffset(if compact then 8 else 16, 16)
         for i, width in ipairs({ 22, 15, 7 }) do
             local strip = frame(mark, "Bar" .. i, 6, if i == 3 then colors.mint else colors.accent)
             strip.Size = UDim2.fromOffset(width, 6)
             strip.Position = UDim2.fromOffset(0, (i - 1) * 8)
             corners(strip, 2)
         end
-        local title = caption(head, "Brand", "FigRo", 21, colors.text, true, 28)
+        local title = caption(head, "Brand", "FigRo", if compact then 18 else 21, colors.text, true, 28)
         title.Size = UDim2.fromOffset(57, 28)
-        title.Position = UDim2.fromOffset(46, 13)
+        title.Position = UDim2.fromOffset(if compact then 37 else 46, 13)
         local version = caption(head, "Version", VERSION, 12, colors.dim, false, 24)
         version.Size = UDim2.new(1, -190, 0, 24)
         version.Position = UDim2.fromOffset(105, 16)
         version.Visible = not compact
         if page == "home" then
             local help = button(head, "Help", "Guide", showGuide, "normal", UDim2.fromOffset(66, 30))
-            help.Position = UDim2.new(1, -81, 0, 12)
+            help.Position = UDim2.new(1, if compact then -74 else -81, 0, 12)
+        elseif page == "artwork" or page == "review" then
+            local inspect = button(head, "Preview", "Preview", function()
+                preview = { from = page, scroll = body.CanvasPosition, original = false, remote = false }
+                page = "preview"
+                render()
+            end, "accent", UDim2.fromOffset(if compact then 62 else 70, 30))
+            inspect.Position = UDim2.new(1, if compact then -70 else -84, 0, 12)
         end
         body = create("ScrollingFrame", panel, "Body", {
             Position = UDim2.fromOffset(0, 55),
@@ -1093,7 +1277,12 @@ local function makePanel(host, light, active)
         foot = frame(panel, "Footer", 62, colors.surface)
         foot.Position = UDim2.new(0, 0, 1, -62)
         padding(foot, if compact then 8 else 14, 13)
-        if page == "artwork" then
+        if page == "preview" then
+            body:Destroy()
+            body = nil
+            designPage(head)
+            return
+        elseif page == "artwork" then
             artworkPage()
         elseif page == "review" then
             reviewPage()
@@ -1330,6 +1519,7 @@ toggle.ClickableWhenViewportHidden = true
 local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Float, false, false, 390, 650, 310, 375)
 local widget = plugin:CreateDockWidgetPluginGuiAsync("FigRoImporterGUI", info)
 widget.Title = "FigRo"
+widget.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 local studioSettings = settings().Studio
 local function lightTheme()
     local color = studioSettings.Theme:GetColor(Enum.StudioStyleGuideColor.MainBackground)

@@ -94,7 +94,7 @@ local function makeReceiver(showState, onLayout, canReceive)
                     failures += 1
                     if ended or failures >= 3 then
                         receiver.stop()
-                        showState("error", problemText)
+                        showState(if ended then "idle" else "error", problemText)
                         return
                     end
                     showState("retry")

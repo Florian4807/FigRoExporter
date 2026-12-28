@@ -467,7 +467,7 @@ async function complete(msg) {
           ? '<p>This ZIP is over 64 MiB. Extract it and open the .figro.json file in <b>Studio → Plugins → FigRo</b>. '
           : '<p>Open the ZIP in <b>Studio → Plugins → FigRo</b>. ') +
           (Object.keys(images).length
-            ? 'Paste existing Roblox image IDs or match selected decals. For new artwork, extract the PNGs and upload them to Roblox with the filename prefixes intact.'
+            ? 'Choose <b>Preview</b> to check the design. Paste existing Roblox image IDs or match selected decals. For new artwork, extract the PNGs and upload them to Roblox with the filename prefixes intact.'
             : 'Review the layout before you apply it.') +
           '</p><small>For older importers, extract the ZIP and open the .figro.json file.</small>' +
           button('again', 'Download again', 'soft') +
@@ -481,7 +481,7 @@ async function complete(msg) {
         '<p>Open the paired FigRo window in Studio. Review <b>' +
           esc(rootName) +
           '</b> and choose Create or Apply.</p>' +
-          '<small>Uncollected layouts expire in five minutes. Sending never edits your place automatically.</small>' +
+          '<small>If the last import is still open, choose <b>Import another screen</b>. Uncollected layouts expire in five minutes. Sending never edits your place automatically.</small>' +
           button('done', 'Done'),
       );
     } else {

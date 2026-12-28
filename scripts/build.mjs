@@ -88,8 +88,8 @@ async function fixtures() {
 }
 async function studio() {
   const parts = await Promise.all(
-    ['header', 'validate', 'import', 'archive', 'transfer', 'artwork', 'review', 'panel'].map((n) =>
-      read('roblox-plugin/src/' + n + '.luau'),
+    ['header', 'validate', 'import', 'archive', 'transfer', 'artwork', 'preview', 'review', 'panel'].map(
+      (n) => read('roblox-plugin/src/' + n + '.luau'),
     ),
   );
   const header =

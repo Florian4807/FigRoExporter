@@ -352,7 +352,7 @@ local function hasTag(node, tagName)
     return false
 end
 
-local function buildUI(node, parentInstance, parentW, parentH, childIndex, bindings)
+local function buildUI(node, parentInstance, parentW, parentH, childIndex, bindings, previewRows)
     local obj
     local baseOpacity = node.opacity or 1
 
@@ -442,7 +442,9 @@ local function buildUI(node, parentInstance, parentW, parentH, childIndex, bindi
 
         local assetId = node.assetId
         assert(type(assetId) == "string" and assetId ~= "", "Missing image for " .. node.name)
-        if assetId:match("^rbxassetid://[1-9]%d*$") then
+        if previewRows then
+            table.insert(previewRows, { object = obj, key = assetId, width = node.width, height = node.height })
+        elseif assetId:match("^rbxassetid://[1-9]%d*$") then
             obj.Image = assetId
         else
             local texture = (bindings or pool)[assetId]
@@ -665,7 +667,7 @@ local function buildUI(node, parentInstance, parentW, parentH, childIndex, bindi
     -- Recurse children
     if node.children then
         for i, child in ipairs(node.children) do
-            buildUI(child, obj, node.width, node.height, i, bindings)
+            buildUI(child, obj, node.width, node.height, i, bindings, previewRows)
         end
     end
 
@@ -806,7 +808,7 @@ local function upgradeBaseline(base, live, design, current, incoming)
     return true
 end
 
-local function stage(data, bindings)
+local function stage(data, bindings, previewRows)
     local _, imageKeys = validateLayout(data)
     local root = data.root
     assert(type(root) == "table" and type(root.id) == "string", "Re-export the frame with FigRo.")
@@ -820,7 +822,7 @@ local function stage(data, bindings)
     screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     screen:SetAttribute("FigRoSource", data.documentId .. "/" .. root.id)
     screen:SetAttribute("FigRoId", "screen")
-    local frame = buildUI(root, screen, w, h, nil, bindings)
+    local frame = buildUI(root, screen, w, h, nil, bindings, previewRows)
     frame.Size = if positionMode == "offset" then UDim2.fromOffset(w, h) else UDim2.fromScale(1, 1)
     frame.AnchorPoint = Vector2.new(0.5, 0.5)
     frame.Position = UDim2.fromScale(0.5, 0.5)

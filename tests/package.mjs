@@ -13,6 +13,17 @@ const root = resolve('dist', name);
 const archive = await readFile(root + '.zip');
 assert.equal((await readFile(root + '.zip.sha256', 'utf8')).split(' ')[0], sha256(archive));
 const entries = unzipSync(archive);
+const sample = unzipSync(entries['Examples/Quest badges.figro.zip']);
+const badges = JSON.parse(Buffer.from(sample['Quest badges.figro.json']).toString('utf8'));
+assert.equal(badges.documentId, 'figro-sample-badges-v2');
+assert.equal(badges.root.name, 'Quest badges');
+assert.equal(badges.imageOrder.length, 3);
+assert.equal(Object.keys(sample).length, 4);
+for (const [i, file] of badges.imageOrder.entries()) {
+  const png = sample['images/' + file];
+  assert.equal(file, 'fr' + sha256(png).slice(0, 24) + '__Badge.png');
+  assert.equal(badges.root.children[i + 2].children[0].imageFileName, file);
+}
 for (const line of Buffer.from(entries['SHA256SUMS.txt']).toString().trim().split('\n')) {
   const [sum, path] = line.split('  ');
   assert.equal(sum, sha256(entries[path]), path);
@@ -98,6 +109,7 @@ try {
   assert.match(await page.locator('#update').innerText(), /Change sample in Figma/);
   assert.match(await page.locator('#conflicts').innerText(), /Keep Studio[\s\S]*Use Figma/);
   assert.match(await page.locator('#artwork').innerText(), /Choose layout or ZIP[\s\S]*Review layout/);
+  assert.match(await page.locator('#preview').innerText(), /Quest badges.figro.zip[\s\S]*Load Roblox images/);
   for (const width of [1250, 780, 375, 320]) {
     await page.setViewportSize({ width, height: 840 });
     for (const id of ['figma', 'studio']) {
@@ -111,6 +123,9 @@ try {
       await page.locator('#try').screenshot({ path: 'test-results/guide-preview-' + width + '.png' });
       await page.locator('#update').screenshot({ path: 'test-results/guide-review-' + width + '.png' });
       await page.locator('#artwork').screenshot({ path: 'test-results/guide-artwork-' + width + '.png' });
+      await page
+        .locator('#preview')
+        .screenshot({ path: 'test-results/guide-studio-preview-' + width + '.png' });
     }
   }
   assert.deepEqual(network, []);

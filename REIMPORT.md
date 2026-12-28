@@ -10,6 +10,12 @@ Start with a copy of your place. Use both plugins from the same build. Stop Play
 
 The source is the Figma document ID and root layer ID. Each generated object has a stable FigRoId and a baseline called FigRoBase. Keep these attributes. The importer builds UI and never imports executable code from the design.
 
+## Previewing a layout
+
+Choose **Preview** from image matching or review. The dock shows a separate, read-only copy of the incoming design at the original frame size. Use **100%** to scroll around it or **Fit** to see the whole frame. Local changes, skipped edits and protected properties appear in the review. **Back** keeps your choices and image IDs.
+
+ZIP previews use small thumbnails when available. A tinted area marks a missing thumbnail. **Load Roblox images** requests linked assets, including any IDs you entered. On a narrow dock, the button reads **Load images**. The counter tracks linked image layers that loaded in Studio. Check IDs and permissions if any stay missing. **Local only** returns to the thumbnail view. Confirm final artwork in Play mode.
+
 ## Matching images
 
 Open the original `.figro.zip` in FigRo for Studio. The importer reads it in memory and leaves the files on disk untouched. Each distinct PNG needs a Roblox image ID. A single match can serve multiple layers. Preview thumbnails come from the Figma export. They cannot confirm whether Roblox will display the asset.

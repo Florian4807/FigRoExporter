@@ -89,6 +89,25 @@ Changed only the second badge from mint to coral in Figma and exported another Z
 
 These checks used local placeholder IDs. They do not establish successful image delivery from Roblox, moderation, group permissions or production availability.
 
+### Existing Roblox image through paired plugins on 28 December 2026
+
+Ran the Windows package of 2.1.0-rc.4 with its bundled Node runtime and importer `470d3a8a0061498900885946f2706b4512104f9ec8e0f7a7a5f96bb71516daa5`. Connect listened on loopback only. Browser sign-in was off.
+
+1. Selected Quest 2 in Figma desktop and linked its Badge to the existing lock image from [Roblox’s UIScale example](https://create.roblox.com/docs/reference/engine/classes/UIScale). The image manager accepted the URI and showed the numeric ID.
+2. Paired the actual plugins. **Send to Studio** offered 15 objects in an empty local place. After **Create**, the image loaded in Edit and Play. The client reported a successful fetch and the lock appeared behind the number.
+3. Repeated the transfer while the first result was still open. **Import another screen** received the waiting layout and showed zero changes. Disconnected from Figma, cleared the test link, stopped Connect and restored the previous Studio plugin on disk.
+
+This verifies delivery of an existing image. No new asset was uploaded and no place was published. The Figma file had a sync warning, so the checks cover the local canvas.
+
+### Read-only Studio preview on 28 December 2026
+
+Tested 2.1.0-rc.5 in an isolated place. The first build displayed a linked image without updating the loaded count. The corrected importer `cdd7a54ea3d1c840184060c82ad97f7b65b80580f6e704aadebe92e6b97c22f6` rechecks pending layers for up to 13 seconds.
+
+- The Figma ZIP showed three badge colors before entering IDs. The 760 × 456 layout fit at 49% in a 388 px dock. Original size enabled scrolling. The preview had no interactive controls inside the design. StarterGui stayed empty.
+- With one valid ID, **Load Roblox images** showed the linked lock and kept the other two ZIP thumbnails. The counter reported one of one loaded. Switching to **Local only** restored the coral thumbnail and preserved the zoom and scroll position. Adding an unavailable ID reported one of two loaded and suggested checking access.
+- Returning to image matching at 176 px kept the partial ID and restored the exact scroll offset. The built-in shop opened from review with 218 objects including the screen. **Back** returned to review without applying.
+- Opened the [bundled artwork example](../samples/layouts/Quest%20badges.figro.zip) with the Studio file picker. The [preview](images/studio-preview.png) survived a resize down to 100 px and back to 818 px. The example uses the three original PNGs and thumbnails from the sample in Figma with a separate layout built from the public quest design. It contains no linked Roblox IDs.
+
 ## Before public release
 
 Use private development files, an isolated Studio test place and authorized test accounts. Record the exact build and any issues. Keep credentials, pairing codes and design contents out of public test reports.

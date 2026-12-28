@@ -6,11 +6,12 @@ Design a screen in Figma, import it into Roblox Studio and update the same scree
 
 ## Try it
 
-Open **START HERE.html** from an extracted release. It includes setup instructions, screenshots and a guided revision. The **Examples** folder includes two editable, script-free Studio places and three layout files. You can open the places without installing either plugin.
+Open **START HERE.html** from an extracted release. It includes setup instructions, screenshots and a guided revision. The **Examples** folder includes two editable, script-free Studio places, three layouts and a ZIP with sample artwork. You can open the places without installing either plugin.
 
 | Goal | How to get there |
 | --- | --- |
 | Try an example in Figma | Open FigRo with nothing selected and choose **Try sample shop** or **Daily quests**. Both are also in Help. |
+| Preview in Studio | Open [Quest badges.figro.zip](samples/layouts/Quest%20badges.figro.zip) using **Choose layout or ZIP**. Click **Preview** before entering any IDs. |
 | Check controls before exporting | Choose **Phone**, **Wide phone**, **Tablet** or **Desktop** below the preview. Click the estimate to inspect a warning and locate the control in Figma. |
 | Import without signing in | Select an image-free frame. Choose **Export → Copy for Studio**, paste in FigRo, then review and create. For larger layouts choose **Download layout**. |
 | Update an existing screen | Export the original frame again. Compare values under **Changes**, skip any you want to revisit, check **Kept**, then apply the selection. See [Reimport rules](REIMPORT.md). |
@@ -40,6 +41,14 @@ Open a blank place and choose **Item shop** in the FigRo dock. Create the shop, 
 | ![FigRo review showing a price and color changes before applying them](docs/images/studio-review.png) | ![FigRo conflict review keeping the local caption for this version](docs/images/studio-conflict.png) |
 
 Names and locked properties stay protected. A saved Studio choice travels with the place. The same revision then shows that property under **Kept**. A later design change brings it back for review. If the place changes during review, FigRo clears conflict choices and asks you to check the new values before applying anything.
+
+### Preview the incoming design
+
+Choose **Preview** during image matching or import review. Switch between **Fit** and **100%** to check text, spacing and artwork. **Back** returns to your review with your choices intact. This view shows the incoming design before local edits and skipped changes. Previewing leaves StarterGui unchanged.
+
+![The Quest badges example in the Studio preview with three local thumbnails](docs/images/studio-preview.png)
+
+ZIP thumbnails are small copies of the exported artwork. **Load Roblox images** requests the linked assets in Studio and shows how many loaded. **Local only** restores the thumbnails. Test your final images in Play mode.
 
 ### Match artwork in Studio
 

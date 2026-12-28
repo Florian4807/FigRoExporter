@@ -25,7 +25,7 @@ The service queues one layout until pickup or expiry, up to five minutes. It rem
 
 ## Studio and removal
 
-The importer reads a selected ZIP in memory. Thumbnails appear in the dock and are discarded when you leave the image list. The Studio plugin does not upload your files. Matching selected decals can query Roblox for their asset names. FigRo leaves those objects in place.
+The importer reads a selected ZIP in memory. FigRo keeps thumbnail data while you review the import. It discards the temporary display images when you leave the image list or preview. The preview uses a separate copy of the incoming design in the dock. Choosing **Load Roblox images** requests the linked images from Roblox. **Local only** switches back to the ZIP thumbnails. It does not clear Roblox's cache. The Studio plugin does not upload your files. Matching selected decals can query Roblox for their asset names. FigRo leaves those objects in place.
 
 When you apply a layout, FigRo writes UI instances, a source identifier, stable layer IDs and a baseline of imported properties to the selected place. That baseline can include original text, PNG fingerprints and approved image IDs. These attributes may reach collaborators or players with the UI. Do not include confidential information. Keep the attributes if you want safe updates.
 
