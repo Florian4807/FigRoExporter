@@ -1153,6 +1153,7 @@ local function makePanel(host, light, active, services)
         edit.data = {}
         edit.feedback = nil
         edit.tool, edit.conversion, edit.targetClass, edit.replace = nil, nil, nil, false
+        edit.world, edit.placement = nil, nil
     end
     local function navigate(section)
         inspection = nil
@@ -1202,6 +1203,7 @@ local function makePanel(host, light, active, services)
             navigate = navigate,
             refreshEdit = refreshEdit,
             geometry = services.editGeometry,
+            space = services.space,
             referenceRoots = services.referenceRoots,
             afterEdit = function(result, message)
                 local selected = pcall(function()
@@ -1370,6 +1372,22 @@ local function makePanel(host, light, active, services)
         button(box, "InspectImport", "Check imported screen", function()
             openCheck("done", { applied.target })
         end, "accent")
+        button(box, "WorldImport", "Create world UI", function()
+            if applied.target.Parent ~= StarterGui then
+                report("The screen is no longer in StarterGui.", "amber")
+                render()
+                return
+            end
+            Selection:Set({ applied.target })
+            page = "edit"
+            refreshEdit()
+            if edit.view.items[1] == applied.target then
+                edit.tool = "world"
+                edit.world = WorldUI.draft(edit.view, applied.designWidth, applied.designHeight)
+            end
+            report(nil)
+            render()
+        end)
         notice(body)
         if applied.sample then
             caption(
@@ -2068,6 +2086,8 @@ local function makePanel(host, light, active, services)
                     else "Screen created",
                 target = target,
                 name = target.Name,
+                designWidth = pending.data.rootWidth or pending.data.root.width,
+                designHeight = pending.data.rootHeight or pending.data.root.height,
                 from = pending.from,
                 sample = if pending.from == "Sample" and pending.data == samples["Item shop"]
                     then "Item shop"

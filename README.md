@@ -158,7 +158,19 @@ In Studio, select controls in Explorer and open **Edit**. Move by a set number o
 
 **History** lists recent Studio imports. Choose **View details → Review layout** to compare a previous input with the current screen. Saving copies between sessions is optional. [See what history remembers](REIMPORT.md#import-history).
 
-Fonts, gradients, rotations, masks, complex layouts and interaction behavior can differ. Review warnings and test device sizes in Studio. The importer creates UI only. It does not generate game logic, scripts or purchase actions.
+Fonts, gradients, rotations, masks, complex layouts and interaction behavior can differ. Review warnings and test device sizes in Studio. Add your own game logic, scripts and purchase actions.
+
+### Place a design in the world
+
+![The Item shop mounted on a part in Roblox Studio](docs/images/studio-surface.jpg)
+
+After importing, choose **Create world UI**. You can also select a ScreenGui or a single control in Explorer and choose **Edit → World UI**. Add a part in Workspace to the same selection to use it. Otherwise FigRo creates an anchored, noncolliding sign or invisible marker in front of your camera.
+
+* **Surface** uses one face of the part. FigRo centers the design on a fixed canvas and adds margins if the proportions differ. Set the width in studs for a new sign.
+* **Billboard** faces the camera. Set its width in pixels, vertical offset and maximum viewing distance in studs. **Always on top** makes it visible through objects.
+* **StarterGui** links the copy to the part through Adornee so controls can receive input. Surface buttons require CanQuery on the part. **On part** creates a static display.
+
+Check the design dimensions, placement and omissions in **Review placement**. **Create copy** leaves your source intact. One Studio undo removes the placement. Read the [rules for independent copies](REIMPORT.md#world-displays) before planning updates.
 
 The compatibility reader recognizes older trailing tags such as `_button`, `_image`, `_white`, `_ignore`, `_scroll`, `_canvas`, `_vpf`, `_input`, `_list` and `_grid`. New designs can use the Studio properties panel. The two example routes have separate source identities. Use a fresh place to switch from a built-in Studio sample to a Figma-created sample of the same name.
 

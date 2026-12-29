@@ -62,6 +62,7 @@ for (const script of [
   'diagnostics',
   'editing',
   'conversion',
+  'world',
   'history',
   'dock',
 ])

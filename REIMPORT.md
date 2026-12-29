@@ -159,6 +159,14 @@ If you delete and redraw **Buy** in Figma, the replacement gets a new ID. FigRo 
 
 If a layer was deleted in Studio and moved in Figma, return it to its original Figma parent to keep the Studio deletion. To intentionally create a separate control elsewhere, duplicate the layer in Figma and remove the moved original. The copy gets a new ID.
 
+## World displays
+
+A SurfaceGui or BillboardGui is an editable snapshot. The original ScreenGui remains in StarterGui and can still appear on the player's screen. Disable the original ScreenGui in Properties if you only want the world display. Future imports still update the source. To refresh an independent display, review the updated design, preserve any custom work, then make a new copy on a free face or part.
+
+FigRo copies supported visual properties, children and UI modifiers. Scripts, object references, tags, attributes and design links stay behind. A selected control is made visible and fitted to the new design rectangle. The review lists omitted branches. Live cameras, editable image objects and protected layers stop creation.
+
+The design and surface canvas are limited to 4096 px per side. Billboard dimensions are limited to 2048 px per side. Previews are available for up to 600 visual objects. Check against your actual design size if Studio has no measured dimensions. The placement check covers displays mounted directly on the target part or linked from StarterGui. Check for other overlays, runtime scripts and streaming behavior in Play.
+
 ## Copies and older screens
 
 A duplicated Figma file may carry over its original document ID. In the duplicate, choose **Settings → Storage & document links → Start new document links** only when the entire file should create independent screens. This changes matching for every frame in that file. A new screen still needs a unique name in StarterGui.

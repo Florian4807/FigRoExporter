@@ -3,6 +3,8 @@
 function ToolPages.edit(ui, state)
     if state.tool == "class" then
         return ToolPages.convert(ui, state)
+    elseif state.tool == "world" then
+        return ToolPages.world(ui, state)
     end
     local body, foot, colors = ui.body, ui.foot, ui.colors
     local button, caption, card, row = ui.button, ui.caption, ui.card, ui.row
@@ -92,7 +94,7 @@ function ToolPages.edit(ui, state)
             head,
             "EditIntro",
             state.error
-                or "Select a frame, label or control in Explorer. Select multiple layers to align them or space them evenly.",
+                or "Select layers in Explorer to edit them. For world UI, select one screen or control and optionally a part in Workspace.",
             14,
             colors.dim
         )
@@ -106,8 +108,60 @@ function ToolPages.edit(ui, state)
             break
         end
     end
+    local source, part = WorldUI.selection(plan)
+    local function openWorld()
+        local ok, draft = pcall(function()
+            StudioEdit.verify(plan, Selection:Get())
+            return WorldUI.draft(plan)
+        end)
+        if ok then
+            state.world = draft
+            state.tool = "world"
+        else
+            ui.refreshEdit()
+        end
+        ui.report(if ok then nil else friendly(draft), "amber")
+        ui.render()
+    end
+    if source and not gui then
+        caption(
+            head,
+            "WorldIntro",
+            if part
+                then "Place a copy of " .. short(source.Name, 60) .. " on " .. short(part.Name, 60) .. " or above it."
+                else "Create a sign or billboard from this screen. To use an existing part, add it to the selection in Explorer.",
+            14,
+            colors.dim
+        )
+        if state.feedback then
+            caption(head, "EditStatus", state.feedback, 13, colors.mint)
+        end
+        button(foot, "EditWorld", "Create world UI", openWorld, "primary")
+        return
+    end
     if not gui then
-        caption(head, "EditIntro", "For positioning, select the controls inside a GUI.", 14, colors.dim)
+        if state.feedback then
+            caption(head, "EditStatus", state.feedback, 14, colors.mint)
+        end
+        if first:IsA("SurfaceGui") or first:IsA("BillboardGui") then
+            caption(
+                head,
+                "EditIntro",
+                "Open the display in Explorer and select a layer inside it to edit.",
+                14,
+                colors.dim
+            )
+        elseif first:IsA("BasePart") then
+            caption(
+                head,
+                "EditIntro",
+                "Add a screen or control to the selection to put a display here.",
+                14,
+                colors.dim
+            )
+        else
+            caption(head, "EditIntro", "For positioning, select the controls inside a GUI.", 14, colors.dim)
+        end
         button(foot, "EditRefresh", "Use selection", refresh)
         return
     end
@@ -138,13 +192,17 @@ function ToolPages.edit(ui, state)
         false,
         18
     )
-    local footer = row(foot, "EditActions")
-    button(footer, "EditRefresh", "Refresh", refresh, "normal", ui.half)
-    button(footer, "EditClass", if ui.compact then "Class" else "Change class", function()
-        state.tool = "class"
-        ui.report(nil)
-        ui.render()
-    end, "accent", ui.half, total ~= 1 or not allowedClasses[first.ClassName])
+    if not source then
+        button(foot, "EditRefresh", "Refresh", refresh)
+    else
+        local footer = row(foot, "EditActions")
+        button(footer, "EditClass", if ui.compact then "Class" else "Change class", function()
+            state.tool = "class"
+            ui.report(nil)
+            ui.render()
+        end, "accent", ui.half, total ~= 1 or not allowedClasses[first.ClassName])
+        button(footer, "EditWorld", if ui.compact then "World" else "World UI", openWorld, "accent", ui.half)
+    end
     ToolPages.tabs(
         ui,
         body,
@@ -339,5 +397,8 @@ function ToolPages.edit(ui, state)
                 })
             end, "accent", ui.half)
         end
+    end
+    if source then
+        button(body, "EditRefresh", "Refresh selection", refresh, "quiet")
     end
 end

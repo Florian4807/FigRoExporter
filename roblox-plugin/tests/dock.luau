@@ -148,11 +148,19 @@ local create = luau.load(
 local host = widget("Host")
 local imports = { DescendantAdded = signal() }
 local historyValue = nil
+local space = roblox.Instance.new("Workspace")
+local camera = roblox.Instance.new("Camera")
+camera.CFrame = roblox.CFrame.new(2, 3, 4)
+camera.FieldOfView = 70
+camera.ViewportSize = roblox.Vector2.new(1280, 720)
+camera.Parent = space
+space.CurrentCamera = camera
 host.AbsoluteSize = roblox.Vector2.new(388, 626)
 local controller = create(host, false, function()
     return true
 end, {
     artRoots = { imports },
+    space = space,
     referenceRoots = { env.StarterGui },
     history = {
         read = function()
@@ -982,6 +990,82 @@ do
     print(
         "Class mismatch can enter review, protect scripts, create a hidden copy, convert and reopen with no writes"
     )
+end
+do
+    local data = {
+        documentId = "world",
+        root = {
+            type = "FRAME",
+            id = "wall",
+            name = "Shop",
+            width = 480,
+            height = 240,
+            children = {
+                {
+                    type = "TEXT",
+                    robloxClass = "TextButton",
+                    name = "Buy",
+                    id = "buy",
+                    characters = "Buy",
+                    width = 120,
+                    height = 50,
+                    children = {},
+                },
+            },
+        },
+    }
+    file("world.figro.json", serde.encode("json", data))
+    click("Apply")
+    local n = recordings
+    click("WorldImport")
+    local source = env.StarterGui.Shop
+    assert(source == selected[1] and get("Worldwidth").Text == "480" and get("Worldheight").Text == "240")
+    click("PlanWorld")
+    assert(get("WorldDepth") and recordings == n)
+    click("WorldBack")
+    local field = get("Worldstuds")
+    field.Text = "11"
+    field.events.Text.fire()
+    resize(176)
+    assert(get("Worldstuds").Text == "11")
+    click("PlanWorld")
+    click("CommitWorld")
+    local attached = selected[1]
+    assert(
+        attached:IsA("SurfaceGui") and attached.Adornee.Size.X == 11 and get("EditStatus").Text:find("SurfaceGui")
+    )
+    assert(recordings == n + 1 and source.Shop.Buy)
+    selected = { source, attached.Adornee }
+    env.Selection.SelectionChanged.fire()
+    click("EditWorld")
+    click("PlanWorld")
+    assert(get("Notice").Text:find("already") and recordings == n + 1)
+    click("FaceBack")
+    click("Tabpart")
+    click("PlanWorld")
+    assert(get("WorldStatic") and get("WorldType").Text:find("Back"))
+    attached.Adornee.Name = "Updated part"
+    click("CommitWorld")
+    assert(get("Notice") and recordings == n + 1)
+    click("WorldBack")
+    click("EditWorld")
+    click("Tabbillboard")
+    click("WorldTop")
+    click("PlanWorld")
+    assert(get("WorldOnTop") and get("WorldOffset"))
+    resize(388)
+    click("CommitWorld")
+    assert(selected[1]:IsA("BillboardGui") and selected[1].Adornee == attached.Adornee and recordings == n + 2)
+    selected = { source.Shop.Buy }
+    env.Selection.SelectionChanged.fire()
+    click("EditWorld")
+    click("Tabpart")
+    click("PlanWorld")
+    selected = { source }
+    env.Selection.SelectionChanged.fire()
+    assert(get("EditWorld") and not host:FindFirstChild("CommitWorld", true) and recordings == n + 2)
+    click("Tabhome")
+    print("World review preserved edits, blocked occupied and stale faces and created a linked sign and billboard")
 end
 controller.destroy()
 assert(not env.Selection.SelectionChanged.fire)

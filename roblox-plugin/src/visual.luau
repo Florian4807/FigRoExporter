@@ -25,6 +25,7 @@ do
     local family =
         { TextLabel = "text", TextButton = "text", TextBox = "text", ImageLabel = "image", ImageButton = "image" }
     local classes = {
+        ScreenGui = words("ZIndexBehavior"),
         Frame = words("Style"),
         TextButton = {},
         TextLabel = {},
@@ -91,7 +92,8 @@ do
         "NextSelectionUp NextSelectionDown NextSelectionLeft NextSelectionRight SelectionImageObject RootLocalizationTable"
     )
     function Visual.capture(source)
-        local record = { count = 0, skipped = 0, locked = false, dynamic = false, visits = 0 }
+        local record =
+            { count = 0, controls = 0, input = 0, skipped = 0, locked = false, dynamic = false, visits = 0 }
         local function visit(obj, depth)
             record.visits += 1
             assert(depth <= 110 and record.visits <= MAX_NODES * 2, "Choose a smaller UI branch.")
@@ -100,7 +102,7 @@ do
             end
             local class = obj.ClassName
             local spec = fields[class]
-            if not spec then
+            if not spec or (class == "ScreenGui" and depth > 0) then
                 record.skipped += 1
                 if not record.unsupported then
                     record.unsupported = class
@@ -108,6 +110,12 @@ do
                 return
             end
             record.count += 1
+            if allowedClasses[class] then
+                record.controls += 1
+                if obj:IsA("GuiButton") or class == "TextBox" or class == "ScrollingFrame" then
+                    record.input += 1
+                end
+            end
             local node =
                 { obj = obj, parent = obj.Parent, class = class, name = obj.Name, values = {}, children = {} }
             for _, field in ipairs(spec.list) do
