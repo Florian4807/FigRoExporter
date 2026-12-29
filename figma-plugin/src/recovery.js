@@ -75,6 +75,21 @@ export function recoveryDialogs({ show, close, button, chooseExport, proceed, co
   }
 
   function failed(msg) {
+    if (msg.fallback) {
+      const file = msg.fallback === 'file';
+      show(
+        'failed',
+        file ? 'Use a layout file' : 'Choose a smaller screen',
+        '<p role="alert">' +
+          esc(msg.message) +
+          '</p>' +
+          (file ? button('save-layout', 'Save layout instead') : '') +
+          button('back-to-screen', 'Back to screen', file ? 'soft' : 'primary'),
+      );
+      if (file) $('#save-layout').onclick = () => proceed('file');
+      $('#back-to-screen').onclick = close;
+      return;
+    }
     const item = msg.image;
     const reason = item?.reason;
     const account = ['write', 'read', 'login', 'owner'].includes(reason);

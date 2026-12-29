@@ -1,3 +1,4 @@
+import { utf8Length } from './limits';
 import { describeLayer, paintList, position, type GuiClass } from './layers';
 
 export interface NodeSchema {
@@ -144,6 +145,14 @@ export function serialize(source: SceneNode, settings: Settings) {
   function visit(node: SceneNode, parent?: SceneNode): NodeSchema | null {
     const info = describeLayer(node);
     if (info.role === 'Ignored') return null;
+    if (utf8Length(info.output) > 1024)
+      throw new Error(
+        'Set a shorter Studio name for “' +
+          info.output.slice(0, 48) +
+          '…”. FigRo accepts names up to 1,024 bytes.',
+      );
+    if (!node.id || utf8Length(node.id) > 512 || /[\/\x00-\x1f\x7f]/.test(node.id))
+      throw new Error('This layer ID cannot be imported. Select a smaller frame or a shallower instance.');
     const base: NodeSchema = {
       id: node.id,
       name: info.output,

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const require = createRequire(new URL('../figma-plugin/package.json', import.meta.url));
 const { chromium } = require('playwright-core');
 const { unzipSync, strFromU8 } = require('fflate');
-const { harness, imageNode } = require('./tests/harness.cjs');
+const { harness, imageNode, layer } = require('./tests/harness.cjs');
 await mkdir('test-results', { recursive: true });
 const browser = await chromium.launch({
   headless: true,
@@ -77,7 +77,11 @@ try {
       chain = chain.then(() =>
         page.evaluate(
           ([msg, png]) => {
-            if (msg.bytes) msg.bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+            if (msg.bytes)
+              msg.bytes =
+                msg.type === 'thumbnail'
+                  ? Uint8Array.from(Object.values(msg.bytes))
+                  : Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
             if (msg.images)
               for (const [k, v] of Object.entries(msg.images))
                 msg.images[k] = Uint8Array.from(Object.values(v));
@@ -274,8 +278,10 @@ try {
   await click('#use-key');
   await visible('#upload');
   assert.match(await page.locator('#modal').textContent(), /Group 987/);
-  assert.match(await page.locator('#modal').textContent(), /Up to 1 new image · Group 987/);
-  assert.match(await page.locator('#modal').textContent(), /rechecks pending uploads/);
+  assert.equal(await page.locator('#dialog-title').textContent(), 'Review 1 new upload');
+  assert.match(await page.locator('.plan-summary').textContent(), /1 new image/);
+  assert.equal(await page.locator('#upload-list [data-stage]').textContent(), 'New');
+  await screenshot('figma-upload-review');
   assert.equal(h.uploads.length, 0);
   h.service.moderation = 'pending';
   await click('#upload');
@@ -299,6 +305,9 @@ try {
   await click('#resume-export');
   await click('#file');
   await visible('#upload');
+  assert.equal(await page.locator('#dialog-title').textContent(), 'Reuse approved images');
+  assert.match(await page.locator('.plan-summary').textContent(), /No new uploads/);
+  await screenshot('figma-reuse');
   const fileDownload = page.waitForEvent('download');
   await click('#upload');
   const layoutFile = await fileDownload;
@@ -394,6 +403,77 @@ try {
   assert.deepEqual(Object.values(h.data.get('figro.uploads.v2')), ['rbxassetid://101', 'rbxassetid://502']);
   h.service.loseResponse = false;
   await click('#done');
+
+  // Novel, duplicate and reusable images must all be visible before confirming.
+  const callsBeforeReview = h.calls.length;
+  const extraImages = [];
+  for (let n = 2; n <= 7; n++) {
+    const art = imageNode('88:' + n, n === 2 ? 'Very long · '.repeat(50) : 'Badge ' + n, n);
+    art.exportAsync = async () => Uint8Array.from([...png, n === 7 ? 2 : n]);
+    root.appendChild(art);
+    extraImages.push(art);
+  }
+  await h.message('refresh');
+  await chain;
+  await click('#export');
+  await click('#file');
+  await visible('#upload-list');
+  assert.equal(await page.locator('#dialog-title').innerText(), 'Review 5 new uploads');
+  assert.match(await page.locator('.plan-summary').innerText(), /5 new images .*1 ready/);
+  assert.match(await page.locator('#modal').innerText(), /7 layers share 6 unique images/);
+  assert(await page.locator('#modal').evaluate((el) => el.scrollWidth <= el.clientWidth));
+  const controlsInView = () =>
+    page.evaluate(() =>
+      ['#upload', '#offline'].every((selector) => {
+        const button = document.querySelector(selector);
+        const rect = button.getBoundingClientRect();
+        return (
+          rect.top >= 0 &&
+          rect.bottom < innerHeight &&
+          document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) === button
+        );
+      }),
+    );
+  assert(await controlsInView());
+  await screenshot('figma-review-short');
+  await click('#page-next');
+  await click('#page-next');
+  assert.equal(await page.locator('#page-count').innerText(), '5–6 of 6');
+  assert(await page.locator('#page-next').isDisabled());
+  await click('#page-prev');
+  await click('#page-prev');
+  assert.equal(await page.locator('#page-count').innerText(), '1–2 of 6');
+  assert(await page.locator('#page-prev').isDisabled());
+  await click('#close');
+  await page.setViewportSize({ width: 1040, height: 684 });
+  await click('#export');
+  await click('#file');
+  await visible('#upload-list');
+  assert(await controlsInView());
+  await screenshot('figma-review-batch');
+  extraImages[2].exportAsync = async () => Uint8Array.from([...png, 44]);
+  await click('#upload');
+  await visible('#retry');
+  assert.match(await page.locator('#modal').innerText(), /changed.*Review the images/);
+  assert.equal(h.calls.length, callsBeforeReview);
+  await click('#close');
+  extraImages.forEach((entry) => entry.remove());
+  const oversized = layer('89:1', 'Player notes', 'TEXT');
+  oversized.characters = '楽'.repeat(700000);
+  root.appendChild(oversized);
+  await h.message('refresh');
+  await chain;
+  await click('#export');
+  await click('#send');
+  await visible('#save-layout');
+  assert.equal(h.calls.length, callsBeforeReview);
+  await click('#save-layout');
+  await visible('#upload');
+  assert.equal(await page.locator('#upload').innerText(), 'Download layout');
+  await click('#close');
+  oversized.remove();
+  await h.message('refresh');
+  await chain;
   await page.setViewportSize({ width: 1040, height: 684 });
   await click('#settings');
   await click('#manage');

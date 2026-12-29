@@ -209,6 +209,10 @@ This exercise leaves three distinct live checks open. Import the current manifes
 
 The packaged panel tests cover an account change after a denied write, a read-only moderation check, direct selection of the rejected layer and a signed-out fallback. The sandbox tests also cover a replaced credential, an edited or removed layer, changed local history, a different document, denied ownership, an expired verification decision and a stale recovery prompt. A manual match requires approved artwork for the selected owner. Resetting one interrupted creation leaves every other history entry intact. The failure cases use simulated Roblox responses.
 
+### RC15 upload review
+
+The two-step confirmation compares the serialized design, settings, PNG fingerprints and history again at approval. Tests change pixels under an existing ID, replace a layer with identical pixels, flip the destination, change keys, adjust the layout, cancel mid-render and replay a used confirmation. The panel test covers pagination, a long name, seven layers using six PNGs, an interrupted response and the switch from direct transfer to a file above the Connect limit. The file-size tests use multibyte names and text. All asset responses in this section are simulated.
+
 ## Before public release
 
 Use private development files, an isolated Studio test place and authorized test accounts. Record the exact build and any issues. Keep credentials, pairing codes and design contents out of public test reports.

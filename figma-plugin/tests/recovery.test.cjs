@@ -22,7 +22,7 @@ async function scenario(...steps) {
   await h.open(root);
   await h.message('use-key', owner);
   const send = () =>
-    h.message('export', {
+    h.confirmedExport({
       action: 'copy',
       rootId: root.id,
       owner: 'group:41',
@@ -162,7 +162,7 @@ test('a session cannot reuse an outdated approval after the five minute check wi
   await h.open(layer('root', 'Rewards', 'FRAME', [badge]));
   await h.message('use-key', owner);
   const send = () =>
-    h.message('export', {
+    h.confirmedExport({
       action: 'copy',
       rootId: 'root',
       owner: 'group:41',
@@ -184,7 +184,7 @@ test('damaged storage cannot be mistaken for a fresh upload', async () => {
     h.data.set(CACHE, { previous: bad });
     assert.match((await h.send()).message, /storage/);
     assert.equal(h.calls.length, 0);
-    assert.equal((await h.message('export', { action: 'zip', rootId: 'root' })).type, 'export-complete');
+    assert.equal((await h.confirmedExport({ action: 'zip', rootId: 'root' })).type, 'export-complete');
   }
 });
 

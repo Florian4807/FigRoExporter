@@ -58,7 +58,7 @@ const cards = Array.from({ length: 30 }, (_, i) =>
 );
 const inventory = fake.layer('6:100', 'Inventory', 'FRAME', cards);
 const send = (root, approvedImages, owner = 'user:11') =>
-  h.message('export', { action: 'send', rootId: root.id, approvedImages, owner });
+  h.confirmedExport({ action: 'send', rootId: root.id, approvedImages, owner });
 const child = spawn(process.env.LUNE_BIN || 'lune', ['run', 'roblox-plugin/tests/receive.luau'], {
   env: { ...process.env, FIGRO_TEST_ORIGIN: origin },
   stdio: ['ignore', 'pipe', 'inherit'],

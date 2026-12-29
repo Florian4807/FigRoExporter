@@ -88,6 +88,12 @@ Paste Roblox image IDs or select uploaded decals in Explorer and choose **Match 
 
 The saved screen remembers approved matches. Editing one PNG prompts for just the new artwork. [Read the ZIP limits and update rules](REIMPORT.md#matching-images).
 
+### Review artwork before it leaves Figma
+
+Choose **Copy for Studio**, **Download layout** or **Send to Studio**. If the screen needs image uploads, FigRo renders the PNGs locally and compares them with the selected owner's history. Review the thumbnails, owner and number of new uploads. Identical PNGs share one entry even when their layer names differ. **Verify** checks an existing ID or unfinished operation. **Reuse** uses a recent approval for this owner and credential. Manual IDs stay separate.
+
+Changing the pixels, destination, layer structure or upload history invalidates the previous confirmation. A review expires after five minutes. Choose **Download ZIP instead** to keep the artwork local.
+
 ### Recovering an upload
 
 Use matching versions of both plugins and Connect. Sign in again after an OAuth scope change. FigRo checks the returned image ID, owner and moderation before using a new upload. Existing manual IDs skip those checks. A successful check still requires testing in your target experience.

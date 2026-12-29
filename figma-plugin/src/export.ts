@@ -3,6 +3,7 @@ import { config, deadline, emit, requirePair, sendLayout } from './connect';
 import { clearVerifiedImages, UploadProblem, uploader } from './account';
 import { deleteHistory, imageHistory } from './history';
 import { sourceDocumentId } from './identity';
+import { checkSize } from './limits';
 import { fileStem, tree } from './layers';
 import { serialize, type Render, type Settings } from './serialize';
 import { offerRevision } from './sample-revision';
@@ -10,11 +11,18 @@ import { offerRevision } from './sample-revision';
 const PNG_BUDGET = 128 * 1024 * 1024;
 type Destination = 'copy' | 'file' | 'zip' | 'send';
 type Batch = { bytes: Uint8Array; file: string; images: Render[] };
-type Options = Settings & { action: Destination; owner?: string; approvedImages?: number; rootId: string };
+type Options = Settings & {
+  action: Destination;
+  owner?: string;
+  approvedImages?: number;
+  rootId: string;
+  reviewId?: number;
+};
 
 export async function clearCache() {
   clearVerifiedImages();
   forgetRecovery();
+  discardReview();
   await deleteHistory();
   emit('cache-cleared');
 }
@@ -55,13 +63,18 @@ async function render({ node, white }: Render) {
 const fingerprint = (bytes: Uint8Array) =>
   Array.from(sha256(bytes), (b) => ('0' + b.toString(16)).slice(-2)).join('');
 
-async function renderAll(renders: Render[], zip: boolean) {
+async function renderAll(renders: Render[], zip: boolean, reviewing = false) {
   const batches = new Map<string, Batch>();
   let used = 0,
     count = 0;
   for (const image of renders) {
+    if (reviewing && reviewCancelled) break;
     imageStatus(image, 'Rendering');
-    emit('progress', { text: 'Rendering images', current: ++count, total: renders.length });
+    emit('progress', {
+      text: reviewing ? 'Checking artwork' : 'Rendering images',
+      current: ++count,
+      total: renders.length,
+    });
     let bytes: Uint8Array;
     try {
       bytes = await render(image);
@@ -170,15 +183,50 @@ function offerRecovery(issue: ImageFailure, rootId: string, key: string, checkpo
   return issue;
 }
 
-async function uploadAll(batches: Map<string, Batch>, account: Account, screen: string, rootId: string) {
+type Plan = Awaited<ReturnType<typeof planImages>>;
+let reviewCancelled = false;
+let nextReviewId = 0;
+let review: { id: number; signature: string; until: number } | undefined;
+
+export function discardReview() {
+  review = undefined;
+  reviewCancelled = true;
+}
+
+// Previewing may read local history. It never calls Connect, writes document
+// data or retains rendered PNGs. Only the sandbox holds the exact comparison.
+async function planImages(batches: Map<string, Batch>, account: Account, layout: string) {
   const { cache, save } = await imageHistory();
+  const entries = Array.from(batches, ([digest, batch]) => {
+    const key = account.owner + ':' + digest;
+    const saved = cache[key];
+    const known = account.verified.get(key);
+    const state = !saved
+      ? 'new'
+      : saved === 'sending'
+        ? 'resolve'
+        : known?.asset === saved && known.until > Date.now()
+          ? 'reuse'
+          : 'check';
+    return { key, batch, saved, state };
+  });
+  const signature = JSON.stringify([
+    layout,
+    entries.map(({ key, batch, saved, state }) => [
+      key,
+      saved,
+      state,
+      batch.images.map((img) => img.base.id),
+    ]),
+  ]);
+  return { entries, cache, save, signature };
+}
+
+async function uploadAll(plan: Plan, account: Account, screen: string, rootId: string) {
+  const { entries, cache, save } = plan;
   const reports: { issue: ImageFailure; key: string }[] = [];
   let completed = 0,
     uploaded = 0;
-  const entries = Array.from(batches, ([digest, batch]) => {
-    const key = account.owner + ':' + digest;
-    return { key, batch, saved: cache[key] };
-  });
   const existing = entries.filter((entry) => entry.saved);
   const fresh = entries.filter((entry) => !entry.saved);
   async function processImage({ key, batch, saved }: (typeof entries)[number]) {
@@ -206,7 +254,7 @@ async function uploadAll(batches: Map<string, Batch>, account: Account, screen: 
       reports.push({ issue, key });
       report(issue.image.state, issue.message);
     } finally {
-      emit('progress', { text: 'Preparing Roblox images', current: ++completed, total: batches.size });
+      emit('progress', { text: 'Preparing Roblox images', current: ++completed, total: entries.length });
     }
   }
   async function run(list: typeof entries, initialCheck: boolean) {
@@ -223,6 +271,8 @@ async function uploadAll(batches: Map<string, Batch>, account: Account, screen: 
   }
   // Resume outstanding work first. If an earlier upload needs attention,
   // newly added artwork must wait until the existing issues are resolved.
+  const unresolved = existing.find((entry) => entry.saved === 'sending');
+  if (unresolved) await run([unresolved], false);
   await run(existing, false);
   if (fresh.length) {
     await account.preflight(Math.max(...fresh.map(({ batch }) => batch.bytes.length)));
@@ -300,8 +350,11 @@ export async function resolveImage(source: SceneNode, options: RecoveryAction) {
   emit('image-resolved', { action, name: image.base.name, rootId: source.id });
 }
 
-export async function exportScreen(source: SceneNode, options: Options) {
+export async function exportScreen(source: SceneNode, options: Options, reviewing = false) {
   forgetRecovery();
+  const pending = review;
+  review = undefined;
+  reviewCancelled = false;
   const { action, rootId, owner, approvedImages } = options;
   if (!['copy', 'file', 'zip', 'send'].includes(action)) throw new Error('Choose an export method.');
   if (source.id !== rootId || source.removed)
@@ -318,20 +371,71 @@ export async function exportScreen(source: SceneNode, options: Options) {
   if (account && (owner !== account.owner || approvedImages !== renders.length)) {
     throw new Error('The owner or image count changed. Confirm this export again.');
   }
-  const documentId = sourceDocumentId();
-  const batches = await renderAll(renders, zip);
-  const images: Record<string, Uint8Array> = {};
-  if (zip) for (const batch of batches.values()) images[batch.file] = batch.bytes;
-  const uploaded = account ? await uploadAll(batches, account, root.name, root.id) : 0;
+  const stale = new Error('The screen, owner or upload history changed. Review the images again.');
+  if (reviewing && !account) throw stale;
+  if (
+    !reviewing &&
+    (account || options.reviewId !== undefined) &&
+    (!account || !pending || pending.id !== options.reviewId || pending.until <= Date.now())
+  )
+    throw stale;
+  const savedDocumentId = figma.root.getPluginData('figroDocumentId');
   const layout = {
     figmaVersion: '2.0',
-    documentId,
+    documentId: savedDocumentId && /^[\w-]{1,160}$/.test(savedDocumentId) ? savedDocumentId : 'd'.repeat(160),
     rootWidth: root.width,
     rootHeight: root.height,
     ...settings,
-    imageOrder: Object.keys(images),
+    imageOrder: [] as string[],
     root,
   };
+  const draft = JSON.stringify(layout);
+  checkSize(draft, action === 'send', renders.length);
+  const batches = await renderAll(renders, zip, reviewing);
+  if (reviewing && reviewCancelled) return emit('review-cancelled');
+  let plan: Plan | undefined;
+  if (account) {
+    // Re-render at approval. A new PNG under the same layer ID, a different
+    // document link or a changed destination must invalidate the old consent.
+    plan = await planImages(batches, account, action + '\n' + draft);
+    if (reviewing) {
+      if (reviewCancelled) return emit('review-cancelled');
+      review = { id: ++nextReviewId, signature: plan.signature, until: Date.now() + 300000 };
+      const rows = plan.entries.map(({ batch, state }) => ({
+        id: batch.images[0].base.id,
+        name: batch.images[0].base.name,
+        size: batch.bytes.length,
+        uses: batch.images.length,
+        state,
+      }));
+      return emit('upload-review', {
+        reviewId: review.id,
+        action,
+        owner,
+        rootId,
+        approvedImages,
+        rows,
+        name: root.name,
+        linked: counts.images - renders.length,
+      });
+    }
+    if (
+      !pending ||
+      reviewCancelled ||
+      plan.signature !== pending.signature ||
+      pending.until <= Date.now() ||
+      source.removed
+    )
+      throw stale;
+  }
+  const images: Record<string, Uint8Array> = {};
+  if (zip) {
+    for (const batch of batches.values()) images[batch.file] = batch.bytes;
+    layout.imageOrder = Object.keys(images);
+    checkSize(JSON.stringify(layout), false);
+  }
+  layout.documentId = sourceDocumentId();
+  const uploaded = account && plan ? await uploadAll(plan, account, root.name, root.id) : 0;
   let tracking;
   if (action === 'send') {
     emit('progress', { text: 'Sending to Studio', current: 1, total: 1 });

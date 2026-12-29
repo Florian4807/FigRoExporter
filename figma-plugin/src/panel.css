@@ -1027,6 +1027,108 @@ dialog::backdrop {
 #dialog-title {
   outline: none;
 }
+#review-footer {
+  display: flex;
+  flex: none;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 22px 17px;
+  border-top: 1px solid var(--line);
+}
+#review-footer button.link {
+  width: auto;
+  min-height: 32px;
+}
+#review-footer .primary {
+  flex: 1;
+  height: auto;
+  min-height: 37px;
+  padding: 7px 9px;
+}
+dialog[data-screen='upload'] #modal {
+  padding-bottom: 14px;
+}
+.upload-owner,
+#upload-list li,
+#image-pages {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+}
+.upload-owner {
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--border);
+}
+.upload-owner > svg {
+  color: var(--accent);
+}
+.upload-owner b,
+#upload-list b,
+#upload-list small {
+  display: block;
+}
+.upload-owner b {
+  font-variant-numeric: tabular-nums;
+}
+.upload-owner .link {
+  min-height: 30px;
+}
+.plan-summary b {
+  display: block;
+  font-size: 14px;
+}
+.plan-summary p {
+  margin-top: 2px;
+  color: #c4c6d3;
+  font-variant-numeric: tabular-nums;
+}
+#upload-list {
+  padding: 0 12px;
+  margin: 0;
+  list-style: none;
+  background: var(--field);
+  border-radius: 9px;
+}
+#upload-list li {
+  margin: 0;
+  padding: 9px 0;
+}
+#upload-list li + li {
+  border-top: 1px solid var(--border);
+}
+#upload-list .thumb {
+  width: 34px;
+  height: 34px;
+  background: var(--base);
+}
+#upload-list small,
+#page-count {
+  font-variant-numeric: tabular-nums;
+}
+#upload-list span {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+#upload-list [data-stage='reuse'] {
+  color: var(--mint);
+}
+#upload-list [data-stage='resolve'],
+#upload-list [data-stage='check'] {
+  color: var(--warn);
+}
+#image-pages {
+  margin-top: 6px;
+  justify-content: space-between;
+}
+.upload-note {
+  font-size: 12px;
+  color: #bdc0cf;
+}
+.upload-note b {
+  color: var(--text);
+  font-weight: 550;
+}
 .image-problem {
   display: flex;
   align-items: center;
@@ -1253,6 +1355,24 @@ textarea {
   }
   .stack {
     gap: 10px;
+  }
+  dialog[data-screen='upload'] .modal-top {
+    padding-block: 9px 6px;
+  }
+  dialog[data-screen='upload'] #modal > .stack {
+    gap: 8px;
+  }
+  .upload-owner {
+    padding-bottom: 7px;
+  }
+  #upload-list li {
+    padding-block: 5px;
+  }
+  #image-pages {
+    margin-top: 1px;
+  }
+  #review-footer {
+    padding-block: 9px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

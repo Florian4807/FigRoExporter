@@ -11,7 +11,7 @@ async function create(options) {
     if (userId) await h.message('use-key', { kind, id: userId, key: 'fixture-key' });
     else await h.message('logout');
     h.messages.length = 0;
-    const result = await h.message('export', {
+    const result = await h.confirmedExport({
       action: zip ? 'zip' : 'copy',
       rootId: root.id,
       owner: kind + ':' + userId,
@@ -49,7 +49,7 @@ test('cached approval cannot cross a credential change or disconnect for the sam
   const first = await h.send(image);
   assert.equal(first.type, 'export-complete');
   const exportAgain = () =>
-    h.message('export', { action: 'copy', rootId: h.root.id, owner: 'user:11', approvedImages: 1 });
+    h.confirmedExport({ action: 'copy', rootId: h.root.id, owner: 'user:11', approvedImages: 1 });
   h.service.fail = true;
   assert.equal((await exportAgain()).type, 'export-complete');
   await h.message('use-key', { kind: 'user', id: '11', key: 'second-key' });
@@ -161,7 +161,7 @@ test('new links require confirmation and forgetting removes old and new secrets'
   assert.equal(h.last('connection').profiles.length, 0);
 });
 test('native tags survive and explicit image buttons flatten exactly once', async () => {
-  const { message, root, uploads } = await create();
+  const { message, root, uploads, confirmedExport } = await create();
   root.children = ['Search_textbox', 'Model_vpf', 'Card_canvas', 'Close_button_image'].map((name, i) => {
     const n = layer('3:' + i, name, 'RECTANGLE');
     n.effects = [{ visible: true }];
@@ -169,7 +169,7 @@ test('native tags survive and explicit image buttons flatten exactly once', asyn
   });
   await message('use-key', { kind: 'user', id: '11', key: 'fixture' });
   const result = JSON.parse(
-    (await message('export', { action: 'copy', rootId: root.id, owner: 'user:11', approvedImages: 1 })).json,
+    (await confirmedExport({ action: 'copy', rootId: root.id, owner: 'user:11', approvedImages: 1 })).json,
   );
   assert.deepEqual(
     result.root.children.map((n) => n.isImage),

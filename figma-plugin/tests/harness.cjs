@@ -151,6 +151,14 @@ function harness(options = {}) {
     await tick();
     return messages.at(-1);
   };
+  // Simulate the two explicit panel decisions. message('export', ...) stays
+  // available to exercise invalid, missing and stale confirmations.
+  const confirmedExport = async (fields) => {
+    if (!fields.approvedImages || fields.action === 'zip') return message('export', fields);
+    const review = await message('review-upload', fields);
+    if (review.type !== 'upload-review') return review;
+    return message('export', { ...fields, reviewId: review.reviewId });
+  };
   const last = (type) => messages.filter((m) => m.type === type).at(-1);
   const select = (...items) => {
     page.selection = items;
@@ -172,6 +180,7 @@ function harness(options = {}) {
     figma,
     page,
     message,
+    confirmedExport,
     last,
     select,
     open,

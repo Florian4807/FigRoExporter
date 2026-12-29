@@ -32,7 +32,7 @@ test('a paired importer gets nothing until the authorized owner supplies approve
   let receiver = await connect();
   const choose = (key) => h.message('use-key', { kind: 'group', id: fixtureId, key });
   const send = () =>
-    h.message('export', { rootId: root.id, action: 'send', owner: 'group:' + fixtureId, approvedImages: 1 });
+    h.confirmedExport({ rootId: root.id, action: 'send', owner: 'group:' + fixtureId, approvedImages: 1 });
   const blocked = async (message, state) => {
     const result = await send();
     assert.equal(result.type, 'export-error');
@@ -59,7 +59,7 @@ test('a paired importer gets nothing until the authorized owner supplies approve
   await blocked(/Roblox rejected/, 'Rejected');
   await blocked(/Roblox rejected/, 'Rejected');
   assert.equal(h.uploads.length, 0);
-  assert.equal((await h.message('export', { rootId: root.id, action: 'zip' })).type, 'export-complete');
+  assert.equal((await h.confirmedExport({ rootId: root.id, action: 'zip' })).type, 'export-complete');
   pixels++;
   assert.equal((await send()).type, 'export-complete');
   const delivered = await post('receive', { receiver });

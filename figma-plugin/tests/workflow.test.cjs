@@ -252,7 +252,7 @@ test('browser sign-in is session-only, switches owner and recovers from expired 
   assert.equal(h.urls.length, 1);
   assert.equal(h.last('connection').account.name, 'Test');
   await h.message('change-owner', { kind: 'group', id: '100' });
-  await h.message('export', { action: 'file', rootId: 's', owner: 'group:100', approvedImages: 1 });
+  await h.confirmedExport({ action: 'file', rootId: 's', owner: 'group:100', approvedImages: 1 });
   assert.equal(h.uploads[0].headers.Authorization, 'Bearer test-bearer');
   assert.equal(h.last('connection').account, null);
   assert.equal(h.data.size, 0);

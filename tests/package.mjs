@@ -67,7 +67,9 @@ if (windows && process.platform === 'win32') {
         cwd: root,
         windowsHide: true,
         input: input + '\r\n',
-        timeout: 6000,
+        // A first run from a freshly extracted runtime can spend several
+        // seconds in local file checks before the setup process starts.
+        timeout: 30000,
         encoding: 'utf8',
         env: { SystemRoot: process.env.SystemRoot, LOCALAPPDATA: profile },
       });
@@ -75,7 +77,11 @@ if (windows && process.platform === 'win32') {
       assert.equal(proc.status, 0, proc.stdout + proc.stderr);
       return proc.stdout;
     };
-    await mkdir(plugins, { recursive: true });
+    await mkdir(resolve(profile, 'Roblox'), { recursive: true });
+    assert.match(run('I'), /Installed .*verified/);
+    assert.equal(sha256(await readFile(dest)), sha256(entries['Studio/FigRoImporter.lua']));
+    assert.match(run('REMOVE'), /Removed FigRo/);
+    assert.deepEqual(await readdir(plugins), []);
     await writeFile(dest, old);
     assert.match(run(''), /No changes made/);
     assert.deepEqual(await readFile(dest), old);
@@ -90,7 +96,7 @@ if (windows && process.platform === 'win32') {
     assert.deepEqual(await readdir(plugins), []);
     assert.match(run('R'), /Restored .*verified/);
     assert.equal(sha256(await readFile(dest)), sha256(entries['Studio/FigRoImporter.lua']));
-    console.log('Packaged Windows launcher passed cancel, update, rollback, removal and recovery.');
+    console.log('Packaged Windows launcher passed fresh install, cancel, update, rollback, removal and recovery.');
   } finally {
     await rm(profile, { recursive: true, force: true });
   }

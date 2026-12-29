@@ -1,20 +1,7 @@
 import { makePackage } from './package.mjs';
 import { recoveryDialogs } from './recovery';
-import {
-  $,
-  all,
-  esc,
-  icon,
-  state,
-  send,
-  error,
-  paired,
-  owner,
-  ownerLabel,
-  note,
-  toast,
-  top,
-} from './panel-state';
+import { uploadDialogs } from './upload-review';
+import { $, all, esc, icon, state, send, error, paired, ownerLabel, note, toast, top } from './panel-state';
 import { changeTab } from './inspector';
 
 const dialog = $('#dialog');
@@ -151,6 +138,8 @@ function deliveryStatus({ id, status }) {
 function show(screen, title, html) {
   stopTracking();
   state.screen = screen;
+  dialog.dataset.screen = screen;
+  $('#review-footer')?.remove();
   $('#toast').hidden = true;
   $('#dialog-title').textContent = title;
   $('#feedback').hidden = true;
@@ -161,10 +150,13 @@ function show(screen, title, html) {
   $('#dialog-title').focus({ preventScroll: true });
 }
 function close() {
+  if (state.screen === 'reviewing') return $('#cancel-review')?.click();
   if (state.busy) return;
+  if (state.screen === 'upload') send('discard-review');
   stopTracking();
   if (state.screen === 'signing') send('cancel-login');
   state.screen = null;
+  $('#review-footer')?.remove();
   state.intent = '';
   dialog.close();
 }
@@ -415,6 +407,7 @@ export function startSample(key) {
 }
 
 function chooseExport() {
+  if (!state.root) return close();
   state.intent = '';
   const count = state.counts.upload;
   show(
@@ -446,6 +439,7 @@ function chooseExport() {
   );
   for (const action of ['copy', 'send', 'file', 'zip']) $('#' + action).onclick = () => proceed(action);
 }
+const uploads = uploadDialogs({ show, button, privacy, chooseExport, run, proceed, connect });
 function proceed(action) {
   if (!state.root) {
     close();
@@ -456,37 +450,7 @@ function proceed(action) {
   const count = state.counts.upload;
   if (action !== 'zip' && count) {
     if (!state.account) return connect();
-    const approved = { owner: owner(), approvedImages: count, rootId: state.root.id };
-    show(
-      'upload',
-      'Confirm image uploads',
-      '<div class="hint"><b>' +
-        esc(state.root.output) +
-        '</b><br>Up to ' +
-        count +
-        (count === 1 ? ' new image · ' : ' new images · ') +
-        esc(ownerLabel()) +
-        '</div>' +
-        '<p>FigRo reuses matching images for this owner and rechecks pending uploads. Only new artwork needs an upload. New PNGs, asset names, owner ID and your ' +
-        (state.account.signedIn ? 'sign-in token' : 'API key') +
-        ' pass through <b>' +
-        service() +
-        '</b> to Roblox.</p>' +
-        '<p>FigRo checks ownership and moderation before delivery. Confirm that <b>' +
-        esc(state.account.name) +
-        '</b> should own the new assets. You can review the layout in Studio before applying it.</p>' +
-        button(
-          'upload',
-          'Upload and ' + (action === 'send' ? 'send' : action === 'copy' ? 'copy' : 'download'),
-        ) +
-        button('edit-owner', 'Change owner', 'soft') +
-        button('offline', 'Download ZIP instead', 'link') +
-        privacy(),
-    );
-    $('#upload').onclick = () => run(action, approved);
-    $('#edit-owner').onclick = () => connect();
-    $('#offline').onclick = () => proceed('zip');
-    return;
+    return uploads.begin(action);
   }
   run(action, { rootId: state.root.id });
 }
@@ -682,6 +646,9 @@ export function handle(msg) {
         $('#progress').value = msg.current;
       }
       break;
+    case 'upload-review':
+    case 'review-cancelled':
+      return uploads.complete(msg);
     case 'image-resolved':
       state.busy = false;
       top();

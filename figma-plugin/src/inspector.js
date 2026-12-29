@@ -155,8 +155,9 @@ let observer;
 export function thumb(id, bytes) {
   const url = bytes?.length ? URL.createObjectURL(new Blob([bytes], { type: 'image/png' })) : '';
   state.thumbs.set(id, url);
-  const element = all('[data-thumb]').find((n) => n.dataset.thumb === id);
-  if (element && url) element.innerHTML = '<img alt="" src="' + url + '">';
+  for (const element of all('[data-thumb]')) {
+    if (element.dataset.thumb === id && url) element.innerHTML = '<img alt="" src="' + url + '">';
+  }
 }
 function assets() {
   const list = state.layers.filter((n) => n.image);
