@@ -16,6 +16,10 @@ function ToolPages.tabs(ui, parent, entries, selected, choose)
         tab.AutoButtonColor = not active
         tab.TextWrapped = false
         tab.TextSize = if ui.compact then 12 else 14
+        if ui.compact then
+            local inset = tab:FindFirstChild("Inset")
+            inset.PaddingLeft, inset.PaddingRight = UDim.new(), UDim.new()
+        end
         tab.TextColor3 = if active then colors.accent else colors.dim
         tab.Font = if active then Enum.Font.BuilderSansBold else Enum.Font.BuilderSansMedium
         if active then

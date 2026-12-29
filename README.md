@@ -154,6 +154,8 @@ Use **Scale** to resize a screen together with its padding, list gaps, grid cell
 
 In Studio, select controls in Explorer and open **Edit**. Move by a set number of pixels, align to a parent or a group, distribute equal gaps, move an anchor or resize in proportion. **Size → Convert units** switches position, size or both between scale and pixels. [See the edit safeguards](REIMPORT.md#edit-in-studio).
 
+**History** lists recent Studio imports. Choose **View details → Review layout** to compare a previous input with the current screen. Saving copies between sessions is optional. [See what history remembers](REIMPORT.md#import-history).
+
 Fonts, gradients, rotations, masks, complex layouts and interaction behavior can differ. Review warnings and test device sizes in Studio. The importer creates UI only. It does not generate game logic, scripts or purchase actions.
 
 The compatibility reader recognizes older trailing tags such as `_button`, `_image`, `_white`, `_ignore`, `_scroll`, `_canvas`, `_vpf`, `_input`, `_list` and `_grid`. New designs can use the Studio properties panel. The two example routes have separate source identities. Use a fresh place to switch from a built-in Studio sample to a Figma-created sample of the same name.

@@ -43,6 +43,14 @@ In Scale, the scroll area uses the visible children's bounds at export, includin
 
 When a parent changes size, padding or scrolling area, review the full screen before updating a single child. If a different layout already controls the parent, Studio stops the update. Restore the original Figma layout or inspect the old Studio layout and move it outside the screen before applying the change. FigRo keeps local layouts intact.
 
+## Import history
+
+**History** lists up to 12 recent import results, including selection updates. Open **View details** to see the result, select the linked screen or review the original input again. The saved input includes skipped changes and matched ZIP image IDs. Your decisions are made again against the current place. Review the destination and changes before applying. To reverse the last operation exactly, use Studio Undo.
+
+History keeps review copies up to 256 KB each within a 1 MB total. Older or larger entries may show a summary only. Keep your original Figma file and exported packages. History does not store the image files.
+
+By default the list lasts for this Studio session. **Save history on device** stores recent and future inputs, including design text, in your local Studio plugin settings. **Stop saving history** removes the saved copy. **Clear history** removes the entries, leaving your storage preference unchanged. Neither action changes your place. If saving pauses because another window changed the list, close the other window before reloading the saved list. Reloading replaces this window's session list.
+
 ## Edit in Studio
 
 Select one or more GUI objects in Explorer, then open **Edit**. These tools work on imported and hand-built UI. Each action is one Studio Undo step. Edits to linked layers stay local and follow the same review rules as changes made in Properties.

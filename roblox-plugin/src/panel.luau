@@ -1067,6 +1067,7 @@ local function makePanel(host, light, active, services)
     end
 
     local inspection, closed
+    local history = ImportHistory.open(services.history)
     local function checkOptions(quick)
         return {
             quick = quick,
@@ -1145,6 +1146,7 @@ local function makePanel(host, light, active, services)
     end
     local function navigate(section)
         inspection = nil
+        history.confirm, history.detail = nil, nil
         page = section
         report(nil)
         if section == "edit" then
@@ -1176,6 +1178,20 @@ local function makePanel(host, light, active, services)
             navigate = navigate,
             refreshEdit = refreshEdit,
             geometry = services.editGeometry,
+            reloadHistory = function()
+                history = ImportHistory.open(services.history)
+                report(nil)
+                render()
+            end,
+            replay = function(entry)
+                local ok, data, images = pcall(ImportHistory.input, entry)
+                if ok then
+                    review(data, "History", nil, nil, images)
+                else
+                    report("This review copy could not be opened. Use the original export.", "amber")
+                    render()
+                end
+            end,
             back = function()
                 if not current then
                     return navigate("home")
@@ -1213,6 +1229,15 @@ local function makePanel(host, light, active, services)
         end
         local action = if plan.target then "Update in StarterGui" else "Create in StarterGui"
         caption(box, "Path", pending.from .. "  /  " .. action, 13, colors.dim)
+        if pending.from == "History" then
+            caption(
+                box,
+                "HistoryNotice",
+                "Reviewing an earlier input, including any skipped edits. Nothing changes until you apply.",
+                13,
+                colors.amber
+            )
+        end
         if plan.scope then
             caption(box, "Scope", "Selection only · " .. short(plan.scope.label, 90), 14, colors.mint, true)
             caption(
@@ -1364,6 +1389,10 @@ local function makePanel(host, light, active, services)
             corners(field, 7)
             padding(field, 10, 9)
         end
+        button(body, "OpenHistory", "View import history", function()
+            applied = nil
+            navigate("history")
+        end, "accent")
         button(foot, "NextImport", "Import another screen", reset, "primary")
     end
 
@@ -1767,13 +1796,16 @@ local function makePanel(host, light, active, services)
             end, "accent", UDim2.fromOffset(if compact then 62 else 70, 30))
             inspect.Position = UDim2.new(1, if compact then -70 else -84, 0, 12)
         end
-        local navigation = page == "home" or page == "edit" or (page == "check" and inspection.from == "home")
+        local navigation = page == "home"
+            or page == "edit"
+            or page == "history"
+            or (page == "check" and inspection.from == "home")
         local top = 55
         if navigation then
             local strip = ToolPages.tabs(
                 toolUI(),
                 panel,
-                { { "home", "Import" }, { "edit", "Edit" }, { "check", "Check" } },
+                { { "home", "Import" }, { "edit", "Edit" }, { "check", "Check" }, { "history", "History" } },
                 page,
                 navigate
             )
@@ -1817,6 +1849,8 @@ local function makePanel(host, light, active, services)
             ToolPages.check(toolUI(), inspection)
         elseif page == "edit" then
             ToolPages.edit(toolUI(), edit)
+        elseif page == "history" then
+            ToolPages.history(toolUI(), history)
         else
             home()
         end
@@ -1838,7 +1872,7 @@ local function makePanel(host, light, active, services)
         if pending and pending.update then
             pending.update("dismissed")
         end
-        page, pending, applied = "home", nil, nil
+        page, pending, applied = if pending and pending.from == "History" then "history" else "home", nil, nil
         report(nil)
         render()
     end
@@ -1886,7 +1920,7 @@ local function makePanel(host, light, active, services)
         pending.bindings = bindings
         showPlan(plan, changed)
     end
-    review = function(input, from, archive, update)
+    review = function(input, from, archive, update, savedImages)
         if busy then
             return
         end
@@ -1904,6 +1938,9 @@ local function makePanel(host, light, active, services)
                 )
             end
             local art = collectArtwork(data, archive)
+            if savedImages then
+                ImportHistory.applyImages(art, savedImages)
+            end
             local bindings, missing
             if art then
                 local _
@@ -2018,8 +2055,17 @@ local function makePanel(host, light, active, services)
                         else "unchanged"
                 )
             end
+            -- The import has committed. A local settings failure must never
+            -- turn a successful import into a failed or duplicate transfer.
+            local recorded, saved = pcall(ImportHistory.add, history, pending, applied)
             pending, page = nil, "done"
-            report(nil)
+            report(
+                if not recorded
+                    then "Import complete. History was unavailable."
+                    elseif not saved then "Import complete. History is available for this session only."
+                    else nil,
+                "amber"
+            )
         end)
         busy = false
         if not ok then
@@ -2097,6 +2143,7 @@ end
 local panelController = makePanel(widget, lightTheme(), function()
     return widget.Enabled
 end, {
+    history = ImportHistory.storage(plugin, StudioService),
     artRoots = {
         game:GetService("Workspace"),
         game:GetService("ReplicatedStorage"),

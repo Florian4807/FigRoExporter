@@ -147,11 +147,26 @@ local create = luau.load(
 )()
 local host = widget("Host")
 local imports = { DescendantAdded = signal() }
+local historyValue = nil
 host.AbsoluteSize = roblox.Vector2.new(388, 626)
 local controller = create(host, false, function()
     return true
 end, {
     artRoots = { imports },
+    history = {
+        read = function()
+            return historyValue
+        end,
+        write = function(value)
+            historyValue = value
+        end,
+        encode = function(value)
+            return value
+        end,
+        decode = function(value)
+            return value
+        end,
+    },
     editGeometry = function(obj)
         local w, h = obj.Size.X.Scale * 400 + obj.Size.X.Offset, obj.Size.Y.Scale * 200 + obj.Size.Y.Offset
         return {
@@ -252,6 +267,38 @@ checked.Name = oldName
 click("Recheck")
 click("Back")
 assert(get("State").Text == "Screen created" and recordings == 1)
+do
+    click("OpenHistory")
+    assert(historyValue == nil and get("HistoryName1").Text == "Item shop")
+    click("SaveHistory")
+    assert(get("Question").Text:find("device"))
+    click("CancelHistory")
+    assert(historyValue == nil)
+    click("SaveHistory")
+    click("ConfirmHistory")
+    assert(historyValue and get("StorageSummary").Text:find("Saved"))
+    click("ImportDetails1")
+    click("LocateImport")
+    assert(selected[1] == root.Parent)
+    selected = {}
+    click("ReplayImport")
+    assert(get("HistoryNotice").Text:find("earlier") and get("Apply").Text == "Done")
+    click("Back")
+    assert(recordings == 1 and get("HistoryName").Text == "Item shop")
+    click("ForgetImport")
+    click("ConfirmHistory")
+    assert(get("EmptyHistory") and historyValue and not historyValue:find("Item shop"))
+    click("SaveHistory")
+    click("ConfirmHistory")
+    assert(historyValue == "")
+    click("Tabhome")
+    click("Shop")
+    click("Apply")
+    assert(get("State").Text == "Up to date" and recordings == 1)
+    print(
+        "History dock replayed a layout through review without writing and honored save, remove and disable choices"
+    )
+end
 print("Dock checks preserve the draft, summary, review choices and undo stack and reject stale result paths")
 root.Caption.Text = "Studio edit"
 click("ReviewRevision")
