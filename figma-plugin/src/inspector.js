@@ -400,13 +400,25 @@ function deviceReview() {
     .join('');
   let detail = '';
   if (current) {
-    const { controls, clipped, profile } = current;
+    const { controls, clipped, profile, minimum } = current;
     detail =
       '<h3 id="device-detail">' +
       profile.label +
       ' estimate</h3>' +
+      (state.device === 'custom'
+        ? '<p>' +
+          (profile.touch ? 'Touch targets checked. ' : 'Touch checks off. ') +
+          'Custom sizes omit the thumbstick and jump guides.</p>'
+        : '') +
       (clipped
         ? '<p class="warn">The fixed-size screen extends outside this viewport. Try Scale under Screen sizing.</p>'
+        : '') +
+      (minimum
+        ? '<p>For a ' +
+          touchTarget +
+          ' px touch target here, make both sides at least <b>' +
+          minimum +
+          ' px</b> in Figma.</p>'
         : '') +
       (!controls.length ? '<p>No visible buttons or text inputs on this screen.</p>' : '') +
       [...controls]
@@ -438,8 +450,12 @@ function deviceReview() {
         .join('');
   }
   return (
-    '<section class="device-review"><h3>Check screen sizes</h3>' +
-    '<p>These estimates use landscape viewports. On touch screens, look for controls under ' +
+    '<section class="device-review"><div class="review-head"><h3>Check screen sizes</h3>' +
+    '<button class="soft" id="custom-size">' +
+    icon(state.customSize ? 'settings' : 'add', 14) +
+    (state.customSize ? 'Edit size' : 'Custom') +
+    '</button></div>' +
+    '<p>Phone and tablet presets flag controls under ' +
     touchTarget +
     ' px and overlaps with the default thumbstick or jump button.</p>' +
     allDevices +

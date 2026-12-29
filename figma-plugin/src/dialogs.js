@@ -19,6 +19,8 @@ import {
   exportCounts,
 } from './panel-state';
 import { changeTab } from './inspector';
+import { chooseDevice, setCustomSize } from './canvas';
+import { customProfile, projectScreen, touchTarget } from './devices.mjs';
 
 const dialog = $('#dialog');
 const button = (id, text, style = 'primary') =>
@@ -180,6 +182,95 @@ function close() {
   state.intent = '';
   dialog.close();
 }
+function customSizeDialog() {
+  if (!state.root || state.busy || dialog.open) return;
+  const initial = state.customSize || { width: 390, height: 844, touch: true };
+  show(
+    'custom-size',
+    'Check a custom size',
+    '<p>Enter the usable area after device insets, in logical pixels. This preview leaves your design unchanged.</p>' +
+      '<form id="size-form" class="stack">' +
+      '<div class="row size-fields">' +
+      '<label>Width (px)<input id="custom-width" inputmode="numeric" autocomplete="off" required></label>' +
+      '<button id="swap-size" type="button" class="square" aria-label="Swap width and height" title="Swap width and height">' +
+      icon('switch') +
+      '</button>' +
+      '<label>Height (px)<input id="custom-height" inputmode="numeric" autocomplete="off" required></label>' +
+      '</div>' +
+      '<label class="check"><input type="checkbox" id="custom-touch">Check ' +
+      touchTarget +
+      ' px touch targets</label>' +
+      '<div id="size-result" class="hint" role="status"></div>' +
+      '<small>Your custom size stays in Review for this session and appears in saved reviews. Only the built-in presets estimate jump and thumbstick overlap.</small>' +
+      '<div class="row">' +
+      (state.customSize
+        ? '<button class="soft wide" type="button" id="remove-size">Remove size</button>'
+        : '<button class="soft wide" type="button" id="cancel-size">Cancel</button>') +
+      button('preview-size', 'Preview size') +
+      '</div></form>',
+  );
+  const width = $('#custom-width'),
+    height = $('#custom-height'),
+    touch = $('#custom-touch'),
+    result = $('#size-result');
+  width.value = initial.width;
+  height.value = initial.height;
+  touch.checked = initial.touch;
+  function estimate() {
+    const value = (field) => (/^\d+$/.test(field.value.trim()) ? Number(field.value) : NaN);
+    let profile;
+    try {
+      profile = customProfile({ width: value(width), height: value(height), touch: touch.checked });
+    } catch (e) {
+      result.textContent = e.message;
+      result.classList.add('warning');
+      $('#preview-size').disabled = true;
+      return;
+    }
+    if (!state.root) {
+      result.textContent = 'Select a screen in Figma to preview this size.';
+      result.classList.add('warning');
+      $('#preview-size').disabled = true;
+      return;
+    }
+    const { factor, flagged, controls, clipped, issues } = projectScreen(
+      state.root,
+      profile,
+      state.positionMode,
+    );
+    result.classList.toggle('warning', !!issues);
+    result.textContent =
+      Math.round(factor * 100) +
+      '% scale · ' +
+      (controls.length
+        ? flagged.length + ' of ' + controls.length + ' controls flagged'
+        : 'No controls detected') +
+      (clipped ? ' · Screen clipped' : '');
+    $('#preview-size').disabled = false;
+    return profile;
+  }
+  function finish(profile) {
+    close();
+    setCustomSize(profile);
+    changeTab('preview');
+    $('#device').focus();
+  }
+  $('#size-form').oninput = estimate;
+  $('#swap-size').onclick = () => {
+    [width.value, height.value] = [height.value, width.value];
+    estimate();
+  };
+  if (state.customSize) $('#remove-size').onclick = () => finish(null);
+  else $('#cancel-size').onclick = close;
+  $('#size-form').onsubmit = (e) => {
+    e.preventDefault();
+    const profile = estimate();
+    if (profile) finish(profile);
+  };
+  estimate();
+  width.select();
+}
+
 function pairDialog() {
   if (paired()) {
     show(
@@ -914,8 +1005,14 @@ export function handle(msg) {
   }
 }
 export function initDialogs() {
+  $('#device').onchange = ({ target }) => {
+    if (target.value !== 'size') return chooseDevice(target.value);
+    target.value = state.device;
+    customSizeDialog();
+  };
   $('#review').addEventListener('click', (event) => {
     if (event.target.closest('#save-review')) prepareReview();
+    if (event.target.closest('#custom-size')) customSizeDialog();
   });
   $('#close').onclick = close;
   dialog.oncancel = (e) => {

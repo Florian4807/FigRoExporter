@@ -62,7 +62,9 @@ The guided change works on a freshly created shop or Level up sample in the same
 
 ![FigRo preview with tablet touch guides](docs/images/figma-panel.png)
 
-The estimates use four landscape viewports. **Review** counts affected controls once across devices. It also flags a clipped screen once. The check uses a 44 px touch target and rectangles for the default thumbstick and jump button. Test actual controls and interactions in Studio. See [simulator measurements](docs/device-checks.md).
+The four presets use landscape viewports. **Review** counts affected controls once across devices. It also flags a clipped screen once. The phone and tablet presets check for a 44 px touch target and overlap with the default thumbstick and jump button.
+
+Choose **Review → Custom** or **Custom…** in the preview menu to try a portrait phone, a console or your own viewport. Enter the usable width and height after insets. Swap the dimensions to check the other orientation. With touch checks on, select the warning above the artwork to see the minimum size to use in Figma. Custom sizes omit the movement guides. The custom size stays in the panel and saved reviews until you remove it or close the plugin. Test actual controls in Studio. See [measured examples](docs/device-checks.md).
 
 ### Restyle a reward
 

@@ -4,6 +4,25 @@ On 28 December 2026, the Item shop and Daily quests samples each ran on these 30
 
 ![Item shop in the Galaxy Tab A8 simulator with the default movement controls visible](images/studio-shop-touch.jpg)
 
+## Custom viewport checks on 29 December 2026
+
+In Studio Play, the RC31 importer’s shop and the Level up design from Figma were measured inside ten temporary frames in PlayerGui. The QA experience kept its landscape setting and the screens used device safe insets. Each frame represents the usable area after insets. These measurements test the actual Roblox controls at arbitrary sizes. They do not simulate a rotated device, notch or default controls.
+
+| Usable area | Smallest shop button side | Level up button height |
+| --- | ---: | ---: |
+| 320 × 180 | 23.6 | 33.1 |
+| 360 × 780 | 28.4 | 39.7 |
+| 390 × 844 | 30.7 | 43.1 |
+| 844 × 390 | 51.3 | 71.8 |
+| 668 × 375 | 49.3 | 69.0 |
+| 760 × 456 | 60.0 | 84.0 |
+| 960 × 540 | 71.0 | 99.4 |
+| 1280 × 720 | 94.7 | 132.6 |
+| 1920 × 1080 | 142.1 | 198.9 |
+| 2560 × 1440 | 189.4 | 265.2 |
+
+Measurements are logical pixels rounded down to one decimal. All 14 visible shop labels and all three visible Level up labels reported TextFits at every size. Several controls still fell below 44 px. To reproduce this in Figma, create the shop, choose **Scale** and open **Review → Custom**. At 390 × 844 with touch checks on, all three buttons should be flagged. Each needs at least 86 × 86 px in the 760 × 456 design to reach a 44 px target at that scale. Swapping to 844 × 390 clears those size warnings.
+
 ## Level up interaction
 
 On 28 December 2026, the gold revision of the Level up sample was tested in Studio Play after a Figma update, Undo and Redo. The same button with a test LocalScript changed its label to “Aurora equipped” on all four presets. No TextLabel reported clipping. Measurements below use the live viewport and button bounds, rounded to the nearest logical pixel. These were simulator clicks on a local test place.

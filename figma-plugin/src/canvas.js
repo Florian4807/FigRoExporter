@@ -1,6 +1,6 @@
 import { $, esc, icon, send, state } from './panel-state';
 import { initSamples } from './welcome';
-import { deviceIssueCount, profiles, projectScreen } from './devices.mjs';
+import { deviceIssueCount, previewProfiles, projectScreen } from './devices.mjs';
 
 let zoom = 1,
   dx = 0,
@@ -44,7 +44,7 @@ function guides({ profile, flagged }) {
 export function refreshDevices() {
   state.projections = {};
   if (!state.root) return;
-  for (const [id, profile] of Object.entries(profiles))
+  for (const [id, profile] of Object.entries(previewProfiles(state.customSize)))
     state.projections[id] = projectScreen(state.root, profile, state.positionMode);
   state.deviceIssues = deviceIssueCount(state.projections);
   showDevice();
@@ -73,7 +73,7 @@ function showDevice() {
 }
 
 export function chooseDevice(id) {
-  if (id !== 'canvas' && !Object.hasOwn(profiles, id)) return;
+  if (id !== 'canvas' && !Object.hasOwn(state.projections, id)) return;
   state.device = id;
   showDevice();
   fit();
@@ -183,10 +183,25 @@ function change(factor) {
   zoom = next;
   position();
 }
+function deviceOptions() {
+  const select = $('#device');
+  select.replaceChildren(new Option('Canvas', 'canvas'));
+  for (const [id, profile] of Object.entries(previewProfiles(state.customSize)))
+    select.add(new Option(profile.label, id));
+  select.add(new Option(state.customSize ? 'Edit size…' : 'Custom…', 'size'));
+}
+
+export function setCustomSize(profile) {
+  state.customSize = profile;
+  state.device = profile ? 'custom' : state.device === 'custom' ? 'canvas' : state.device;
+  deviceOptions();
+  refreshDevices();
+  fit();
+}
+
 export function initCanvas() {
   initSamples();
-  for (const [id, profile] of Object.entries(profiles)) $('#device').add(new Option(profile.label, id));
-  $('#device').onchange = (event) => chooseDevice(event.target.value);
+  deviceOptions();
   $('#device-result').onclick = () => {
     $('#tab-review').click();
     $('#device-detail')?.scrollIntoView({ block: 'start' });

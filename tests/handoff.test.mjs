@@ -56,6 +56,25 @@ test('Default screen review uses numbered controls and omits identifiers and ina
   assert.doesNotMatch(report, /<(?:script|form|a|object|link|iframe|embed|base)\b|https?:\/\//i);
 });
 
+test('custom offline viewport only uses approved fields and omits unmeasured zones', () => {
+  const customSize = {
+    width: 390,
+    height: 844,
+    touch: true,
+    label: '<script>test</script>',
+    zones: [{ name: 'secret' }],
+  };
+  const report = reviewPage({ ...input, root: screen(), customSize });
+  assert.match(report, /Custom estimate/);
+  assert.match(report, /390 × 844 px/);
+  assert.match(report, /Touch targets checked/);
+  assert.doesNotMatch(report, /secret|<script|internal-id|private-/);
+  assert.throws(
+    () => reviewPage({ ...input, root: screen(), customSize: { ...customSize, height: '9px' } }),
+    /whole number/,
+  );
+});
+
 test('Optional control names are plain text and include only visible, unflattened controls', () => {
   const root = screen();
   root.output = 'Example </title><b>Hello</b> & "界"';

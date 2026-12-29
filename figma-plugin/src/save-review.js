@@ -31,7 +31,7 @@ export function reviewDialog({ show, close, button, download }) {
   function prepare() {
     if (state.busy || !state.root || $('#dialog').open) return;
     const picture = $('#picture');
-    const { rev, root, counts, positionMode, applyAspectRatio } = state;
+    const { rev, root, counts, positionMode, applyAspectRatio, customSize } = state;
     if (!picture || picture.dataset.rev !== String(rev) || !picture.complete) return stale();
     let image;
     try {
@@ -43,7 +43,9 @@ export function reviewDialog({ show, close, button, download }) {
     show(
       'review-file',
       'Save a screen review',
-      '<p>One HTML file with the artwork below and four device estimates. Open it offline in a browser or print the selected view.</p>' +
+      '<p>One HTML file with the artwork below and four device estimates' +
+        (customSize ? ' plus your ' + customSize.width + ' × ' + customSize.height + ' custom size' : '') +
+        '. Open it offline in a browser or print the selected view.</p>' +
         '<div class="proof-art"><img alt="Artwork included in the review"></div>' +
         '<div class="proof-meta"><span>' +
         Math.round(root.width) +
@@ -84,6 +86,7 @@ export function reviewDialog({ show, close, button, download }) {
           counts,
           positionMode,
           applyAspectRatio,
+          customSize,
           image,
           names: names.checked,
         });

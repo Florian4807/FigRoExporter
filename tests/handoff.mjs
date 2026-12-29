@@ -181,6 +181,62 @@ export async function saveReview(page, h, browser, screenshot) {
   } finally {
     await test.close();
   }
+  await click('#custom-size');
+  assert.equal(await page.inputValue('#custom-width'), '390');
+  assert.match(await page.locator('#size-result').textContent(), /3 of 3 controls flagged/);
+  await screenshot('figma-custom-size');
+  await checkText(page, '#dialog');
+  await click('#swap-size');
+  assert.equal(await page.inputValue('#custom-width'), '844');
+  assert.match(await page.locator('#size-result').textContent(), /0 of 3 controls flagged/);
+  await click('#swap-size');
+  await page.fill('#custom-height', '844.5');
+  assert(await page.locator('#preview-size').isDisabled());
+  await page.fill('#custom-height', '844');
+  await click('#custom-touch');
+  assert.match(await page.locator('#size-result').textContent(), /0 of 3 controls flagged/);
+  await click('#custom-touch');
+  await page.locator('#custom-width').press('Enter');
+  assert.equal(await page.inputValue('#device'), 'custom');
+  assert.equal(await page.locator('.touch-zone').count(), 0);
+  assert.equal(await page.locator('.risk').count(), 3);
+  assert.equal(await page.locator('#issue-count').textContent(), '3');
+  await screenshot('figma-custom-portrait');
+  await page.selectOption('#device', 'size');
+  await page.fill('#custom-width', '780');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.inputValue('#device'), 'custom');
+  await click('#device-result');
+  assert.match(await page.locator('#review').textContent(), /at least 86 px/);
+  await screenshot('figma-custom-review');
+  await click('#save-review');
+  assert.match(await page.locator('#modal').textContent(), /390 × 844 custom/);
+  const custom = await save('#save-review-file');
+  await click('#done');
+  const customPage = await browser.newPage({
+    viewport: { width: 320, height: 700 },
+    javaScriptEnabled: false,
+  });
+  try {
+    await customPage.setContent(custom);
+    await customPage.locator('label[for="view-custom"]').click();
+    assert(await customPage.locator('.assessment .for-custom').isVisible());
+    assert.equal(await customPage.locator('.for-custom .target.flagged').count(), 3);
+    assert.equal(await customPage.locator('.for-custom .zone').count(), 0);
+    const box = await customPage.locator('.viewport').boundingBox();
+    assert(Math.abs(box.width / box.height - 390 / 844) < 0.001);
+    assert(await customPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await customPage.screenshot({ path: 'test-results/review-custom.png', fullPage: true });
+  } finally {
+    await customPage.close();
+  }
+  await click('#custom-size');
+  await click('#remove-size');
+  assert.equal(await page.inputValue('#device'), 'canvas');
+  assert.equal(await page.locator('#issue-count').textContent(), '0');
+  await page.selectOption('#device', 'size');
+  await click('#cancel-size');
+  assert.equal(await page.inputValue('#device'), 'canvas');
   assert.equal(h.calls.length, original);
   await click('#tab-preview');
 }

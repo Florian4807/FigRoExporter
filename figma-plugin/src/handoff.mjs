@@ -1,4 +1,4 @@
-import { profiles, projectScreen, touchTarget } from './devices.mjs';
+import { previewProfiles, projectScreen, touchTarget } from './devices.mjs';
 import { reportStyles } from './handoff-style.mjs';
 
 // A standalone review contains one re-encoded PNG, numeric placement estimates
@@ -50,7 +50,15 @@ function controlGuide({ x, y, size, name }, profile, index) {
   return `<span class="zone" style="${box({ x, y, width: size, height: size }, profile)}"><svg viewBox="0 0 100 100"><title>${name}</title>${shape}</svg></span>`;
 }
 
-export function reviewPage({ root, counts, positionMode, applyAspectRatio, image, names = false }) {
+export function reviewPage({
+  root,
+  counts,
+  positionMode,
+  applyAspectRatio,
+  image,
+  names = false,
+  customSize,
+}) {
   if (
     typeof image !== 'string' ||
     image.length > 16 * 1024 * 1024 ||
@@ -66,7 +74,7 @@ export function reviewPage({ root, counts, positionMode, applyAspectRatio, image
     throw Error('Choose a visible screen for review.');
   const title = (names && text(root.output)) || 'Screen review';
   const canvas = { label: 'Canvas', width: root.width, height: root.height, zones: [] };
-  const views = Object.entries({ canvas, ...profiles }).map(([key, profile]) => {
+  const views = Object.entries({ canvas, ...previewProfiles(customSize) }).map(([key, profile]) => {
     const item = projectScreen(root, profile, positionMode);
     const controls = item.controls
       .slice()
@@ -111,17 +119,31 @@ ${radio}:checked ~ .layout .artwork {${box(screen, profile)}}`;
     })
     .join('');
   const assessments = views
-    .map(({ key, profile, issues, clipped, controls, rows }) => {
+    .map(({ key, profile, issues, clipped, controls, rows, minimum }) => {
       const summary = !controls.length
         ? 'No visible controls'
         : key === 'canvas'
           ? count(controls.length, 'control') + ' in the design'
           : !issues
-            ? 'No size or overlap warnings'
+            ? key === 'custom'
+              ? 'No warnings'
+              : 'No size or overlap warnings'
             : count(issues, 'warning');
-      const note = clipped
+      let note = clipped
         ? '<p class="warn">The frame extends outside this viewport. Try Scale in FigRo.</p>'
         : '';
+      if (key === 'custom')
+        note +=
+          '<p>' +
+          (profile.touch ? 'Touch targets checked.' : 'Touch checks off.') +
+          ' No thumbstick or jump guides.</p>';
+      if (minimum)
+        note +=
+          '<p>For a ' +
+          touchTarget +
+          ' px target, make both sides at least <b>' +
+          number(minimum) +
+          ' px</b> in Figma.</p>';
       const tab = rows
         .map(
           (c) =>
@@ -160,7 +182,7 @@ ${radio}:checked ~ .layout .artwork {${box(screen, profile)}}`;
   <fieldset><legend>Preview size</legend>
     ${input}
     <input type="checkbox" class="choice" id="show-targets" aria-label="Mark controls">
-    <div class="toolbar"><div class="switches">${switches}</div>
+    <div class="toolbar"><div class="switches${customSize ? ' extended' : ''}">${switches}</div>
       <label class="toggle" for="show-targets"><span aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 3 3 7-7"/></svg></span> Mark controls</label></div>
     <div class="layout">
       <div class="drawing">
@@ -175,7 +197,7 @@ ${radio}:checked ~ .layout .artwork {${box(screen, profile)}}`;
   </fieldset>
   <div class="notes">
     <section><h2>Check in Studio</h2>
-      <p>These landscape estimates use the Figma artwork. Imported fonts, effects, rotation, scrolling and automatic layouts can change the result. Skipped layers can still appear in the artwork.</p>
+      <p>These estimates use the Figma artwork. Imported fonts, effects, rotation, scrolling and automatic layouts can change the result. Skipped layers can still appear in the artwork.</p>
       <p>On touch screens, look for targets smaller than ${touchTarget} px and overlap with the default thumbstick or jump button. Verify the controls in Play mode.</p></section>
     <table><caption>Device estimates</caption><thead><tr><th>Device</th><th>Viewport (px)</th><th>Warnings</th></tr></thead><tbody>${checks}</tbody></table>
   </div>

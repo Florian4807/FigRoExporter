@@ -31,6 +31,7 @@ export const state = {
   log: [],
   positionMode: 'scale',
   device: 'canvas',
+  customSize: null,
   projections: {},
   deviceIssues: 0,
   applyAspectRatio: false,

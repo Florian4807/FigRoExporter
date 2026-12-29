@@ -87,6 +87,7 @@ footer {border-top:1px solid var(--line);padding:16px 0 24px;font-size:13px}
 @media screen and (max-width:620px) {
  .bound {width:92%}
  .switches {display:grid;width:100%;grid-template-columns:auto auto auto auto auto;gap:0}
+ .switches.extended {grid-template-columns:repeat(3,1fr)}
  .switches label {text-align:center;justify-content:center;min-height:44px;padding:5px 4px;font-size:13px;gap:3px}
  .dot {width:5px;height:5px;flex-shrink:0}
  .stage{padding:5vw;border-radius:9px}

@@ -681,6 +681,18 @@ nav small {
 .device-review h3:first-child {
   margin-top: 0;
 }
+.size-fields {
+  align-items: flex-end;
+}
+.size-fields input {
+  font-variant-numeric: tabular-nums;
+}
+.device-review .review-head {
+  margin-bottom: 6px;
+}
+.device-review .review-head h3 {
+  margin: 0;
+}
 .device-review p {
   margin-bottom: 10px;
 }

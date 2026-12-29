@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deviceIssueCount, profiles, projectScreen, touchTarget } from '../figma-plugin/src/devices.mjs';
+import {
+  customProfile,
+  deviceIssueCount,
+  previewProfiles,
+  profiles,
+  projectScreen,
+  touchTarget,
+} from '../figma-plugin/src/devices.mjs';
 import { harness } from '../figma-plugin/tests/harness.cjs';
 
 test('the Figma samples clear the measured controls across landscape previews', async () => {
@@ -25,6 +32,35 @@ test('the Figma samples clear the measured controls across landscape previews', 
     const fixed = projectScreen(hierarchy, profiles.phone, 'offset');
     assert(fixed.clipped && fixed.factor === 1 && fixed.screen.x === -47);
     assert.equal(JSON.stringify(hierarchy), untouched);
+  }
+});
+
+test('custom touch previews match measured portrait controls without guessing Roblox control positions', async () => {
+  const host = harness();
+  await host.open();
+  await host.message('sample', { key: 'shop' });
+  const { hierarchy } = host.last('screen');
+  const custom = { width: 390, height: 844, touch: true };
+  const view = projectScreen(hierarchy, previewProfiles(custom).custom, 'scale');
+  assert.equal(view.controls.length, 3);
+  assert.equal(view.minimum, 86);
+  assert.equal(view.flagged.length, 3);
+  for (const { height, warnings } of view.controls) {
+    assert(Math.abs(height - 30.7) < 0.1);
+    assert.deepEqual(warnings, ['Below 44 px']);
+  }
+  assert.equal(deviceIssueCount([view, view]), 3);
+  const fixed = projectScreen(hierarchy, customProfile(custom), 'offset');
+  assert(fixed.clipped && fixed.minimum === 0);
+  assert.equal(projectScreen(hierarchy, customProfile({ ...custom, touch: false }), 'scale').issues, 0);
+  assert.equal(
+    projectScreen(hierarchy, customProfile({ width: 844, height: 390, touch: true }), 'scale').issues,
+    0,
+  );
+  assert.deepEqual(previewProfiles(null), profiles);
+  assert.equal(Object.keys(profiles).length, 4);
+  for (const width of [0, 63, 390.1, '390', NaN, Infinity, 8193]) {
+    assert.throws(() => previewProfiles({ ...custom, width }), /whole number/);
   }
 });
 
