@@ -2,7 +2,7 @@ import { config, deadline, emit, leave, linkStatus, pair, checkDelivery } from '
 import * as accounts from './src/account';
 import { applyMetadata, classes, tree, validRoot } from './src/layers';
 import { sourceDocumentId } from './src/identity';
-import { clearCache, exportScreen } from './src/export';
+import { clearCache, exportScreen, forgetRecovery, ImageFailure, resolveImage } from './src/export';
 import { createSample } from './src/starter';
 import { reviseSample } from './src/sample-revision';
 
@@ -137,10 +137,16 @@ figma.ui.onmessage = async (msg) => {
     }
     if (msg.type === 'check-delivery') return await checkDelivery(msg.id);
     if (busy) throw new Error('Wait for the current operation to finish.');
-    if (msg.type === 'export' || msg.type === 'sample' || msg.type === 'revise-sample') {
+    if (['export', 'sample', 'revise-sample', 'resolve-image', 'clear-cache'].includes(msg.type)) {
       busy = true;
       try {
-        if (msg.type === 'sample') {
+        if (msg.type === 'clear-cache') {
+          if (msg.confirmed !== true) throw new Error('Confirm that all image history should be cleared.');
+          await clearCache();
+        } else if (msg.type === 'resolve-image') {
+          if (!pinned || pinned.removed) throw new Error('Review the current screen and try again.');
+          await resolveImage(pinned, msg);
+        } else if (msg.type === 'sample') {
           pinned = await createSample(msg.key);
           inspected = pinned.id;
           needsRefresh = true;
@@ -182,7 +188,6 @@ figma.ui.onmessage = async (msg) => {
       emit('notice', { message: 'This file will create new screens on its next import.' });
       return;
     }
-    if (msg.type === 'clear-cache') return await clearCache();
     if (msg.type === 'pair') return await pair(msg.code);
     if (msg.type === 'leave') return await leave();
     if (msg.type === 'status') {
@@ -192,6 +197,8 @@ figma.ui.onmessage = async (msg) => {
     }
     await accountsReady;
     if (msg.type === 'health') return await accounts.checkService();
+    if (['login', 'use-key', 'use-profile', 'change-owner', 'logout', 'forget'].includes(msg.type))
+      forgetRecovery();
     if (msg.type === 'login') return await accounts.signIn();
     if (msg.type === 'cancel-login') return accounts.cancelLogin();
     if (msg.type === 'use-key') {
@@ -202,7 +209,8 @@ figma.ui.onmessage = async (msg) => {
     else return;
     emit('account-updated', { action: msg.type });
   } catch (error) {
-    emit(msg.type === 'export' ? 'export-error' : 'error', {
+    emit(msg.type === 'export' || msg.type === 'resolve-image' ? 'export-error' : 'error', {
+      ...(error instanceof ImageFailure && { image: error.image }),
       action: msg.type,
       message: error instanceof Error ? error.message : 'This step failed. Try again.',
     });

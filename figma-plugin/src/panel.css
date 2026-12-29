@@ -150,6 +150,7 @@ button:active:not(:disabled) {
   opacity: 0.85;
 }
 button:focus-visible,
+[role='button']:focus-visible,
 input:focus,
 select:focus,
 textarea:focus,
@@ -1022,6 +1023,53 @@ dialog::backdrop {
 }
 #modal .soft {
   height: 35px;
+}
+#dialog-title {
+  outline: none;
+}
+.image-problem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--field);
+}
+.image-problem .thumb {
+  background: var(--surface);
+  color: var(--dim);
+}
+.image-problem b,
+.image-problem small {
+  display: block;
+}
+.image-problem small {
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.issue-state {
+  max-width: 34%;
+  color: var(--bad);
+  font-weight: 550;
+  font-size: 12px;
+  text-align: right;
+}
+.issue-state.waiting {
+  color: var(--warn);
+}
+.recovery-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+#problem-detail {
+  color: #d0d0dc;
+  font-variant-numeric: tabular-nums;
+}
+#match-form small {
+  line-height: 1.5;
+  font-size: 12px;
 }
 #modal .hint {
   user-select: text;

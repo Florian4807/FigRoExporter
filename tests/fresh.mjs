@@ -113,9 +113,17 @@ async function walkthrough(page, files, plugin, service, name) {
   await click('#tab-images');
   await visible('.thumb img');
 
-  const authorize = async (key) => {
-    await click('#export');
-    await click('#file');
+  const authorize = async (key, replace = false) => {
+    if (replace) {
+      await click('#fix-access');
+      await visible('#key');
+      assert.equal(await page.inputValue('#kind'), 'group');
+      assert.equal(await page.inputValue('#owner-id'), fixtureId);
+      assert.equal(await page.inputValue('#key'), '');
+    } else {
+      await click('#export');
+      await click('#file');
+    }
     await visible('#key');
     assert.equal(await page.isChecked('#remember'), false);
     await page.selectOption('#kind', 'group');
@@ -126,8 +134,9 @@ async function walkthrough(page, files, plugin, service, name) {
     assert((await page.locator('#modal').innerText()).includes('Group ' + fixtureId));
     assert.equal(h.data.has('figro.profiles.v2'), false);
   };
-  const blocked = async (name, reason) => {
-    await click('#upload');
+  const blocked = async (name, reason, button = '#upload') => {
+    await click(button);
+    await page.locator('#problem-detail').filter({ hasText: reason }).waitFor();
     await visible('#offline');
     assert.match(await page.locator('#modal').innerText(), reason);
     assert.deepEqual(downloaded, ['Quest.figro.zip']);
@@ -149,17 +158,22 @@ async function walkthrough(page, files, plugin, service, name) {
   assert.equal(service.counters.deniedWrites, 0);
   await blocked('write-denied', /denied upload access/i);
   assert.equal(service.counters.created, 0);
-  await disconnect();
-  await authorize('fixture-write');
+  await authorize('fixture-write', true);
   await blocked('read-denied', /denied image verification/i);
   assert.equal(service.counters.created, 1);
   await disconnect();
   await page.setViewportSize({ width: 680, height: 480 });
   await authorize('fixture-both');
   await blocked('pending', /Moderation pending/);
-  await click('#retry');
+  await blocked('rejected', /Roblox rejected/, '#recheck');
+  assert.equal(h.calls.at(-1).route, 'assets/inspect');
+  assert.equal(await page.locator('#review-images').innerText(), 'Select layer in Figma');
+  await click('#review-images');
+  await visible('#asset');
+  assert.equal(h.page.selection[0].id, badge.id);
+  await click('#export');
   await click('#file');
-  await blocked('rejected', /Roblox rejected/);
+  await blocked('rejected-again', /Roblox rejected/);
   assert.equal(service.counters.created, 1);
   const fallback = unzipSync(await download('#offline'));
   assert.deepEqual(fallback['images/' + offline.imageOrder[0]], pixels);
@@ -175,7 +189,7 @@ async function walkthrough(page, files, plugin, service, name) {
   assert.equal(layout.documentId, offline.documentId);
   assert.equal(layout.root.children[0].assetId, 'rbxassetid://99000000000000000002');
   assert.deepEqual(downloaded, ['Quest.figro.zip', 'Quest.figro.zip', 'Quest.figro.json']);
-  assert.deepEqual(service.counters, { deniedWrites: 1, created: 2, inspections: 3, deniedReads: 1 });
+  assert.deepEqual(service.counters, { deniedWrites: 1, created: 2, inspections: 4, deniedReads: 1 });
   assert.deepEqual(errors, []);
   assert.deepEqual(network, []);
   assert.deepEqual(h.urls, []);

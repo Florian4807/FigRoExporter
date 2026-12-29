@@ -305,12 +305,14 @@ async function assets(route, body, headers, request) {
     throw new UserError(403, 'Roblox denied image verification. Check asset read access for this owner.');
   if (route === 'inspect' && response.status === 404)
     throw new UserError(404, 'Image not available yet. Check Creator Dashboard and retry verification.');
+  if (route === 'status' && response.status === 403)
+    throw new UserError(403, 'Roblox denied the status check. Check asset read access for this owner.');
   if (response.status === 403)
     throw new UserError(403, 'Roblox denied upload access. Check the owner and asset permissions.');
   if (response.status === 429) throw new UserError(429, 'Roblox rate limit reached. Wait and retry.');
   check(
     response.ok,
-    response.status >= 500 ? 502 : 400,
+    response.status >= 500 || (route === 'upload' && ![400, 413, 422].includes(response.status)) ? 502 : 400,
     'Roblox could not process this image. Check the file and destination.',
   );
   const data = await response.json();

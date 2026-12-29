@@ -308,6 +308,21 @@ test('upload sends the exact selected creator and only the intended Roblox crede
   await call('assets/status', { operation: 'invalid' }, 400, { 'x-api-key': 'dummy' });
 });
 
+test('upstream timeouts and ambiguous failures cannot be reported as a safe creation retry', async (t) => {
+  let status = 408;
+  const { call } = await helper(t, {
+    request: async () => new Response('private upstream error', { status }),
+  });
+  for (status of [408, 409, 425, 500, 504]) {
+    const result = await call('assets/upload', png, 502, {
+      'x-figro-owner': 'user:22',
+      'x-figro-name': 'Test',
+      'x-api-key': 'test-key',
+    });
+    assert.doesNotMatch(result.error, /private upstream error/);
+  }
+});
+
 test('API failures are actionable without echoing an upstream payload', async (t) => {
   let status = 401;
   const { call } = await helper(t, { request: async () => new Response('secret-value', { status }) });

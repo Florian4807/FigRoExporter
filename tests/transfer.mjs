@@ -36,7 +36,9 @@ const app = createService({
     const owner = creator.userId === '11' ? 100 : creator.groupId === '11' ? 200 : 0;
     assert(owner);
     const id = owner + marker;
-    const fail = id === 204 && !attempts.includes(id);
+    // The reversed inventory starts with 204. Let the first owner check pass
+    // and rate-limit the second image, so the retry must reuse 204.
+    const fail = id === 203 && !attempts.includes(id);
     attempts.push(id);
     return fail ? new Response(null, { status: 429 }) : Response.json({ assetId: String(id) });
   },
@@ -114,6 +116,8 @@ try {
       await h.message('use-key', { kind: 'group', id: '11', key: 'fake-key' });
       const failed = await send(inventory, 29, 'group:11');
       assert.equal(failed.type, 'export-error');
+      assert.equal(failed.image.reason, 'rate');
+      assert.deepEqual(attempts.slice(-2), [204, 203]);
       assert(h.messages.some((m) => m.type === 'asset' && m.state === 'Failed'));
       assert.equal(h.calls.filter((c) => c.route === 'link/send').length, 5);
       result = await send(inventory, 29, 'group:11');
@@ -129,7 +133,7 @@ try {
   }
   assert.equal((await exit)[0], 0);
   assert(applied);
-  assert.deepEqual(attempts.sort(), [101, 102, 103, 104, 203, 204, 204]);
+  assert.deepEqual(attempts.sort(), [101, 102, 103, 104, 203, 203, 204]);
   console.log(
     'Transfers passed with local edits, changed art, inventory reorder and owner switch after retry.',
   );

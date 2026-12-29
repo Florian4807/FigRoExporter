@@ -205,6 +205,10 @@ A second account received 524 when joining the private place through Roblox Play
 
 This exercise leaves three distinct live checks open. Import the current manifest into a fresh Figma desktop profile, exercise an authorized restricted Roblox credential, and verify an existing rejected asset if one is available. Use the simulated fixture for repeatable rejection coverage. Do not upload policy-violating content to provoke a moderation decision.
 
+### RC14 recovery checks
+
+The packaged panel tests cover an account change after a denied write, a read-only moderation check, direct selection of the rejected layer and a signed-out fallback. The sandbox tests also cover a replaced credential, an edited or removed layer, changed local history, a different document, denied ownership, an expired verification decision and a stale recovery prompt. A manual match requires approved artwork for the selected owner. Resetting one interrupted creation leaves every other history entry intact. The failure cases use simulated Roblox responses.
+
 ## Before public release
 
 Use private development files, an isolated Studio test place and authorized test accounts. Record the exact build and any issues. Keep credentials, pairing codes and design contents out of public test reports.

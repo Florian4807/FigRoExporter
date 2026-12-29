@@ -282,11 +282,21 @@ try {
   await visible('#retry');
   assert.equal(await page.locator('#dialog-title').innerText(), 'Waiting for Roblox');
   assert.match(await page.locator('#modal').textContent(), /Moderation pending for image 101/);
-  assert(await page.getByText('Pending', { exact: true }).isVisible());
+  assert(await page.locator('#images').getByText('Pending', { exact: true }).isVisible());
+  assert.equal(await page.locator('#modal .issue-state').innerText(), 'Pending');
   assert.equal(h.uploads.length, 1);
   await screenshot('figma-moderation');
   h.service.moderation = 'approved';
-  await click('#retry');
+  const beforeStatus = h.calls.length;
+  await click('#recheck');
+  await visible('#resume-export');
+  assert.deepEqual(
+    h.calls.slice(beforeStatus).map((c) => c.route),
+    ['assets/inspect'],
+  );
+  assert.equal(await page.locator('#dialog-title').textContent(), 'Image approved');
+  await screenshot('figma-approved');
+  await click('#resume-export');
   await click('#file');
   await visible('#upload');
   const fileDownload = page.waitForEvent('download');
@@ -335,6 +345,56 @@ try {
   assert.equal(await page.locator('#dialog-title').innerText(), 'Queued for Studio');
   assert.equal(await page.locator('#delivery').count(), 0);
   await click('#done');
+
+  // A lost response offers a safe match and a separately confirmed, scoped reset.
+  await page.setViewportSize({ width: 680, height: 480 });
+  h.service.loseResponse = true;
+  for (const retry of [false, true]) {
+    if (!retry) {
+      icon.exportAsync = async () => new Uint8Array([...png, 1]);
+      await h.message('refresh');
+      await chain;
+    }
+    await click('#export');
+    await click('#file');
+    await click('#upload');
+    await visible('#match-image');
+    assert.equal(h.uploads.length, 2);
+    assert.equal(await page.locator('#dialog-title').textContent(), 'Check Creator Dashboard');
+    await click('#no-asset');
+    assert(await page.locator('#release-image').isDisabled());
+    await click('#checked-owner');
+    assert(await page.locator('#release-image').isEnabled());
+    await screenshot('figma-uncertain-reset');
+    if (!retry) {
+      await click('#back-to-image');
+      await screenshot('figma-uncertain');
+      await click('#close');
+      continue;
+    }
+    await click('#release-image');
+    await visible('#resume-export');
+    assert.equal(h.uploads.length, 2);
+    assert.deepEqual(Object.values(h.data.get('figro.uploads.v2')), ['rbxassetid://101']);
+    await click('#done');
+  }
+  await click('#export');
+  await click('#file');
+  await click('#upload');
+  await visible('#match-image');
+  assert.equal(h.uploads.length, 3);
+  await page.fill('#match-image', '0');
+  await click('#match-asset');
+  assert(await page.locator('#match-image:invalid').isVisible());
+  await page.fill('#match-image', '502');
+  await page.locator('#match-image').press('Enter');
+  await visible('#resume-export');
+  assert.equal(h.uploads.length, 3);
+  assert.equal(h.calls.at(-1).route, 'assets/inspect');
+  assert.deepEqual(Object.values(h.data.get('figro.uploads.v2')), ['rbxassetid://101', 'rbxassetid://502']);
+  h.service.loseResponse = false;
+  await click('#done');
+  await page.setViewportSize({ width: 1040, height: 684 });
   await click('#settings');
   await click('#manage');
   await click('#logout');

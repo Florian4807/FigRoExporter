@@ -82,7 +82,9 @@ test('coalesces duplicates within and across batches, clears both cache versions
     [101, 101, 102, 103, 101, 104].map((n) => 'rbxassetid://' + n),
   );
   data.set('uploadCache', {});
-  await message('clear-cache');
+  assert.equal((await message('clear-cache')).type, 'error');
+  assert(data.has('figro.uploads.v2'));
+  await message('clear-cache', { confirmed: true });
   assert.equal(data.size, 0);
   await send(list);
   assert.equal(uploads.length, 8);

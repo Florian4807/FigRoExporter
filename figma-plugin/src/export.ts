@@ -1,13 +1,12 @@
 import { hash as sha256 } from '@stablelib/sha256';
 import { config, deadline, emit, requirePair, sendLayout } from './connect';
-import { clearVerifiedImages, uploader } from './account';
+import { clearVerifiedImages, UploadProblem, uploader } from './account';
+import { deleteHistory, imageHistory } from './history';
 import { sourceDocumentId } from './identity';
 import { fileStem, tree } from './layers';
 import { serialize, type Render, type Settings } from './serialize';
 import { offerRevision } from './sample-revision';
 
-const CACHE_KEY = 'figro.uploads.v2';
-const CACHE_LIMIT = 2000;
 const PNG_BUDGET = 128 * 1024 * 1024;
 type Destination = 'copy' | 'file' | 'zip' | 'send';
 type Batch = { bytes: Uint8Array; file: string; images: Render[] };
@@ -15,7 +14,8 @@ type Options = Settings & { action: Destination; owner?: string; approvedImages?
 
 export async function clearCache() {
   clearVerifiedImages();
-  await Promise.all([CACHE_KEY, 'uploadCache'].map((k) => figma.clientStorage.deleteAsync(k)));
+  forgetRecovery();
+  await deleteHistory();
   emit('cache-cleared');
 }
 
@@ -52,6 +52,9 @@ async function render({ node, white }: Render) {
   }
 }
 
+const fingerprint = (bytes: Uint8Array) =>
+  Array.from(sha256(bytes), (b) => ('0' + b.toString(16)).slice(-2)).join('');
+
 async function renderAll(renders: Render[], zip: boolean) {
   const batches = new Map<string, Batch>();
   let used = 0,
@@ -68,7 +71,7 @@ async function renderAll(renders: Render[], zip: boolean) {
         'Could not render “' + image.base.name + '”. Check its size and visibility, then try again.',
       );
     }
-    const digest = Array.from(sha256(bytes), (b) => ('0' + b.toString(16)).slice(-2)).join('');
+    const digest = fingerprint(bytes);
     const key = 'fr' + digest.slice(0, 24);
     let batch = batches.get(digest);
     if (!batch) {
@@ -87,103 +90,218 @@ async function renderAll(renders: Render[], zip: boolean) {
   return batches;
 }
 
-async function uploadAll(batches: Map<string, Batch>, account: ReturnType<typeof uploader>, screen: string) {
-  const storageError =
-    'Cannot save upload progress. Check Figma storage or download a package without uploading.';
-  let cache: Record<string, string> = {};
-  try {
-    const saved = await deadline(figma.clientStorage.getAsync(CACHE_KEY), 3000, storageError);
-    if (saved != null) {
-      if (typeof saved !== 'object' || Array.isArray(saved)) throw new Error();
-      cache = { ...saved };
-    }
-  } catch {
-    throw new Error(storageError);
+type Account = ReturnType<typeof uploader>;
+type Problem = {
+  reason: string;
+  state: string;
+  name: string;
+  id: string;
+  count: number;
+  ticket?: number;
+  mode?: 'check' | 'resolve';
+};
+export class ImageFailure extends Error {
+  constructor(
+    message: string,
+    readonly image: Problem,
+  ) {
+    super(message);
   }
-  // Serialize parallel checkpoints to avoid an older write overtaking a
-  // completed one. Never evict an operation whose outcome is unknown.
-  let writing = Promise.resolve();
-  function save(key: string, value: string) {
-    if (value) cache[key] = value;
-    else delete cache[key];
-    writing = writing.then(async () => {
-      const recent = { ...cache };
-      const keys = Object.keys(recent);
-      let excess = keys.length - CACHE_LIMIT;
-      for (const k of keys) {
-        if (excess <= 0) break;
-        if (typeof recent[k] === 'string' && recent[k].startsWith('rbxassetid://')) {
-          delete recent[k];
-          excess--;
-        }
-      }
-      try {
-        await deadline(
-          Object.keys(recent).length
-            ? figma.clientStorage.setAsync(CACHE_KEY, recent)
-            : figma.clientStorage.deleteAsync(CACHE_KEY),
-          5000,
-          storageError,
-        );
-      } catch {
-        throw new Error(storageError);
-      }
-    });
-    return writing;
+}
+
+type Recovery = {
+  ticket: number;
+  documentId: string;
+  rootId: string;
+  imageId: string;
+  key: string;
+  checkpoint: string;
+  mode: 'check' | 'resolve';
+};
+let sequence = 0;
+let recovery: Recovery | undefined;
+
+export function forgetRecovery() {
+  recovery = undefined;
+}
+
+function failure(error: unknown, image: Render, count: number) {
+  const reason = error instanceof UploadProblem ? error.reason : 'other';
+  const state =
+    reason === 'pending' || reason === 'processing'
+      ? 'Pending'
+      : reason === 'rejected'
+        ? 'Rejected'
+        : reason === 'unknown'
+          ? 'Check Roblox'
+          : 'Failed';
+  return new ImageFailure(error instanceof Error ? error.message : 'Image upload failed.', {
+    reason,
+    state,
+    name: image.base.name,
+    id: image.base.id,
+    count,
+  });
+}
+
+function offerRecovery(issue: ImageFailure, rootId: string, key: string, checkpoint?: string) {
+  const mode =
+    checkpoint === 'sending' && issue.image.reason === 'unknown'
+      ? 'resolve'
+      : checkpoint &&
+          /^(verify:|rbxassetid:\/\/|operations\/)/.test(checkpoint) &&
+          !['read', 'owner', 'login', 'rejected'].includes(issue.image.reason)
+        ? 'check'
+        : undefined;
+  if (mode && checkpoint) {
+    const ticket = ++sequence;
+    recovery = {
+      ticket,
+      documentId: sourceDocumentId(),
+      rootId,
+      imageId: issue.image.id,
+      key,
+      checkpoint,
+      mode,
+    };
+    // Keep the content fingerprint, operation name and credentials in the sandbox.
+    Object.assign(issue.image, { ticket, mode });
   }
+  return issue;
+}
+
+async function uploadAll(batches: Map<string, Batch>, account: Account, screen: string, rootId: string) {
+  const { cache, save } = await imageHistory();
+  const reports: { issue: ImageFailure; key: string }[] = [];
   let completed = 0,
-    uploaded = 0,
-    failures = 0,
-    firstError = '';
-  const entries = Array.from(batches);
-  const fresh = entries.filter(([digest]) => !cache[account.owner + ':' + digest]);
-  if (fresh.length) await account.preflight(Math.max(...fresh.map(([, batch]) => batch.bytes.length)));
-  for (let i = 0; i < entries.length; i += 3) {
-    await Promise.all(
-      entries.slice(i, i + 3).map(async ([digest, batch]) => {
-        const key = account.owner + ':' + digest;
-        const saved = cache[key];
-        // An approved ID survives logout on disk, but the next credential must verify it again.
-        const cached = !!saved && account.verified.get(key) === saved;
-        const report = (state: string, detail = '') =>
-          batch.images.forEach((img) => imageStatus(img, state, detail));
-        try {
-          const label = fileStem(screen) + ' - ' + fileStem(batch.images[0].base.name);
-          const asset = cached
-            ? saved
-            : await account.upload(label, batch.bytes, saved, (value) => save(key, value), report);
-          account.verified.set(key, asset);
-          if (!saved) uploaded++;
-          for (const [j, img] of batch.images.entries()) {
-            img.base.assetId = asset;
-            imageStatus(img, cached || j > 0 ? 'Reused' : 'Approved');
-          }
-        } catch (e) {
-          const error = e instanceof Error ? e.message : 'Image upload failed.';
-          if (!firstError) firstError = error;
-          failures += batch.images.length;
-          report(
-            error.startsWith('Moderation')
-              ? 'Pending'
-              : error.startsWith('Roblox rejected')
-                ? 'Rejected'
-                : error.startsWith('Upload outcome')
-                  ? 'Check Roblox'
-                  : 'Failed',
-            error,
-          );
-        } finally {
-          emit('progress', { text: 'Preparing Roblox images', current: ++completed, total: batches.size });
-        }
-      }),
-    );
-    if (failures) break;
+    uploaded = 0;
+  const entries = Array.from(batches, ([digest, batch]) => {
+    const key = account.owner + ':' + digest;
+    return { key, batch, saved: cache[key] };
+  });
+  const existing = entries.filter((entry) => entry.saved);
+  const fresh = entries.filter((entry) => !entry.saved);
+  async function processImage({ key, batch, saved }: (typeof entries)[number]) {
+    const known = account.verified.get(key);
+    const cached = !!saved && known?.asset === saved && known.until > Date.now();
+    if (!cached) account.verified.delete(key);
+    const report = (state: string, detail = '') =>
+      batch.images.forEach((img) => imageStatus(img, state, detail));
+    const checkpoint = (value: string) => save(key, value);
+    try {
+      const label = fileStem(screen) + ' - ' + fileStem(batch.images[0].base.name);
+      const asset = cached
+        ? saved
+        : saved
+          ? await account.verify(saved, checkpoint, report)
+          : await account.create(label, batch.bytes, checkpoint, report);
+      if (!cached) account.remember(key, asset);
+      if (!saved) uploaded++;
+      for (const [j, img] of batch.images.entries()) {
+        img.base.assetId = asset;
+        imageStatus(img, cached || j > 0 ? 'Reused' : 'Approved');
+      }
+    } catch (error) {
+      const issue = failure(error, batch.images[0], batch.images.length);
+      reports.push({ issue, key });
+      report(issue.image.state, issue.message);
+    } finally {
+      emit('progress', { text: 'Preparing Roblox images', current: ++completed, total: batches.size });
+    }
   }
-  if (failures) throw new Error(firstError);
+  async function run(list: typeof entries, initialCheck: boolean) {
+    for (let i = 0; i < list.length;) {
+      // Validate access with one real creation before running more in parallel.
+      const step = initialCheck && i === 0 ? 1 : 3;
+      await Promise.all(list.slice(i, i + step).map(processImage));
+      if (reports.length) {
+        const { issue, key } = reports.find(({ issue }) => issue.image.reason === 'unknown') || reports[0];
+        throw offerRecovery(issue, rootId, key, cache[key]);
+      }
+      i += step;
+    }
+  }
+  // Resume outstanding work first. If an earlier upload needs attention,
+  // newly added artwork must wait until the existing issues are resolved.
+  await run(existing, false);
+  if (fresh.length) {
+    await account.preflight(Math.max(...fresh.map(({ batch }) => batch.bytes.length)));
+    await run(fresh, true);
+  }
   return uploaded;
 }
 
+type RecoveryAction = {
+  ticket: number;
+  action: 'check' | 'match' | 'release';
+  assetId?: string;
+  confirmed?: boolean;
+};
+
+export async function resolveImage(source: SceneNode, options: RecoveryAction) {
+  const active = recovery;
+  forgetRecovery();
+  const stale = new Error('The artwork, owner or upload changed. Review the screen and export again.');
+  if (
+    !active ||
+    active.ticket !== options.ticket ||
+    active.rootId !== source.id ||
+    source.removed ||
+    sourceDocumentId() !== active.documentId
+  )
+    throw stale;
+  const account = uploader();
+  if (!active.key.startsWith(account.owner + ':')) throw stale;
+  const { action, assetId } = options;
+  if (
+    active.mode === 'check'
+      ? action !== 'check'
+      : (action !== 'match' && action !== 'release') || options.confirmed !== true
+  )
+    throw stale;
+  if (action === 'match' && (typeof assetId !== 'string' || !/^[1-9]\d{0,19}$/.test(assetId))) {
+    throw new Error('Use the numeric image ID from Creator Dashboard.');
+  }
+  tree(source, config.maxNodes);
+  const { renders } = serialize(source, { positionMode: 'scale', applyAspectRatio: false });
+  const image = renders.find((item) => item.base.id === active.imageId);
+  if (!image || account.owner + ':' + fingerprint(await render(image)) !== active.key) throw stale;
+  const { cache, save } = await imageHistory();
+  const { key, checkpoint } = active;
+  if (cache[key] !== checkpoint) throw stale;
+  if (action === 'release') {
+    await save(key, '');
+    account.verified.delete(key);
+    imageStatus(image, 'Ready', 'Ready for a new upload');
+  } else {
+    // Only a fully verified, explicitly matched ID may replace an ambiguous
+    // request. A denied lookup must leave the original checkpoint untouched.
+    const manual = action === 'match';
+    try {
+      const asset = await account.verify(
+        manual ? 'verify:' + assetId : checkpoint,
+        (value) => save(key, value),
+        (state, detail) => imageStatus(image, state, detail),
+        true,
+      );
+      account.remember(key, asset);
+      image.base.assetId = asset;
+      imageStatus(image, 'Approved');
+    } catch (err) {
+      const issue = failure(err, image, 1);
+      if (manual) {
+        issue.image.reason = 'unknown';
+        issue.image.state = 'Check Roblox';
+      }
+      imageStatus(image, issue.image.state, issue.message);
+      throw offerRecovery(issue, source.id, key, cache[key]);
+    }
+  }
+  emit('image-resolved', { action, name: image.base.name, rootId: source.id });
+}
+
 export async function exportScreen(source: SceneNode, options: Options) {
+  forgetRecovery();
   const { action, rootId, owner, approvedImages } = options;
   if (!['copy', 'file', 'zip', 'send'].includes(action)) throw new Error('Choose an export method.');
   if (source.id !== rootId || source.removed)
@@ -204,7 +322,7 @@ export async function exportScreen(source: SceneNode, options: Options) {
   const batches = await renderAll(renders, zip);
   const images: Record<string, Uint8Array> = {};
   if (zip) for (const batch of batches.values()) images[batch.file] = batch.bytes;
-  const uploaded = account ? await uploadAll(batches, account, root.name) : 0;
+  const uploaded = account ? await uploadAll(batches, account, root.name, root.id) : 0;
   const layout = {
     figmaVersion: '2.0',
     documentId,

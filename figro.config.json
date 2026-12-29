@@ -1,6 +1,6 @@
 {
   "name": "FigRo",
-  "version": "2.1.0-rc.13",
+  "version": "2.1.0-rc.14",
   "figmaId": "figma-to-roblox-plugin",
   "localPort": 34892,
   "maxLayoutBytes": 2000000,

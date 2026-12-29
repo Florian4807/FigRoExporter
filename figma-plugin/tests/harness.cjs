@@ -111,6 +111,7 @@ function harness(options = {}) {
     calls.push({ route, ...opts });
     if (route === 'assets/upload') uploads.push(opts);
     if (options.fetch) return options.fetch(url, opts);
+    if (route === 'assets/upload' && service.loseResponse) throw Error('Simulated connection lost');
     const answer =
       route === 'assets/inspect'
         ? { assetId: JSON.parse(opts.body).assetId, moderation: service.moderation || 'approved' }
@@ -132,6 +133,13 @@ function harness(options = {}) {
   vm.runInNewContext(bundle, {
     figma,
     __html__: '',
+    ...(options.now && {
+      Date: class extends Date {
+        static now() {
+          return options.now();
+        }
+      },
+    }),
     fetch,
     Uint8Array,
     setTimeout: options.setTimeout || setTimeout,

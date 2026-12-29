@@ -92,7 +92,14 @@ The saved screen remembers approved matches. Editing one PNG prompts for just th
 
 Use matching versions of both plugins and Connect. Sign in again after an OAuth scope change. FigRo checks the returned image ID, owner and moderation before using a new upload. Existing manual IDs skip those checks. A successful check still requires testing in your target experience.
 
-If the result is pending, export the same artwork again with the same owner. FigRo resumes the saved operation or checks the existing ID. Rejected images need replacement artwork. If the outcome is unknown, check Creator Dashboard first. Link an image that already exists using its ID. Clearing image history removes unfinished checks for every owner and may cause duplicate uploads. ZIP export works offline throughout.
+| What you see | Next step |
+| --- | --- |
+| Waiting for Roblox | **Check status** looks up the original operation or image ID. It cannot create an upload or deliver a layout. After approval, choose **Review export**. |
+| Read or upload permission needed | Choose **Change account or key**. Use the intended owner and a key with asset read and write access. With browser sign-in, check the selected owner or reconnect to grant access. |
+| Replace the rejected image | Choose **Select layer in Figma** and replace the artwork before exporting again. |
+| Check Creator Dashboard | If the upload exists, enter its image ID and choose **Verify and use this image**. If the dashboard confirms no image was created, use **I checked and found no image** and reset only this request. A delayed original upload could still produce a duplicate. |
+
+A matching image is rechecked after five minutes, a credential change or a new session. **Download ZIP** remains available offline. Clearing image history in Settings removes all saved checks for every owner. Reserve it for a deliberate reset.
 
 ### Installation from source
 
@@ -142,7 +149,7 @@ The compatibility reader recognizes older trailing tags such as `_button`, `_ima
 
 Edit [figro.config.json](figro.config.json), [the Figma source](figma-plugin/src), [the Studio source](roblox-plugin/src), [the service](backend/src) and [sample definitions](samples/designs.mjs). The Figma controller is [code.ts](figma-plugin/code.ts). The build generates the manifest, code.js, ui.html, FigRoImporter.lua and sample JSON files for direct use. Avoid editing them directly.
 
-The separate Roblox UI kit and earlier product research are outside the customer download. The [build workflow](.github/workflows/build.yml) stores verified artifacts on pull requests, version tags and manual runs. Publishing and deployment are separate decisions.
+The separate Roblox UI kit and earlier product research are outside the customer download. The [build workflow](.github/workflows/build.yml) checks pull requests, rollback tags and manual runs. It only saves downloadable artifacts on tags beginning with `v`. Publishing and deployment are separate decisions.
 
 - [Privacy and data handling](PRIVACY.md)
 - [Deploying Connect and enabling sign-in](docs/deployment.md)

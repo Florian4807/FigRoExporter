@@ -211,35 +211,43 @@ export function fit() {
   dx = dy = 0;
   position();
 }
-export function clearArt() {
+function discardImage() {
   if (url) URL.revokeObjectURL(url);
   url = '';
-  $('#picture').removeAttribute('src');
-  $('#preview-status').hidden = false;
-  $('#preview-status').textContent = 'Preparing preview…';
+  $('#picture')?.remove();
   art.hidden = true;
+  $('#preview-status').hidden = false;
+}
+export function clearArt() {
+  discardImage();
+  $('#preview-status').textContent = 'Preparing preview…';
   fit();
 }
 export function preview(bytes) {
-  if (url) URL.revokeObjectURL(url);
-  if (!bytes?.length) {
-    art.hidden = true;
+  const failed = () => {
+    discardImage();
     $('#preview-status').textContent = 'Preview unavailable. Check the selected frame and refresh.';
-    $('#preview-status').hidden = false;
-    return;
-  }
-  url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
-  $('#picture').onload = () => {
+  };
+  if (!bytes?.length) return failed();
+  if (url) URL.revokeObjectURL(url);
+  const source = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+  url = source;
+  const picture = new Image();
+  picture.id = 'picture';
+  picture.alt = 'Figma selection';
+  picture.draggable = false;
+  picture.onload = () => {
+    if (url !== source) return;
+    $('#picture')?.remove();
+    $('#screen-image').prepend(picture);
     art.hidden = false;
     $('#preview-status').hidden = true;
     position();
   };
-  $('#picture').onerror = () => {
-    art.hidden = true;
-    $('#preview-status').hidden = false;
-    $('#preview-status').textContent = 'Preview unavailable';
+  picture.onerror = () => {
+    if (url === source) failed();
   };
-  $('#picture').src = url;
+  picture.src = source;
 }
 function change(factor) {
   const next = Math.min(6, Math.max(0.25, zoom * factor));

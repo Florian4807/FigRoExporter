@@ -3,12 +3,13 @@ import { config, deadline, emit, pause, request, ServiceError } from './connect'
 const isId = (value: unknown): value is string => typeof value === 'string' && /^[1-9]\d{0,19}$/.test(value);
 type Kind = 'user' | 'group';
 type Profile = { kind: Kind; id: string; name: string; key: string };
+type Approval = { asset: string; until: number };
 type Session = Profile & {
   token?: string;
   expiresAt?: number;
   userId?: string;
   userName?: string;
-  verified: Map<string, string>;
+  verified: Map<string, Approval>;
 };
 const savedKey = 'figro.profiles.v2';
 const legacyKeys = ['activeProfile', 'robloxApiKey', 'robloxUserId', 'robloxUsername', 'robloxProfiles'];
@@ -84,7 +85,7 @@ function activateProfile(profile: Profile) {
   const verified =
     current && current.key === profile.key && identifier(current) === identifier(profile)
       ? current.verified
-      : new Map<string, string>();
+      : new Map<string, Approval>();
   current = { ...profile, verified };
   status();
 }
@@ -207,50 +208,22 @@ export function uploader() {
   }
   async function preflight(largest: number) {
     const service = await request('health', {});
-    if (service.imageVerification !== true)
+    if (service.imageVerification !== true || !Number.isSafeInteger(service.pngLimit))
       throw new Error('Start the matching version of FigRo Connect before uploading images.');
     if (largest > service.pngLimit)
       throw new Error(
         'An image exceeds the Connect size limit. Reduce its dimensions or download a package.',
       );
   }
-  async function upload(
-    name: string,
-    bytes: Uint8Array,
-    saved: string | undefined,
-    save: (value: string) => Promise<void>,
-    report: (state: string, detail?: string) => void,
-  ) {
-    const uncertain =
-      'Upload outcome unknown. Check Creator Dashboard before retrying. Link the existing image ID, or clear image history in Settings only if no image was created.';
+  // Verification never creates assets. A manual status check can only reach
+  // the read endpoints, even when a checkpoint or response is malformed.
+  async function verify(saved: string, save: (value: string) => Promise<void>, report: Report, once = false) {
+    let checkpoint = saved;
     try {
-      let checkpoint = saved;
-      if (!checkpoint) {
-        await save('sending');
-        report('Uploading');
-        let reply;
-        try {
-          reply = await request('assets/upload', bytes, {
-            ...headers,
-            'X-FigRo-Owner': owner,
-            'X-FigRo-Name': encodeURIComponent(name),
-          });
-        } catch (err) {
-          if (err instanceof ServiceError && [400, 401, 403, 413, 429].includes(err.status)) {
-            await save('');
-            throw err;
-          }
-          throw new Error(uncertain);
-        }
-        checkpoint = isId(reply.assetId) ? 'verify:' + reply.assetId : reply.operation;
-        if (!checkpoint || !/^(verify:[1-9]\d{0,19}|operations\/[a-zA-Z0-9_-]{1,150})$/.test(checkpoint))
-          throw new Error(uncertain);
-        await save(checkpoint);
-      }
-      if (checkpoint.startsWith('operations/')) {
+      if (/^operations\/[a-zA-Z0-9_-]{1,150}$/.test(checkpoint)) {
         report('Processing', 'Checking the original upload');
-        for (let i = 0; i < 24; i++) {
-          await pause(i < 3 ? 1000 : 2500);
+        for (let i = 0; i < (once ? 1 : 24); i++) {
+          if (!once) await pause(i < 3 ? 1000 : 2500);
           const reply = await read('assets/status', { operation: checkpoint });
           if (isId(reply.assetId)) {
             checkpoint = 'verify:' + reply.assetId;
@@ -259,33 +232,110 @@ export function uploader() {
           }
         }
         if (checkpoint.startsWith('operations/'))
-          throw new Error('Roblox is processing the original upload. Export again to resume checking it.');
+          throw new UploadProblem(
+            'processing',
+            'Roblox is processing the original upload. Check again in a moment.',
+          );
       }
       const id = checkpoint.match(/^(?:verify:|rbxassetid:\/\/)([1-9]\d{0,19})$/)?.[1];
-      if (!id) throw new Error(uncertain);
+      if (!id) throw uncertain();
       report('Verifying', 'Checking owner and moderation for image ' + id);
       const info = await read('assets/inspect', { owner, assetId: id });
       if (info.assetId !== id)
         throw new Error('Image verification failed. Check your FigRo Connect version.');
+      // Keep an image whose decision changed out of automatic cache eviction.
+      if (info.moderation !== 'approved' && saved.startsWith('rbxassetid://')) {
+        await save('verify:' + id);
+      }
       if (info.moderation === 'rejected')
-        throw new Error('Roblox rejected image ' + id + '. Replace the artwork before exporting again.');
+        throw new UploadProblem(
+          'rejected',
+          'Roblox rejected image ' + id + '. Replace the artwork before exporting again.',
+        );
       if (info.moderation !== 'approved') {
-        throw new Error(
+        throw new UploadProblem(
+          'pending',
           (info.moderation === 'pending' ? 'Moderation pending' : 'Moderation unconfirmed') +
             ' for image ' +
             id +
-            '. Export again to recheck the same image.',
+            '. You can check again without uploading.',
         );
       }
-      await save('rbxassetid://' + id);
-      return 'rbxassetid://' + id;
+      const asset = 'rbxassetid://' + id;
+      await save(asset);
+      return asset;
     } catch (err) {
-      if (err instanceof ServiceError && err.status === 401 && current === account) {
-        current = undefined;
-        status();
-      }
-      throw err;
+      throw permissionError(err, false);
     }
   }
-  return { owner, upload, preflight, verified: account.verified };
+  function permissionError(err: unknown, creating: boolean) {
+    if (err instanceof ServiceError) {
+      if (err.status === 401) {
+        if (current === account) {
+          current = undefined;
+          status();
+        }
+        return new UploadProblem('login', err.message);
+      }
+      if (err.status === 403) return new UploadProblem(creating ? 'write' : 'read', err.message);
+      if (err.status === 409 && !creating) return new UploadProblem('owner', err.message);
+      if (err.status === 429) return new UploadProblem('rate', err.message);
+    }
+    return err;
+  }
+  async function create(
+    name: string,
+    bytes: Uint8Array,
+    save: (value: string) => Promise<void>,
+    report: Report,
+  ) {
+    await save('sending');
+    report('Uploading');
+    let reply;
+    try {
+      reply = await request('assets/upload', bytes, {
+        ...headers,
+        'X-FigRo-Owner': owner,
+        'X-FigRo-Name': encodeURIComponent(name),
+      });
+    } catch (err) {
+      if (err instanceof ServiceError && [400, 401, 403, 413, 429].includes(err.status)) {
+        await save('');
+        throw permissionError(err, true);
+      }
+      throw uncertain();
+    }
+    const checkpoint = isId(reply.assetId) ? 'verify:' + reply.assetId : reply.operation;
+    if (
+      typeof checkpoint !== 'string' ||
+      !/^(verify:[1-9]\d{0,19}|operations\/[a-zA-Z0-9_-]{1,150})$/.test(checkpoint)
+    )
+      throw uncertain();
+    await save(checkpoint);
+    return verify(checkpoint, save, report);
+  }
+  const verified = account.verified;
+  function remember(key: string, asset: string) {
+    verified.set(key, { asset, until: Date.now() + 5 * 60_000 });
+  }
+  return { owner, create, verify, preflight, verified, remember };
+}
+
+type Report = (state: string, detail?: string) => void;
+type Reason =
+  'pending' | 'rejected' | 'processing' | 'unknown' | 'login' | 'write' | 'read' | 'owner' | 'rate';
+export class UploadProblem extends Error {
+  constructor(
+    readonly reason: Reason,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function uncertain() {
+  return new UploadProblem(
+    'unknown',
+    'Upload outcome unknown. Check Creator Dashboard for this image before trying again.',
+  );
 }

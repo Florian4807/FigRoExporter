@@ -76,11 +76,10 @@
         </nav>
         <div id="preview" class="dots">
           <div id="view">
-            <div id="art">
+            <div id="art" hidden>
               <div id="dimensions"></div>
               <div id="viewport">
                 <div id="screen-image">
-                  <img alt="Figma selection" id="picture" draggable="false" />
                   <div id="outline" hidden></div>
                 </div>
                 <div id="guides" aria-hidden="true"></div>
@@ -147,7 +146,7 @@
     <div id="toast" hidden role="status" aria-live="polite"></div>
     <dialog id="dialog" aria-labelledby="dialog-title">
       <div class="modal-top">
-        <h2 id="dialog-title"></h2>
+        <h2 id="dialog-title" tabindex="-1"></h2>
         <div class="spacer"></div>
         <button class="square" id="close" data-icon="close" title="Close" aria-label="Close"></button>
       </div>

@@ -1,4 +1,5 @@
 import { makePackage } from './package.mjs';
+import { recoveryDialogs } from './recovery';
 import {
   $,
   all,
@@ -19,6 +20,7 @@ import { changeTab } from './inspector';
 const dialog = $('#dialog');
 const button = (id, text, style = 'primary') =>
   '<button class="' + style + ' wide" id="' + id + '">' + esc(text) + '</button>';
+const recovery = recoveryDialogs({ show, close, button, chooseExport, proceed, connect });
 const choice = (id, glyph, title, text, active = false) =>
   '<button id="' +
   id +
@@ -149,12 +151,14 @@ function deliveryStatus({ id, status }) {
 function show(screen, title, html) {
   stopTracking();
   state.screen = screen;
+  $('#toast').hidden = true;
   $('#dialog-title').textContent = title;
   $('#feedback').hidden = true;
   $('#modal').innerHTML = '<div class="stack">' + html + '</div>';
   $('#modal').scrollTop = 0;
   $('#close').disabled = state.busy;
   if (!dialog.open) dialog.showModal();
+  $('#dialog-title').focus({ preventScroll: true });
 }
 function close() {
   if (state.busy) return;
@@ -209,8 +213,8 @@ const kindSelect = (id) =>
   '"><option value="user">Personal account</option><option value="group">Group</option></select>' +
   icon('down', 14) +
   '</div></label>';
-function connect(check = true) {
-  const account = state.account;
+function connect(check = true, replace = false) {
+  const account = replace ? null : state.account;
   if (account) {
     show(
       'account',
@@ -269,8 +273,10 @@ function connect(check = true) {
     '</form></details>';
   show(
     'connect',
-    'Connect Roblox',
-    '<p>Only needed for new image uploads. Screens without images and ZIP downloads work signed out.</p>' +
+    replace && state.account ? 'Change account or key' : 'Connect Roblox',
+    (replace && state.account
+      ? '<p>Use a key with asset read and write access. Your current selection stays active until you choose another.</p>'
+      : '<p>Only needed for new image uploads. Screens without images and ZIP downloads work signed out.</p>') +
       (state.intent ? button('offline', 'Download a ZIP without signing in', 'soft') : '') +
       localTip() +
       '<div id="oauth">' +
@@ -302,6 +308,12 @@ function connect(check = true) {
   );
   $('#kind').onchange = (e) =>
     ($('#id-label span').textContent = e.target.value === 'group' ? 'Group ID' : 'User ID');
+  if (replace && state.account) {
+    $('#kind').value = state.account.kind;
+    $('#id-label span').textContent = state.account.kind === 'group' ? 'Group ID' : 'User ID';
+    $('#owner-id').value = state.account.id;
+    $('#advanced').open = true;
+  }
   $('#remember').onchange = (e) => ($('#name-label').hidden = !e.target.checked);
   $('#key-form').onsubmit = (e) => {
     e.preventDefault();
@@ -670,29 +682,18 @@ export function handle(msg) {
         $('#progress').value = msg.current;
       }
       break;
+    case 'image-resolved':
+      state.busy = false;
+      top();
+      if (state.tab === 'images') changeTab('images');
+      note(msg.action === 'release' ? 'One upload reset' : 'Image verified');
+      return recovery.resolved(msg);
     case 'export-error':
       state.busy = false;
       top();
       if (state.tab === 'images') changeTab('images');
       note('Export stopped before completion');
-      show(
-        'failed',
-        msg.message.startsWith('Moderation') ? 'Waiting for Roblox' : 'Export stopped',
-        '<p>' +
-          esc(msg.message) +
-          '</p>' +
-          button('retry', 'Review options') +
-          button('offline', 'Download package', 'soft') +
-          (state.counts.images ? button('review-images', 'Review images', 'link') : ''),
-      );
-      $('#retry').onclick = () => (state.root ? chooseExport() : close());
-      $('#offline').onclick = () => proceed('zip');
-      if ($('#review-images'))
-        $('#review-images').onclick = () => {
-          close();
-          changeTab('images');
-        };
-      break;
+      return recovery.failed(msg);
     case 'link':
       state.pairedUntil = msg.pairedUntil;
       top();
