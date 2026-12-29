@@ -10,12 +10,12 @@ type Change = {
   restore: () => void;
 };
 
-// Only hold references to the last shop drawn in this plugin session. Never
+// Only hold references to the last sample drawn in this plugin session. Never
 // find editable targets by a name in the user's file or by a UI-supplied ID.
-let trial: { root: SampleLayer; changes: Change[]; exported: boolean } | undefined;
+let trial: { key: 'shop' | 'level'; root: SampleLayer; changes: Change[]; exported: boolean } | undefined;
 
 function snapshot(node: SampleLayer) {
-  if (node.removed || node.fills === figma.mixed || node.fillStyleId) return '';
+  if (node.removed || node.fills === figma.mixed || node.fillStyleId || node.strokeStyleId) return '';
   const path = [];
   let current: BaseNode | null = node;
   while (current && current.id !== figma.currentPage.id) {
@@ -26,7 +26,23 @@ function snapshot(node: SampleLayer) {
     current = current.parent;
   }
   if (!current || Object.keys(node.boundVariables || {}).length) return '';
-  const state = { path, fills: node.fills };
+  const state = {
+    path,
+    fills: node.fills,
+    strokes: node.strokes,
+    weight: node.strokeWeight,
+    align: node.strokeAlign,
+    corners:
+      node.type === 'FRAME'
+        ? [
+            node.topLeftRadius,
+            node.topRightRadius,
+            node.bottomRightRadius,
+            node.bottomLeftRadius,
+            node.cornerSmoothing,
+          ]
+        : undefined,
+  };
   if (node.type !== 'TEXT') return JSON.stringify(state);
   if (node.textStyleId || node.fontName === figma.mixed || node.fontSize === figma.mixed) return '';
   return JSON.stringify({ ...state, text: node.characters, font: node.fontName, size: node.fontSize });
@@ -34,7 +50,7 @@ function snapshot(node: SampleLayer) {
 
 export function prepareRevision(key: string, base: NodeSchema, layers: Map<string, SampleLayer>) {
   trial = undefined;
-  if (key !== 'shop') return;
+  if (key !== 'shop' && key !== 'level') return;
   const changes: Change[] = [];
   // Compare the same two designs used by the Studio and file tutorials.
   function visit(a: NodeSchema, b: NodeSchema) {
@@ -66,32 +82,65 @@ export function prepareRevision(key: string, base: NodeSchema, layers: Map<strin
         },
       });
     }
+    if (node.type === 'FRAME' && a.strokes?.length && !b.strokes?.length) {
+      const previous = node.strokes;
+      changes.push({
+        node,
+        before: snapshot(node),
+        apply: () => {
+          node.strokes = [];
+        },
+        restore: () => {
+          node.strokes = previous;
+        },
+      });
+    }
+    if (node.type === 'FRAME' && a.cornerRadii && !b.cornerRadii) {
+      // Each assignment can fail independently on a locked or detached layer.
+      for (const prop of [
+        'topLeftRadius',
+        'topRightRadius',
+        'bottomRightRadius',
+        'bottomLeftRadius',
+      ] as const) {
+        const previous = node[prop];
+        changes.push({
+          node,
+          before: snapshot(node),
+          apply: () => {
+            node[prop] = b.cornerRadius || 0;
+          },
+          restore: () => {
+            node[prop] = previous;
+          },
+        });
+      }
+    }
     a.children.forEach((child, i) => visit(child, b.children[i]));
   }
-  visit(base, example('shop', true).root as unknown as NodeSchema);
-  trial = { root: layers.get(base.id)!, changes, exported: false };
+  visit(base, example(key, true).root as unknown as NodeSchema);
+  trial = { key, root: layers.get(base.id)!, changes, exported: false };
 }
 
 function available(root: SceneNode) {
   return (
     trial &&
     trial.root.id === root.id &&
-    trial.changes.length === 4 &&
+    trial.changes.length === (trial.key === 'shop' ? 4 : 7) &&
     trial.changes.every(({ node, before }) => before && snapshot(node) === before)
   );
 }
 
 export function offerRevision(root: SceneNode) {
-  if (!trial || !available(root)) return false;
+  if (!trial || !available(root)) return;
   trial.exported = true;
-  return true;
+  return trial.key;
 }
 
 export async function reviseSample(root: SceneNode) {
-  const stale =
-    'The sample changed. Your edits are safe. Export your own changes or create a new sample shop.';
+  const stale = 'The sample changed. Your edits are safe. Export your own changes or create a new sample.';
   if (!trial?.exported || !available(root)) throw new Error(stale);
-  const { changes } = trial;
+  const { changes, key } = trial;
   await Promise.all(['Bold', 'Medium'].map((style) => figma.loadFontAsync({ family: 'Inter', style })));
   if (!available(root)) throw new Error(stale);
   figma.commitUndo();
@@ -113,9 +162,10 @@ export async function reviseSample(root: SceneNode) {
     throw new Error(
       restored
         ? 'Figma could not edit the sample. Its original values were restored.'
-        : 'Figma stopped during the edit. Check the shop and use Undo to revert any changes.',
+        : 'Figma stopped during the edit. Check the sample and use Undo to revert any changes.',
     );
   }
   figma.commitUndo();
   trial = undefined;
+  return key;
 }

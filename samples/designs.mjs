@@ -225,8 +225,92 @@ function quests() {
     ),
   ]);
 }
+// An all-native style example. Figma draws the same layers as the offline
+// files. The alternate version changes paints and corners, never identity.
+function levelUp(revision) {
+  const horizontal = (flip) =>
+    flip
+      ? [
+          [-1, 0, 1],
+          [0, -1, 1],
+        ]
+      : [
+          [1, 0, 0],
+          [0, 1, 0],
+        ];
+  const diagonal = [
+    [0.74, 0.46, -0.1],
+    [-0.46, 0.74, 0.36],
+  ];
+  function tint(colors, transform, opacity = 1) {
+    return [{ ...paints(colors)[0], gradientTransform: transform, opacity }];
+  }
+  function wing(x, y, w, flip) {
+    const fills = tint(['738CFF', '93FDFF'], horizontal(flip), 0.84);
+    fills[0].gradientStops[0].color.a = 0;
+    return { ...rect('Light trail', x, y, w, 7, null, 3.5), fills };
+  }
+  const medal = rect('Level badge', 304, 34, 152, 152, null, 0, [
+    { ...spot('Metal rim', 0, 0, 152, null), fills: tint(['96FFFA', '688FFF', '7137CB'], diagonal) },
+    spot('Midnight inset', 7, 7, 138, ['342868', '170F36']),
+    {
+      ...spot('Fine line', 14, 14, 124, null),
+      strokes: paints('8562CD'),
+      strokeWeight: 1.5,
+      strokeAlign: 'INSIDE',
+    },
+    label('Level', 'LEVEL', 32, 35, 88, 19, 16, 'A5FCFF'),
+    { ...label('Rank', '24', 19, 51, 114, 68, 60), richText: '24' },
+  ]);
+  const title = label('Headline', 'Level up!', 140, 198, 480, 60, 50, 'FFFFFF');
+  title.richText = title.characters;
+  title.textColor = revision ? paints('FAE8AE') : tint(['89F5FF', 'C8AEFF', 'FF9AD8'], horizontal(false));
+  const button = rect(
+    'Continue',
+    246,
+    322,
+    268,
+    84,
+    null,
+    0,
+    [label('Action', 'Continue', 26, 24, 216, 36, 28, '17153C')],
+    'TextButton',
+  );
+  if (!revision) {
+    delete button.cornerRadius;
+    button.cornerRadii = [30, 10, 30, 10];
+    button.fills = tint(['95FDF0', '73D7FF', 'ADA2FF'], diagonal);
+    button.strokes = tint(['E7FFFC', 'B9C6FF'], horizontal(false));
+    button.strokeWeight = 3;
+    button.strokeAlign = 'INSIDE';
+  } else {
+    button.fills = paints('FFDA7D');
+  }
+  const root = rect('Level up', 0, 0, 760, 456, null, 32, [
+    wing(116, 87, 201, false),
+    wing(154, 107, 160, false),
+    wing(202, 127, 122, false),
+    wing(443, 87, 201, true),
+    wing(446, 107, 160, true),
+    wing(436, 127, 122, true),
+    spark(200, 45, 24, '9FFAF8'),
+    spark(531, 47, 16, 'FBB2FF'),
+    spark(227, 164, 13, 'C6B2FF'),
+    spark(508, 150, 28, '8EDDFF'),
+    spot('Star', 168, 141, 5, '88DAFF'),
+    spot('Star', 575, 162, 5, 'DAB1FF'),
+    spot('Star', 270, 54, 6, 'FDAAFF'),
+    spot('Star', 478, 68, 5, '90EFFF'),
+    medal,
+    title,
+    label('Unlock', 'New trail unlocked', 160, 265, 440, 31, 24, 'C7BCED', 'CENTER', 'Medium'),
+    button,
+  ]);
+  root.fills = tint(['101E42', '291854', '17152F'], diagonal);
+  return root;
+}
 export function example(key = 'shop', revision = false) {
-  const root = key === 'quests' ? quests() : shop(revision);
+  const root = key === 'quests' ? quests() : key === 'level' ? levelUp(revision) : shop(revision);
   function identify(node, id) {
     node.id = id;
     node.children.forEach((child, i) => identify(child, id + '.' + (i + 1)));

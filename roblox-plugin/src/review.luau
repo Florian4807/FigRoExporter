@@ -1,8 +1,14 @@
 -- Keep display formatting separate from comparisons and saved FigRoBase values.
-local function reviewValue(value)
+local function reviewValue(value, precise)
     local kind = typeof(value)
     if kind == "Color3" then
         return "#" .. string.upper(canonical(value))
+    elseif kind == "table" and value.corners then
+        local lines = {}
+        for i, name in ipairs({ "Top left", "Top right", "Bottom right", "Bottom left" }) do
+            table.insert(lines, name .. " " .. reviewValue(value.corners[i], precise))
+        end
+        return table.concat(lines, "  /  ")
     elseif kind == "boolean" then
         return if value then "On" else "Off"
     elseif kind == "number" then
@@ -11,13 +17,14 @@ local function reviewValue(value)
         if value.Scale == 0 then
             return tostring(value.Offset) .. " px"
         end
-        local ratio = reviewValue(value.Scale * 100) .. "%"
+        local percent = value.Scale * 100
+        local ratio = reviewValue(if precise then percent else math.round(percent * 100) / 100) .. "%"
         if value.Offset == 0 then
             return ratio
         end
         return ratio .. (if value.Offset < 0 then " − " else " + ") .. math.abs(value.Offset) .. " px"
     elseif kind == "UDim2" or kind == "Vector2" then
-        return reviewValue(value.X) .. ", " .. reviewValue(value.Y)
+        return reviewValue(value.X, precise) .. ", " .. reviewValue(value.Y, precise)
     elseif kind == "EnumItem" then
         return value.Name
     elseif kind == "Font" then

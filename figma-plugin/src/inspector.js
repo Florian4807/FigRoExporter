@@ -94,7 +94,7 @@ export function showInspection(scroll = false) {
     ' × ' +
     Math.round(item.height) +
     '</small></div></div></div>' +
-    '<div class="pane stack"><div class="row"><b>Studio properties</b><div class="spacer"></div><button class="link" id="reset" title="Clear class, name and image preferences">Reset</button></div>' +
+    '<div class="pane stack"><div class="row"><b>Studio properties</b><div class="spacer"></div><button class="link" id="reset" title="Clear Studio preferences for this layer">Reset</button></div>' +
     '<label>Class<div class="selector"><span class="leading">' +
     icon('studio', 15) +
     '</span><select id="class">' +
@@ -106,6 +106,14 @@ export function showInspection(scroll = false) {
     esc(item.output) +
     '" maxlength="100" autocomplete="off" placeholder="Use layer name"></label>' +
     advanced +
+    (item.kind === 'TEXT' && item.role === 'TextLabel'
+      ? '<label class="check"><input id="heading" type="checkbox" ' +
+        (item.heading ? 'checked' : '') +
+        '>Fit large headings</label>' +
+        (item.heading
+          ? '<p>RichText is on. Escape markup in text set by scripts.</p>'
+          : '<p>Use RichText to scale a heading beyond 100 px.</p>')
+      : '') +
     (item.warning ? '<div class="hint warning">' + esc(item.warning) + '</div>' : '') +
     '<p>These settings leave your Figma layer name intact.</p></div>' +
     '<div class="pane stack"><b>Screen sizing</b><div class="segments"><button id="scale" title="Relative positions and sizes">Scale</button><button id="offset" title="Pixel positions and sizes">Pixels</button></div>' +
@@ -123,6 +131,8 @@ export function showInspection(scroll = false) {
     }
   }
   $('#reset').onclick = () => change('reset', '');
+  const heading = $('#heading');
+  if (heading) heading.onchange = () => change('heading', heading.checked ? '1' : '');
   const update = () => {
     for (const mode of ['scale', 'offset']) {
       $('#' + mode).classList.toggle('on', mode === state.positionMode);

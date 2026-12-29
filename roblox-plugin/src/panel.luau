@@ -479,6 +479,9 @@ local function makePanel(host, light, active)
 
     local function compareValues(parent, item, included, index)
         local before, after = reviewValue(item.before), reviewValue(item.after)
+        if before == after then
+            before, after = reviewValue(item.before, true), reviewValue(item.after, true)
+        end
         if
             not compact
             and not item.reason
@@ -597,6 +600,9 @@ local function makePanel(host, light, active)
         local choice = pending.decisions[item.key]
         local tile = card(parent, "Conflict" .. index)
         caption(tile, "Path", item.path, 13, colors.dim)
+        if item.hint then
+            caption(tile, "Effect", item.hint, 13, colors.amber)
+        end
         for _, row in ipairs(item.values) do
             caption(tile, "Name", row.field, 15, colors.text, true)
             compareValues(tile, row, choice == "figma", index)
@@ -708,7 +714,7 @@ local function makePanel(host, light, active)
             caption(
                 body,
                 "ConflictHelp",
-                "Both sides edited these values. Keep Studio saves your choice for this revision. Click again to decide later.",
+                "Review your local edits. Keep Studio saves your choice for this revision. Click again to decide later.",
                 13,
                 colors.dim
             )

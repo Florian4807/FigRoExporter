@@ -20,12 +20,13 @@ env.HttpService = {
 if not fs.isDir("dist/generated") then
     fs.writeDir("dist/generated")
 end
-for _, name in ipairs({ "Item shop", "Daily quests" }) do
+local revisions = { ["Item shop"] = 4, ["Level up"] = 6 }
+for _, name in ipairs({ "Item shop", "Daily quests", "Level up" }) do
     local place = roblox.Instance.new("DataModel")
     env.StarterGui = place:GetService("StarterGui")
     -- A place with no Lighting service inherits Compatibility on its first
     -- Studio save and triggers a migration dialog when reopened. Only set
-    -- these serialized defaults on the two new example files.
+    -- these serialized defaults on new example files.
     local lighting = place:GetService("Lighting")
     lighting.Technology = roblox.Enum.Technology.Voxel
     lighting.LightingStyle = roblox.Enum.LightingStyle.Soft
@@ -58,10 +59,11 @@ for _, name in ipairs({ "Item shop", "Daily quests" }) do
     )()
     local unchanged = restoredPlan(data)
     assert(#unchanged.changes == 0 and #unchanged.notes == 0, "A saved sample changed after reload")
-    if name == "Item shop" then
-        local revised = restoredPlan(serde.decode("json", fs.readFile("samples/layouts/Item shop v2.figro.json")))
-        assert(revised.edited == 4 and #revised.notes == 0)
+    if revisions[name] then
+        local revised =
+            restoredPlan(serde.decode("json", fs.readFile("samples/layouts/" .. name .. " v2.figro.json")))
+        assert(revised.edited == revisions[name] and #revised.notes == 0 and #revised.conflicts == 0)
     end
     fs.writeFile("dist/generated/" .. name .. ".rbxl", bytes)
 end
-print("Created and reopened two script-free sample places")
+print("Created and reopened three script-free sample places")

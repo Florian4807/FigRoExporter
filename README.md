@@ -6,7 +6,7 @@ Design a screen in Figma, import it into Roblox Studio and update the same scree
 
 ## Try it
 
-Open **START HERE.html** from an extracted release. It includes setup instructions, screenshots and a guided revision. The **Examples** folder includes two editable, script-free Studio places, three layouts and a ZIP with sample artwork. You can open the places without installing either plugin.
+Open **START HERE.html** from an extracted release. It includes setup instructions, screenshots and guided revisions. The **Examples** folder includes three editable, script-free Studio places, five layouts and a ZIP with sample artwork. You can open the places without installing either plugin.
 
 On **Windows x64**, extract the entire Windows ZIP to a folder you plan to keep. Run **Set up FigRo for Studio.cmd**, check the proposed destination, then type **I** and press Enter. Restart Studio and open **Plugins → FigRo**. In Figma desktop, import **Figma/manifest.json** from the same folder through **Plugins → Development**. In the lightweight ZIP, follow the manual steps in **START HERE.html**.
 
@@ -14,7 +14,7 @@ Setup verifies the importer and saves a copy of any previous version in `%LOCALA
 
 | Goal | How to get there |
 | --- | --- |
-| Try an example in Figma | Open FigRo with nothing selected and choose **Try sample shop** or **Daily quests**. Both are also in Help. |
+| Try an example in Figma | Open FigRo and choose **Help** to create **Item shop**, **Daily quests** or **Level up**. |
 | Preview in Studio | Open [Quest badges.figro.zip](samples/layouts/Quest%20badges.figro.zip) using **Choose layout or ZIP**. Click **Preview** before entering any IDs. |
 | Check controls before exporting | Choose **Phone**, **Wide phone**, **Tablet** or **Desktop** below the preview. Click the estimate to inspect a warning and locate the control in Figma. |
 | Import without signing in | Select an image-free frame. Choose **Export → Copy for Studio**, paste in FigRo, then review and create. For larger layouts choose **Download layout**. |
@@ -42,11 +42,21 @@ The [live test](docs/validation.md#paired-review-status-on-28-december-2026) use
 
 Create the sample shop in Figma, copy the layout and create it in a blank Studio place. Rename **Buy** under **Speed tonic** in Explorer. Return to the Figma export result and choose **Try second import → Change sample in Figma**. This edits the caption, price and two colors on the original canvas. Copy the same frame again. In Studio, choose **Import another screen**, paste and review four changes and the retained name. Skip the caption, apply the other three and import the revision again. Only the caption should remain.
 
-The guided change is available on the most recent shop created during this plugin session. Closing the plugin ends the tutorial. You can continue by editing and exporting the original frame yourself.
+The guided change works on a freshly created shop or Level up sample in the same plugin session. Closing the plugin, creating another sample or editing the target styles can end the tutorial. You can continue by editing and exporting the original frame yourself.
 
 ![FigRo preview with tablet touch guides](docs/images/figma-panel.png)
 
 The estimates use four landscape viewports. **Review** counts affected controls once across devices. It also flags a clipped screen once. The check uses a 44 px touch target and rectangles for the default thumbstick and jump button. Test actual controls and interactions in Studio. See [simulator measurements](docs/device-checks.md).
+
+### Restyle a reward
+
+Choose **Help → Level up** in FigRo for Figma. Export the blue design and create it in a fresh Studio place. Rename **Continue** in Explorer. In the Figma export result choose **Try second import → Change sample in Figma**. Export the gold revision and review it in Studio.
+
+| Figma frame | First Studio import | Same button after the update |
+| --- | --- | --- |
+| [![Figma Level up design](docs/images/figma-level.png)](docs/images/figma-level.png) | [![Studio Level up with gradients and mixed corners](docs/images/studio-level.jpg)](docs/images/studio-level.jpg) | [![Studio Level up with a gold button](docs/images/studio-gold.jpg)](docs/images/studio-gold.jpg) |
+
+The update changes two colors, disables two gradients and one border, and resets all four corner radii in one decision. The button keeps its Studio name, attached scripts and references. [Try it with the packaged files](REIMPORT.md#restyling-an-existing-control) or [see the live results](docs/validation.md#level-up-and-style-updates-on-28-december-2026).
 
 ### Try an update in Studio
 
@@ -88,6 +98,10 @@ The saved screen remembers approved matches. Editing one PNG prompts for just th
 ### What converts
 
 FigRo creates native frames, text, buttons, text boxes, images, scrolling frames, CanvasGroups and ViewportFrames. It handles solid fills, linear gradients, strokes, rounded corners, some rich text and common auto-layout settings. Vector art and some effects are flattened. A flattened layer exports its children in the image. Ignoring a layer skips its entire subtree.
+
+For a large **TextLabel**, switch on **Fit large headings** to let the heading scale further. It enables RichText and escapes literal markup on export. If a script replaces that text later, it should escape special characters such as `&`, `<` and `>`. The setting is optional and does not enable rich text for a text input.
+
+Linear gradients can include transparent stops and a shifted or angled color transition. FigRo simplifies gradients with more than 20 stops including endpoints. Review warnings about masks, stacked paints, effects and uneven border widths. To preserve a complex visual as a single image, choose **ImageLabel** and check the result in Studio Preview.
 
 Use **Scale** for relative sizes or **Pixels** for fixed dimensions. The root is centered and preserves its aspect ratio. Fonts, gradients, rotations, masks, complex layouts and interaction behavior can differ. Review warnings and test device sizes in Studio. The importer creates UI only. It does not generate game logic, scripts or purchase actions.
 

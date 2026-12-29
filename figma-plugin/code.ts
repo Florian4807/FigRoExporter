@@ -147,10 +147,10 @@ figma.ui.onmessage = async (msg) => {
           emit('sample-ready');
         } else if (msg.type === 'revise-sample') {
           if (msg.confirmed !== true || !pinned || pinned.removed || pinned.id !== msg.rootId)
-            throw new Error('Confirm the update on the original sample shop.');
+            throw new Error('Confirm the update on the original sample.');
           needsRefresh = true;
-          await reviseSample(pinned);
-          emit('sample-revised');
+          const key = await reviseSample(pinned);
+          emit('sample-revised', { key });
         } else {
           if (!pinned || pinned.removed) throw new Error('Select a screen to export.');
           await exportScreen(pinned, msg);

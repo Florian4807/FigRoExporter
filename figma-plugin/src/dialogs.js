@@ -381,14 +381,15 @@ function help() {
     'Your first import',
     '<ol><li>Select one frame in Figma, or create an editable sample below.</li><li>Check <b>Layers</b> and <b>Images</b>. The pinned screen stays selected for export as you inspect children.</li>' +
       '<li>Choose <b>Export</b>, then <b>Copy for Studio</b>. For large screens, download the layout file.</li><li>In Studio, open <b>Plugins → FigRo</b>, paste the layout or choose the file, then review and apply.</li>' +
-      '<li>Change a label or choose <b>Try second import</b> after exporting the sample shop. Export the same frame again and pick which changes to apply in Studio.</li></ol>' +
+      '<li>Change a label or choose <b>Try second import</b> after exporting Item shop or Level up. Export the same frame again and pick which changes to apply in Studio.</li></ol>' +
       '<div class="row">' +
       button('shop', 'Try sample shop', 'soft') +
       button('quests', 'Daily quests', 'soft') +
+      button('level', 'Level up', 'soft') +
       '</div>' +
       privacy(),
   );
-  for (const key of ['shop', 'quests'])
+  for (const key of ['shop', 'quests', 'level'])
     $('#' + key).onclick = () => {
       close();
       startSample(key);
@@ -510,13 +511,18 @@ function clipboard(textarea) {
     return false;
   }
 }
-function confirmRevision(rootId) {
+function confirmRevision(rootId, key) {
+  const prompt =
+    key === 'level'
+      ? '<p>First, create Level up in Studio. Try renaming the <b>Continue</b> button there.</p>' +
+        '<div class="hint">In Figma, this turns the heading and button gold, replaces their gradients with solid fills and removes the button border and rounded corners.</div>'
+      : '<p>First, create the shop in Studio. Try renaming the <b>Buy</b> button under <b>Speed tonic</b> there to see FigRo keep your change.</p>' +
+        '<div class="hint">On your Figma canvas, this changes the shop caption, lowers the Speed tonic price from <b>400 to 325</b> and turns its category and button blue.</div>';
   show(
     'revision',
     'Try a second import',
-    '<p>First, create the shop in Studio. Try renaming the <b>Buy</b> button under <b>Speed tonic</b> there to see FigRo keep your change.</p>' +
-      '<div class="hint">On your Figma canvas, this changes the shop caption, lowers the Speed tonic price from <b>400 to 325</b> and turns its category and button blue.</div>' +
-      '<p>Export the same shop again to review the changes in Studio. You can undo this edit in Figma.</p>' +
+    prompt +
+      '<p>Export the same frame again to review the changes in Studio. You can undo this edit in Figma.</p>' +
       button('revise-sample', 'Change sample in Figma') +
       button('cancel-revision', 'Cancel', 'soft'),
   );
@@ -634,7 +640,7 @@ async function complete(msg) {
     }
     if (msg.revisionRoot && msg.revisionRoot === state.root?.id) {
       $('#done').insertAdjacentHTML('beforebegin', button('try-revision', 'Try second import', 'soft'));
-      $('#try-revision').onclick = () => confirmRevision(msg.revisionRoot);
+      $('#try-revision').onclick = () => confirmRevision(msg.revisionRoot, msg.revisionSample);
     }
     $('#done').onclick = close;
     if (action === 'send' && msg.tracking) {
@@ -763,7 +769,11 @@ export function handle(msg) {
       top();
       close();
       changeTab('preview');
-      toast('Price changed to 325. Export the shop again to review all four changes in Studio.');
+      toast(
+        msg.key === 'level'
+          ? 'Gold style applied. Export Level up again to review the changes in Studio.'
+          : 'Price changed to 325. Export the shop again to review all four changes in Studio.',
+      );
       break;
     case 'cache-cleared':
       toast('Image history cleared');

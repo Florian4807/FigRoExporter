@@ -244,6 +244,9 @@
       }
       #figma:checked ~ .figma,
       #studio:checked ~ .studio,
+      #design:checked ~ .design,
+      #imported:checked ~ .imported,
+      #gold:checked ~ .gold,
       #blocked:checked ~ .blocked,
       #corrected:checked ~ .corrected {
         display: block;
@@ -255,6 +258,12 @@
         background: #0e0f14;
         border: 1px solid var(--line);
         border-radius: 10px;
+      }
+      #styles .compare img {
+        aspect-ratio: 16 / 9;
+      }
+      #styles .compare label {
+        padding-inline: 10px;
       }
       .review img {
         margin: auto;
@@ -354,8 +363,8 @@
         >FigRo <small>{{version}}</small>
       </div>
       <nav>
-        <a href="#install">Setup</a><a href="#try">First import</a><a href="#preview">Preview</a
-        ><a href="#transfer">Pairing</a>
+        <a href="#install">Setup</a><a href="#try">First import</a><a href="#styles">Styles</a
+        ><a href="#preview">Preview</a><a href="#transfer">Pairing</a>
       </nav>
     </header>
     <main>
@@ -411,9 +420,9 @@
       </div>
       <section id="install">
         <p>
-          Want to look around first? Open <code>Examples/Item shop.rbxl</code> or
-          <code>Examples/Daily quests.rbxl</code> in Roblox Studio. Both projects contain editable UI with no
-          scripts. Use a fresh place to follow the Figma exercise.
+          Want to look around first? Open <b>Item shop</b>, <b>Daily quests</b> or <b>Level up</b> from the
+          <code>Examples</code> folder in Roblox Studio. The three <code>.rbxl</code> places contain editable
+          UI and no scripts. Use a fresh place to follow the Figma exercise.
         </p>
         <h2>Install the two plugins</h2>
         <div class="split">
@@ -537,6 +546,78 @@
               changes.
             </figcaption>
           </figure>
+        </div>
+      </section>
+      <section id="styles">
+        <div class="split walkthrough">
+          <div>
+            <h2>Change the look of a reward</h2>
+            <p>
+              Compare the Figma design with two Studio imports. The same Continue button goes from a gradient
+              with uneven corners to a solid gold rectangle.
+            </p>
+            <ol>
+              <li>
+                In Figma, open FigRo and choose <b>Help → Level up</b>. Export the frame and create it in a
+                fresh Studio place.
+              </li>
+              <li>
+                Rename <b>Continue</b> in Explorer. In the Figma export result, choose
+                <b>Try second import → Change sample in Figma</b>.
+              </li>
+              <li>
+                Export the same frame again. Studio offers six changes and keeps the name. Apply them, then
+                import again to check for zero changes.
+              </li>
+            </ol>
+            <p class="note">
+              <b>Studio only?</b> Start separately with <code>Examples/Level up.rbxl</code>. Click
+              <b>Choose layout or ZIP</b> and open <code>Level up v2.figro.json</code> from the same folder.
+              These files have a different link from a sample created in Figma.
+            </p>
+          </div>
+          <fieldset class="compare">
+            <legend>Compare the reward screens</legend>
+            <input type="radio" name="reward" id="design" checked /><label for="design">Figma</label>
+            <input type="radio" name="reward" id="imported" /><label for="imported">Studio</label>
+            <input type="radio" name="reward" id="gold" /><label for="gold">Gold</label>
+            <figure class="design">
+              <a href="Examples/figma-level.png"
+                ><img
+                  loading="lazy"
+                  src="Examples/figma-level.png"
+                  alt="Level 24 reward in Figma with a blue to pink title and a rounded blue Continue button"
+              /></a>
+              <figcaption>
+                The original Figma frame. Select the headline in FigRo to find <b>Fit large headings</b>. This
+                uses RichText, so scripts that replace the label need to escape markup.
+              </figcaption>
+            </figure>
+            <figure class="imported">
+              <a href="Examples/level.jpg"
+                ><img
+                  loading="lazy"
+                  src="Examples/level.jpg"
+                  alt="Studio rendering of the Level 24 reward with its gradients and mixed button corners"
+              /></a>
+              <figcaption>
+                Studio uses editable labels, gradients and a TextButton. Check the inside border and the four
+                corners in Explorer.
+              </figcaption>
+            </figure>
+            <figure class="gold">
+              <a href="Examples/gold.jpg"
+                ><img
+                  loading="lazy"
+                  src="Examples/gold.jpg"
+                  alt="Studio after the revision with a pale gold title and a square-cornered gold button"
+              /></a>
+              <figcaption>
+                The update changes two colors, disables two gradients and one border, and resets the corners.
+                The modifiers stay attached. Try Undo to see the original styling.
+              </figcaption>
+            </figure>
+          </fieldset>
         </div>
       </section>
       <section id="conflicts">

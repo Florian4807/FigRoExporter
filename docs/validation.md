@@ -137,6 +137,19 @@ Tested the development plugins in Figma desktop and Studio using the original pi
 
 The compiled dock tests cover duplicate screens and layers, a layer moving during review, an object disappearing before selection, a stale pasted layout and conflicts between new and kept names. Both offline guides switch between the blocked and corrected screenshots at 320, 375, 780 and 1250 px.
 
+### Level up and style updates on 28 December 2026
+
+Used the development plugin in Figma desktop, the native Studio file picker and an isolated local place. The RC9 importer used for this live run had SHA-256 `9d36e45e3f6e4d4079cd19a423ccdb7ea888f99dc533f86e7f93a3c0986fd5ff`. Figma displayed a sync warning. These tests cover the local canvas. The original installed Studio importer was restored on disk and its hash was verified.
+
+1. Created [Level up](images/figma-level.png) from Help. The editable export had 33 design layers. The first Studio import created 72 objects. Verified [the gradient design](images/studio-level.jpg) with editable text, a rounded medal, a stroke inside the button and alternating corner radii of 30 and 10 design pixels.
+2. Renamed the button to ClaimTrail in Studio. Attached a test script, a custom attribute and five references to the button and its styling. Changed one corner and shifted the border gradient in Studio. Ran the Figma sample revision and exported the same frame. The second file preserved all 33 layer identities and their order.
+3. The review proposed four ordinary changes, two conflicts and one kept name. Applied the four, then accepted the two remaining Figma changes. The [gold screen](images/studio-gold.jpg) had square corners, a disabled border and two disabled gradients. Studio Undo restored the local corner and enabled border. Redo restored the gold state. The script, five references, custom attribute and local gradient shift survived both operations.
+4. Saved the local place. In Play, clicking the button changed its label from “Continue” to “Aurora equipped” at each of the [four tested viewports](device-checks.md#level-up-interaction). All five references resolved and every text label reported that it fit. Stopped Play and restored the original desktop simulator preset. The test script and references are absent from the distributed place.
+
+The packaged RC9 importer has SHA-256 `33f24062b7c5b2a14dacbd21d177494608199c8e2327c90d19774c1ed6cb2438`. After the live run, added a warning for hidden border edits, shorter percentage labels and a check for changes to Studio-only gradients during review. Corrected the downloadable sample's duplicate corner definition. The final changes passed the compiled importer and dock tests, including a 176 px resize, a saved decision and a repeat with zero writes. The exact final package still needs a fresh pass through both desktop apps.
+
+The automated style checks also cover translated and angled gradients, transparent stops, the 20-keypoint limit, invalid data, legacy baselines and reactivation. Building the three sample places includes a serialization round trip and a check for scripts. The unchanged Level up place offered six changes from its packaged gold revision.
+
 ## Before public release
 
 Use private development files, an isolated Studio test place and authorized test accounts. Record the exact build and any issues. Keep credentials, pairing codes and design contents out of public test reports.

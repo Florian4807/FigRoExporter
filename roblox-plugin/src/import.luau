@@ -265,79 +265,142 @@ end
 -- Builder
 --------------------------------------------------------------------------------
 
-local function getGradientRotation(gradientTransform)
-    -- Calculate rotation from Figma's gradient transform matrix
-    -- Figma gradientTransform is a 2x3 matrix [[a, b, tx], [c, d, ty]]
-    if not gradientTransform or not gradientTransform[1] then
-        return 0
-    end
-
-    local a = gradientTransform[1][1] or 0
-    local b = gradientTransform[1][2] or 0
-
-    local angle = math.atan2(a, b) * 180 / math.pi
-    local rotation = -(angle - 90)
-
-    -- Normalize to 0-360
-    while rotation < 0 do
-        rotation = rotation + 360
-    end
-    while rotation >= 360 do
-        rotation = rotation - 360
-    end
-
-    return rotation
-end
-
-local function applyGradient(fill, parent)
-    if not fill or not fill.gradientStops then
+-- Figma's first transform row maps normalized layer coordinates to the
+-- linear gradient parameter. Studio spans the line through the rectangle's
+-- center, cut off by whichever edge is reached first. Use the design size
+-- here, not the preview's zoom or the current Studio viewport.
+local function gradientGeometry(gradient, matrix, node)
+    if matrix == nil then
         return
     end
+    local row = type(matrix) == "table" and matrix[1]
+    local function finite(n)
+        return type(n) == "number" and math.abs(n) < math.huge
+    end
+    assert(
+        type(row) == "table" and finite(row[1]) and finite(row[2]) and finite(row[3]),
+        "Invalid gradient transform on " .. node.name
+    )
+    local a, b, tx = row[1], row[2], row[3]
+    local w, h = math.max(node.width, 0.001), math.max(node.height, 0.001)
+    local x, y = a / w, b / h
+    local magnitude = x * x + y * y
+    assert(magnitude > 0 and finite(magnitude), "Invalid gradient direction on " .. node.name)
+    local rotation = math.deg(math.atan2(y, x)) % 360
+    local scale = math.max(math.abs(x) / w, math.abs(y) / h) / magnitude
+    local shift = (0.5 - tx - (a + b) / 2) / (a * a + b * b)
+    local offset = Vector2.new(a * shift, b * shift)
+    assert(
+        scale > 0 and finite(scale) and finite(offset.X) and finite(offset.Y),
+        "Invalid gradient size on " .. node.name
+    )
+    gradient.Rotation = if rotation > 359.9999 then 0 else rotation
+    gradient.Scale = scale
+    gradient.Offset = offset
+end
 
-    local gradient = Instance.new("UIGradient")
-    local colorSeq = {}
-    local transSeq = {}
+-- The Studio engine accepts at most 20 keypoints, including endpoints.
+-- Keep the strongest color or opacity transitions instead of silently
+-- falling back to the default white sequence when there are too many.
+local function reduceStops(points)
+    if #points <= 20 then
+        return points
+    end
+    local selected = { 1, #points }
+    while #selected < 20 do
+        local largest, index, position = 0, nil, nil
+        for p = 2, #selected do
+            local start, stop = selected[p - 1], selected[p]
+            local left, right = points[start], points[stop]
+            local span = right.position - left.position
+            for i = start + 1, stop - 1 do
+                local point = points[i]
+                local t = if span > 0 then (point.position - left.position) / span else 0
+                local function errorAt(a, b, c)
+                    return math.abs(c - (a + (b - a) * t))
+                end
+                local a, b, c = left.color, right.color, point.color
+                local delta = math.max(
+                    errorAt(a.r, b.r, c.r),
+                    errorAt(a.g, b.g, c.g),
+                    errorAt(a.b, b.b, c.b),
+                    errorAt(a.a or 1, b.a or 1, c.a or 1)
+                )
+                if delta > largest then
+                    largest, index, position = delta, i, p
+                end
+            end
+        end
+        if not index then
+            break
+        end
+        table.insert(selected, position, index)
+    end
+    local result = {}
+    for _, index in ipairs(selected) do
+        table.insert(result, points[index])
+    end
+    return result
+end
 
-    for _, stop in ipairs(fill.gradientStops) do
-        local time = math.clamp(stop.position, 0, 1)
-        table.insert(
-            colorSeq,
-            ColorSequenceKeypoint.new(time, Color3.new(stop.color.r, stop.color.g, stop.color.b))
+local function applyGradient(fill, parent, node)
+    local function unit(value)
+        return type(value) == "number" and value >= 0 and value <= 1
+    end
+    local stops = fill.gradientStops
+    local message = "Invalid gradient stops on " .. node.name .. ". Re-export the layer."
+    assert(type(stops) == "table" and #stops >= 1, message)
+    local points = {}
+    local previous = 0
+    for i = 1, #stops do
+        local stop = stops[i]
+        local color = type(stop) == "table" and stop.color
+        assert(
+            type(color) == "table"
+                and unit(stop.position)
+                and stop.position >= previous
+                and unit(color.r)
+                and unit(color.g)
+                and unit(color.b)
+                and (color.a == nil or unit(color.a)),
+            message
         )
-        table.insert(transSeq, NumberSequenceKeypoint.new(time, 1 - (stop.color.a or 1)))
-    end
-
-    -- Ensure 0 and 1 keys
-    if #colorSeq > 0 then
-        if colorSeq[1].Time > 0 then
-            table.insert(colorSeq, 1, ColorSequenceKeypoint.new(0, colorSeq[1].Value))
+        if i == 1 and stop.position > 0 then
+            table.insert(points, { position = 0, color = color })
         end
-        if colorSeq[#colorSeq].Time < 1 then
-            table.insert(colorSeq, ColorSequenceKeypoint.new(1, colorSeq[#colorSeq].Value))
-        end
-        pcall(function()
-            gradient.Color = ColorSequence.new(colorSeq)
-        end)
+        table.insert(points, stop)
+        previous = stop.position
     end
-    if #transSeq > 0 then
-        if transSeq[1].Time > 0 then
-            table.insert(transSeq, 1, NumberSequenceKeypoint.new(0, transSeq[1].Value))
-        end
-        if transSeq[#transSeq].Time < 1 then
-            table.insert(transSeq, NumberSequenceKeypoint.new(1, transSeq[#transSeq].Value))
-        end
-        pcall(function()
-            gradient.Transparency = NumberSequence.new(transSeq)
-        end)
+    if previous < 1 then
+        table.insert(points, { position = 1, color = points[#points].color })
     end
-
-    -- Apply rotation from gradient transform
-    if fill.gradientTransform then
-        gradient.Rotation = getGradientRotation(fill.gradientTransform)
+    local colorSeq, transSeq = {}, {}
+    for _, stop in ipairs(reduceStops(points)) do
+        local c = stop.color
+        table.insert(colorSeq, ColorSequenceKeypoint.new(stop.position, Color3.new(c.r, c.g, c.b)))
+        table.insert(transSeq, NumberSequenceKeypoint.new(stop.position, 1 - (c.a or 1)))
     end
-
+    local gradient = Instance.new("UIGradient")
+    gradient.Color = ColorSequence.new(colorSeq)
+    gradient.Transparency = NumberSequence.new(transSeq)
+    gradientGeometry(gradient, fill.gradientTransform, node)
     gradient.Parent = parent
-    return gradient
+end
+
+local cornerFields = { "TopLeftRadius", "TopRightRadius", "BottomRightRadius", "BottomLeftRadius" }
+
+-- CornerRadius reads only one of the four edges on a mixed shape. A single
+-- review decision covers all four so it never silently resets a local side.
+local function cornerValue(obj)
+    local tl, tr, br, bl = obj.TopLeftRadius, obj.TopRightRadius, obj.BottomRightRadius, obj.BottomLeftRadius
+    if tl == tr and tl == br and tl == bl then
+        return tl
+    end
+    return { corners = { tl, tr, br, bl } }
+end
+
+local function propertyValue(obj, field)
+    return if field == "CornerRadius" then cornerValue(obj) else obj[field]
 end
 
 local function hasTag(node, tagName)
@@ -401,15 +464,12 @@ local function buildUI(node, parentInstance, parentW, parentH, childIndex, bindi
             if textColorFill.type == "SOLID" and textColorFill.color then
                 obj.TextColor3 = Color3.new(textColorFill.color.r, textColorFill.color.g, textColorFill.color.b)
                 obj.TextTransparency = 1 - ((textColorFill.opacity or 1) * baseOpacity)
-            elseif textColorFill.type == "GRADIENT_LINEAR" and textColorFill.gradientStops then
-                -- Use first gradient stop color for text
-                local firstStop = textColorFill.gradientStops[1]
-                if firstStop and firstStop.color then
-                    obj.TextColor3 = Color3.new(firstStop.color.r, firstStop.color.g, firstStop.color.b)
-                    obj.TextTransparency = 1 - ((firstStop.color.a or 1) * baseOpacity)
-                end
-                -- Apply gradient to text
-                applyGradient(textColorFill, obj)
+            elseif textColorFill.type == "GRADIENT_LINEAR" then
+                -- UIGradient multiplies the parent's RGB and opacity. The
+                -- first stop is already in the sequence, including its alpha.
+                obj.TextColor3 = Color3.new(1, 1, 1)
+                obj.TextTransparency = 1 - ((textColorFill.opacity or 1) * baseOpacity)
+                applyGradient(textColorFill, obj, node)
             end
         else
             obj.TextColor3 = Color3.new(0, 0, 0)
@@ -510,8 +570,8 @@ local function buildUI(node, parentInstance, parentW, parentH, childIndex, bindi
                 obj.BackgroundTransparency = 1 - ((fill.opacity or 1) * baseOpacity)
             elseif fill.type == "GRADIENT_LINEAR" then
                 obj.BackgroundColor3 = Color3.new(1, 1, 1)
-                obj.BackgroundTransparency = 1 - baseOpacity
-                applyGradient(fill, obj)
+                obj.BackgroundTransparency = 1 - ((fill.opacity or 1) * baseOpacity)
+                applyGradient(fill, obj, node)
             end
         else
             if node.type ~= "GROUP" and node.type ~= "VECTOR" then
@@ -543,15 +603,21 @@ local function buildUI(node, parentInstance, parentW, parentH, childIndex, bindi
             uiStroke.Thickness = node.strokeWeight / 100
         end
 
-        -- Apply stroke mode: Contextual for TextLabels, Border for others
-        if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+        -- A Figma frame tagged as a button still has a border, even when
+        -- its label is a separate TextLabel nested inside the button.
+        if node.type == "TEXT" and (obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox")) then
             uiStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
         else
             uiStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            if node.strokeAlign == "INSIDE" then
+                uiStroke.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+            elseif node.strokeAlign == "CENTER" then
+                uiStroke.BorderStrokePosition = Enum.BorderStrokePosition.Center
+            end
         end
 
         -- Apply line join mode: Miter by default, Round if has corner radius
-        if node.cornerRadius and node.cornerRadius > 0 then
+        if node.type == "ELLIPSE" or node.cornerRadii or (node.cornerRadius and node.cornerRadius > 0) then
             uiStroke.LineJoinMode = Enum.LineJoinMode.Round
         else
             uiStroke.LineJoinMode = Enum.LineJoinMode.Miter
@@ -561,7 +627,7 @@ local function buildUI(node, parentInstance, parentW, parentH, childIndex, bindi
             uiStroke.Color = figmaColorToColor3(stroke)
         elseif stroke.type == "GRADIENT_LINEAR" then
             uiStroke.Color = Color3.new(1, 1, 1)
-            applyGradient(stroke, uiStroke)
+            applyGradient(stroke, uiStroke, node)
         end
         uiStroke.Parent = obj
     else
@@ -575,14 +641,19 @@ local function buildUI(node, parentInstance, parentW, parentH, childIndex, bindi
         local circle = Instance.new("UICorner")
         circle.CornerRadius = UDim.new(1, 0)
         circle.Parent = obj
-    elseif not node.isImage and node.cornerRadius and node.cornerRadius > 0 then
+    elseif not node.isImage and (node.cornerRadii or (node.cornerRadius and node.cornerRadius > 0)) then
         local corner = Instance.new("UICorner")
         -- Convert pixel radius to scale fraction: radius / min(width, height)
         local minDim = math.min(node.width or 100, node.height or 100)
-        if minDim > 0 then
-            corner.CornerRadius = UDim.new(node.cornerRadius / minDim, 0)
+        local function radius(px)
+            return if minDim > 0 then UDim.new(px / minDim, 0) else UDim.new(0, math.round(px))
+        end
+        if node.cornerRadii then
+            for i, field in ipairs(cornerFields) do
+                corner[field] = radius(node.cornerRadii[i])
+            end
         else
-            corner.CornerRadius = UDim.new(0, node.cornerRadius)
+            corner.CornerRadius = radius(node.cornerRadius)
         end
         corner.Parent = obj
     end
@@ -715,8 +786,17 @@ local properties = {
     ScrollingFrame = { "CanvasSize", "ScrollBarThickness", "ScrollingDirection", "AutomaticCanvasSize" },
     UIAspectRatioConstraint = { "AspectRatio", "AspectType", "DominantAxis" },
     UICorner = { "CornerRadius" },
-    UIGradient = { "Color", "Transparency", "Rotation" },
-    UIStroke = { "Transparency", "StrokeSizingMode", "Thickness", "ApplyStrokeMode", "LineJoinMode", "Color" },
+    UIGradient = { "Color", "Transparency", "Rotation", "Enabled", "Offset", "Scale" },
+    UIStroke = {
+        "Transparency",
+        "StrokeSizingMode",
+        "Thickness",
+        "ApplyStrokeMode",
+        "LineJoinMode",
+        "Color",
+        "Enabled",
+        "BorderStrokePosition",
+    },
     UIPadding = { "PaddingLeft", "PaddingTop", "PaddingRight", "PaddingBottom" },
     UIGridLayout = { "CellPadding", "SortOrder" },
     UIListLayout = {
@@ -768,8 +848,14 @@ local function snapshot(obj, legacy)
     local encode = if legacy then tostring else canonical
     local function read(fields)
         for _, field in ipairs(fields) do
-            local value = obj[field]
-            if (field == "Transparency" or field == "Color") and obj.ClassName == "UIGradient" then
+            local value = propertyValue(obj, field)
+            if field == "CornerRadius" and type(value) == "table" then
+                local corners = {}
+                for _, radius in ipairs(value.corners) do
+                    table.insert(corners, encode(radius))
+                end
+                values[field] = table.concat(corners, "|")
+            elseif (field == "Transparency" or field == "Color") and obj.ClassName == "UIGradient" then
                 local stops = {}
                 for _, point in ipairs(value.Keypoints) do
                     table.insert(stops, encode(point.Time) .. "=" .. encode(point.Value))
@@ -903,6 +989,11 @@ local function indexTree(screen, incoming, imageKeys, issue)
                 imageKey = imageKeys and imageKeys[id],
                 fields = snapshot(obj),
             }
+        elseif not incoming and parentId and obj:IsA("UIGradient") and obj.Parent:IsA("UIStroke") then
+            -- A Studio-only gradient can change the consequences of disabling
+            -- its border. Invalidate any prior approval if that gradient changes.
+            -- An Instance key can never match an incoming Figma ID.
+            observed[obj] = { object = obj, parent = obj.Parent, fields = snapshot(obj) }
         end
         for _, child in ipairs(obj:GetChildren()) do
             visit(child, id)
@@ -1000,6 +1091,90 @@ local function reviewKey(id, field)
     return id .. "/" .. (if field == "RichText" then "Text" else field)
 end
 
+-- Earlier builds left these properties at Studio defaults and did not
+-- record them. Treat edits to them as local, without forcing a history sync.
+local function styleDefaults(obj, base)
+    if obj:IsA("UIGradient") then
+        base.Enabled = base.Enabled or "true"
+        base.Offset = base.Offset or "0,0"
+        base.Scale = base.Scale or canonical(1)
+    elseif obj:IsA("UIStroke") then
+        base.Enabled = base.Enabled or "true"
+        base.BorderStrokePosition = base.BorderStrokePosition or "Outer"
+    end
+end
+
+-- When a design loses an effect, review a reversible property edit on its
+-- existing modifier. Only an importer-created child of a still-present
+-- layer qualifies. A missing layer, including its entire subtree, is kept.
+local function reviewRemovedStyles(previous, history, incoming, ordered, source)
+    for _, live in ipairs(previous) do
+        local class = live.ClassName
+        if class ~= "UIGradient" and class ~= "UIStroke" and class ~= "UICorner" then
+            continue
+        end
+        local id = live:GetAttribute("FigRoId")
+        local parent = live.Parent
+        local owner = parent and parent:GetAttribute("FigRoId")
+        if
+            incoming[id]
+            or not owner
+            or not incoming[owner]
+            or source[owner].retired
+            or id ~= owner .. "/" .. class
+            or not history[parent]
+            or not history[parent].children[id]
+        then
+            continue
+        end
+        local neutral = Instance.new(class)
+        neutral.Name = live.Name
+        neutral:SetAttribute("FigRoId", id)
+        local field = if class == "UICorner" then "CornerRadius" else "Enabled"
+        if class == "UICorner" then
+            neutral.CornerRadius = UDim.new()
+        else
+            neutral.Enabled = false
+        end
+        neutral.Parent = incoming[owner]
+        incoming[id] = neutral
+        table.insert(ordered, neutral)
+        source[id] = {
+            index = #ordered,
+            class = class,
+            parent = owner,
+            retired = true,
+            fields = { [field] = canonical(neutral[field]) },
+        }
+    end
+end
+
+-- Disabling a modified stroke can hide a locally edited gradient inside it.
+-- Acknowledge the whole visible effect before turning it off.
+local function editedStyle(live, history, studio)
+    if not history[live] then
+        return "local"
+    end
+    local current = studio[live:GetAttribute("FigRoId")]
+    if current.locked then
+        return "local"
+    end
+    if live:IsA("UIStroke") then
+        for _, child in ipairs(live:GetChildren()) do
+            if child:IsA("UIGradient") and editedStyle(child, history, studio) then
+                return "gradient"
+            end
+        end
+    end
+    local base = history[live]
+    for field, value in pairs(current.fields) do
+        if base[field] ~= value then
+            return "local"
+        end
+    end
+    return false
+end
+
 -- Decisions are supplied only by the Studio review, never by the layout.
 -- Leaving a conflict undecided keeps both the local value and its old baseline.
 local function planImport(data, skipped, decisions, bindings, issue)
@@ -1043,6 +1218,12 @@ local function planImport(data, skipped, decisions, bindings, issue)
     plan.studio = studio
     assert(existing.screen == target, "Damaged screen metadata. Restore the original FigRo screen.")
     local history, removedFrom = readHistory(previous, existing)
+    for _, live in ipairs(previous) do
+        if history[live].format == 2 then
+            styleDefaults(live, history[live])
+        end
+    end
+    reviewRemovedStyles(previous, history, incoming, ordered, source)
     local omitted, reserved, conflicts = {}, {}, {}
     for _, design in ipairs(ordered) do
         local id = design:GetAttribute("FigRoId")
@@ -1099,6 +1280,8 @@ local function planImport(data, skipped, decisions, bindings, issue)
             local base = history[live]
             local current, nextValues = studio[id].fields, source[id].fields
             local dirty = upgradeBaseline(base, live, design, current, nextValues)
+            styleDefaults(live, base)
+            local styleConflict = source[id].retired and editedStyle(live, history, studio)
             local oldImage = base.Image
             local changed = false
             local function localEdit(field)
@@ -1116,13 +1299,20 @@ local function planImport(data, skipped, decisions, bindings, issue)
                     key = reviewKey(id, field),
                     path = objectPath(live),
                     field = field,
-                    before = live[field],
-                    after = design[field],
+                    before = propertyValue(live, field),
+                    after = propertyValue(design, field),
                     reason = reason,
                 }
             end
             local function update(field, requested)
-                change(live, field, design[field])
+                local value = propertyValue(design, field)
+                if field == "CornerRadius" and type(value) == "table" then
+                    for i, property in ipairs(cornerFields) do
+                        change(live, property, value.corners[i])
+                    end
+                else
+                    change(live, field, value)
+                end
                 base[field] = requested
                 changed = true
                 plan.edited += 1
@@ -1138,6 +1328,11 @@ local function planImport(data, skipped, decisions, bindings, issue)
                         field = if field == "RichText" then "Text" else field,
                         values = {},
                     }
+                    if styleConflict and field == "Enabled" then
+                        item.hint = if styleConflict == "gradient"
+                            then "Turning off this border hides its edited gradient. The gradient stays attached."
+                            else "Turning off this effect hides your Studio edits. You can turn it back on later."
+                    end
                     conflicts[row.key] = item
                     table.insert(plan.conflicts, item)
                     if choice == "figma" then
@@ -1170,7 +1365,7 @@ local function planImport(data, skipped, decisions, bindings, issue)
                     end
                 elseif field == "Name" or studio[id].locked then
                     table.insert(plan.notes, detail(field, if field == "Name" then "Studio name" else "Protected"))
-                elseif localEdit(field) or (isText and keepText) then
+                elseif styleConflict or localEdit(field) or (isText and keepText) then
                     if (isText and incomingText) or (not isText and designEdit(field)) then
                         conflict(field, requested)
                     else
@@ -1239,7 +1434,11 @@ local function planImport(data, skipped, decisions, bindings, issue)
     -- Never delete an object in response to a missing layer. It may carry a
     -- local script, another developer's work or an external reference.
     for _, live in ipairs(previous) do
-        if not incoming[live:GetAttribute("FigRoId")] then
+        local parent = live.Parent and source[live.Parent:GetAttribute("FigRoId")]
+        if
+            not incoming[live:GetAttribute("FigRoId")]
+            and not (parent and parent.retired and live:IsA("UIGradient"))
+        then
             table.insert(plan.notes, {
                 reason = "Absent in Figma",
                 path = objectPath(live),

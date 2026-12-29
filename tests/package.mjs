@@ -17,6 +17,28 @@ const entries = unzipSync(archive);
 const windows = process.argv.includes('--windows');
 assert.equal(!!entries['Set up FigRo for Studio.cmd'], windows);
 assert.equal(!!entries['Studio/Setup.mjs'], windows);
+for (const file of [
+  'Level up.rbxl',
+  'Level up.figro.json',
+  'Level up v2.figro.json',
+  'figma-level.png',
+  'level.jpg',
+  'gold.jpg',
+]) {
+  assert.ok(entries['Examples/' + file]?.length > 1000, file);
+}
+const levelVersions = ['Level up', 'Level up v2'].map((name) =>
+  JSON.parse(Buffer.from(entries['Examples/' + name + '.figro.json']).toString('utf8')),
+);
+assert.equal(levelVersions[0].documentId, levelVersions[1].documentId);
+assert.equal(levelVersions[0].root.id, levelVersions[1].root.id);
+const [blue, gold] = levelVersions.map((v) => v.root.children.find((child) => child.name === 'Continue'));
+assert.equal(blue.id, gold.id);
+assert.deepEqual(blue.cornerRadii, [30, 10, 30, 10]);
+assert.equal(blue.cornerRadius, undefined);
+assert.equal(gold.cornerRadii, undefined);
+assert.equal(blue.fills[0].type, 'GRADIENT_LINEAR');
+assert.equal(gold.fills[0].type, 'SOLID');
 const sample = unzipSync(entries['Examples/Quest badges.figro.zip']);
 const badges = JSON.parse(Buffer.from(sample['Quest badges.figro.json']).toString('utf8'));
 assert.equal(badges.documentId, 'figro-sample-badges-v2');
@@ -158,6 +180,7 @@ try {
   );
   await page.screenshot({ path: 'test-results/guide.png' });
   assert.match(await page.locator('#update').innerText(), /Change sample in Figma/);
+  assert.match(await page.locator('#styles').innerText(), /six changes[\s\S]*Level up v2\.figro\.json/);
   assert.match(await page.locator('#conflicts').innerText(), /Keep Studio[\s\S]*Use Figma/);
   assert.match(await page.locator('#artwork').innerText(), /Choose layout or ZIP[\s\S]*Review layout/);
   assert.match(await page.locator('#preview').innerText(), /Quest badges.figro.zip[\s\S]*Load Roblox images/);
@@ -180,6 +203,19 @@ try {
       assert.equal(await page.locator('#try .compare figure:visible').count(), 1);
       assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth), 'Overflow at ' + width);
     }
+    for (const id of ['design', 'imported', 'gold']) {
+      await page.locator('label[for="' + id + '"]').click();
+      assert(await page.locator('#styles .' + id + ' img').isVisible());
+      assert.equal(await page.locator('#styles figure:visible').count(), 1);
+      assert(
+        await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+        'Reward overflow at ' + width,
+      );
+    }
+    await page.locator('#gold').press('ArrowLeft');
+    assert(await page.locator('#imported').isChecked());
+    if (width === 1250 || width === 375)
+      await page.locator('#styles').screenshot({ path: 'test-results/guide-styles-' + width + '.png' });
     await page.locator('#recovery summary').click();
     assert.match(await page.locator('#recovery').innerText(), /Select in Explorer[\s\S]*TextButton/);
     for (const id of ['blocked', 'corrected', 'blocked']) {

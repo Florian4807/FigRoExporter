@@ -34,7 +34,7 @@ Edit the original frame and export it again. Check the destination, then review 
 - **New** lists objects to add. New branches are added as a unit. Go back and edit your Figma export if you do not want them.
 - **Changes** shows the current Studio value and the proposed Figma value. In a narrow window the tab reads **Edits**. Choose **Skip** to defer a property, or **Include** to bring it back. **Skip all** and **Select all** cover every page of changes. Text and its rich-text mode stay together.
 - **Kept** shows Studio edits, protected properties and removed layers. These entries are read-only.
-- **Conflicts** appears when the same property has changed in both places. Review the current Studio value and the incoming Figma value together. For text, one choice covers the content and its rich-text mode.
+- **Conflicts** appears when the same property has changed in both places or an incoming change would hide an edited effect. Review the current Studio value and the incoming Figma value together. For text, one choice covers the content and its rich-text mode.
 
 Apply the selected changes. Skipping a property leaves its previous import history intact. It will be offered again if the same change is still applicable next time. **Sync import history** can appear when values already match or older history needs upgrading. This only refreshes the link metadata.
 
@@ -58,12 +58,21 @@ No bulk action approves replacing Studio edits. Linked names, locked objects, de
 | A designer changes an existing layer name | The linked instance retains its Studio name so code can keep finding it. Set a Studio name before first import. |
 | A new layer has a unique ID | FigRo adds the branch unless its name conflicts with a local child, a sibling kept after removal from Figma, or a sibling whose Studio name differs from the design. |
 | A layer disappears from Figma | Its Studio object stays for manual review. |
+| A linked layer loses a linear gradient, border or corner rounding | Review a change to Enabled or CornerRadius. The modifier stays on the same object. |
 | A developer deletes a linked object in Studio | Its prior parent remembers the deletion. Reimport keeps it removed. Moving the deleted layer to another parent in Figma blocks the update. |
 | A class or parent changes, metadata is damaged, or a source ID is duplicated | The import stops. Review the conflicting objects first. |
 | A developer adds a script, tag or custom attribute | It stays attached to the existing instance. |
 | You import an unchanged layout again | No new objects or recording are needed. |
 
 Select imported objects in Explorer, then use **More import tools → Protect or unlock selection** to protect their own imported properties. A selection containing any unprotected object becomes protected. Select only protected objects to unlock them. Children have independent protection. The attribute is FigRoLocked.
+
+### Restyling an existing control
+
+Open the packaged **Level up.rbxl** in Studio and import **Level up v2.figro.json**. On a fresh example, two color changes, two disabled gradients, a disabled border and one corner change turn the blue design gold. The four corners share a single review choice. Import the same revision again to check for zero changes. Reimport **Level up.figro.json** to restore the original style.
+
+Disabling a border also hides its nested gradient. If you edited that gradient or added one yourself, FigRo asks for a decision before hiding it. **Keep Studio** leaves the border on for the current revision. **Use Figma** turns the border off and keeps the gradient attached. Re-enabling the border can make your edit visible again.
+
+To repeat the exercise from Figma, start in a separate place. In FigRo choose **Help → Level up**, export and import the frame, then choose **Try second import → Change sample in Figma** in the export result. Export that same frame again. The packaged example and the Figma-created frame have separate identities.
 
 ### Resolving a conflicting revision
 

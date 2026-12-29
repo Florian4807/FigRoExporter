@@ -5,7 +5,7 @@ Check Settings in the Figma plugin for the exact FigRo Connect address. The loca
 ## Working in Figma
 
 - Previewing, inspecting, assigning classes, creating samples and preparing offline ZIPs run within the Figma plugin. There is no external ZIP library download or automatic sign-in request.
-- On export, FigRo stores a non-secret document identifier in Figma plugin data. Class, Studio name and image overrides are stored on their layers. These values travel with the design according to Figma's own save and sharing behavior.
+- On export, FigRo stores a non-secret document identifier in Figma plugin data. Class, Studio name, image overrides and the Fit large headings setting are stored on their layers. These values travel with the design according to Figma's own save and sharing behavior.
 - Copy and file exports that have no new uploads need no service. They include layer names, text, geometry, styles, source IDs, settings and image references. ZIP packages can contain PNG images and small thumbnails in the ZIP metadata. Consider these files and your clipboard private design material.
 - FigRo does not collect analytics. Recent activity is a short list in the panel for the current session.
 

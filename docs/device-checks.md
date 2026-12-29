@@ -4,7 +4,18 @@ On 28 December 2026, the Item shop and Daily quests samples each ran on these 30
 
 ![Item shop in the Galaxy Tab A8 simulator with the default movement controls visible](images/studio-shop-touch.jpg)
 
-## How to repeat the checks
+## Level up interaction
+
+On 28 December 2026, the gold revision of the Level up sample was tested in Studio Play after a Figma update, Undo and Redo. The same button with a test LocalScript changed its label to “Aurora equipped” on all four presets. No TextLabel reported clipping. Measurements below use the live viewport and button bounds, rounded to the nearest logical pixel. These were simulator clicks on a local test place.
+
+| Studio preset | Viewport | Continue button |
+| --- | ---: | ---: |
+| `hd_1080` | 1920 × 1079 | 634 × 199 |
+| `iphone_7` | 666 × 374 | 220 × 69 |
+| `iphone_17_pro` | 749 × 381 | 224 × 70 |
+| `ipad_6th_generation` | 1023 × 767 | 361 × 113 |
+
+## How to repeat the shop and quest checks
 
 1. Open a fresh sample place and start Play. Choose the landscape device in the Device Simulator.
 2. Wait for PlayerGui, the default touch controls and the imported layout. Use the camera viewport after insets. Check TextFits on text labels.

@@ -20,14 +20,23 @@ function draw(data: NodeSchema, parent: PageNode | FrameNode, layers: Map<string
       node.textAlignHorizontal = data.textAlignHorizontal as TextNode['textAlignHorizontal'];
       node.textAlignVertical = 'CENTER';
       node.fills = data.textColor || [];
+      if (data.richText !== undefined) applyMetadata(node, 'heading', '1');
     } else {
       node.fills = data.fills || [];
       if (node.type === 'FRAME') {
         node.clipsContent = false;
-        node.cornerRadius = data.cornerRadius || 0;
+        if (data.cornerRadii) {
+          [node.topLeftRadius, node.topRightRadius, node.bottomRightRadius, node.bottomLeftRadius] =
+            data.cornerRadii;
+        } else node.cornerRadius = data.cornerRadius || 0;
         if (data.robloxClass === 'TextButton') applyMetadata(node, 'class', 'TextButton');
         for (const child of data.children) draw(child, node, layers);
       }
+    }
+    if (data.strokes) {
+      node.strokes = data.strokes;
+      node.strokeWeight = data.strokeWeight || 1;
+      if (data.strokeAlign) node.strokeAlign = data.strokeAlign;
     }
     node.resize(data.width, data.height);
     node.x = data.x;

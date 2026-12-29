@@ -83,7 +83,8 @@ const samples = {
 };
 async function fixtures() {
   await mkdir(new URL('samples/layouts/', here), { recursive: true });
-  for (const [name, data] of Object.entries(samples))
+  const layouts = { ...samples, 'Level up': example('level'), 'Level up v2': example('level', true) };
+  for (const [name, data] of Object.entries(layouts))
     await write('samples/layouts/' + name + '.figro.json', JSON.stringify(data));
 }
 async function studio() {

@@ -14,9 +14,12 @@ export interface NodeSchema {
   visible?: boolean;
   rotation?: number;
   cornerRadius?: number;
+  // Clockwise from the top left, in design pixels.
+  cornerRadii?: [number, number, number, number];
   fills?: readonly Paint[];
   strokes?: readonly Paint[];
   strokeWeight?: number;
+  strokeAlign?: 'INSIDE' | 'CENTER' | 'OUTSIDE';
   characters?: string;
   fontSize?: number;
   fontName?: FontName;
@@ -75,6 +78,19 @@ function paints(node: SceneNode, key: 'fills' | 'strokes'): Paint[] | undefined 
     ];
   }
 }
+function richCharacters(characters: string, textCase?: string) {
+  let text = characters;
+  if (textCase === 'UPPER') text = text.toUpperCase();
+  if (textCase === 'LOWER') text = text.toLowerCase();
+  if (textCase === 'TITLE')
+    text = text.replace(/\w\S*/g, (s) => s[0].toUpperCase() + s.slice(1).toLowerCase());
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
 function richText(node: TextNode) {
   const parts = node.getStyledTextSegments([
     'fills',
@@ -87,17 +103,7 @@ function richText(node: TextNode) {
   if (parts.length < 2 && (!parts.length || parts[0].textDecoration === 'NONE')) return;
   return parts
     .map((part) => {
-      let text = part.characters;
-      if (part.textCase === 'UPPER') text = text.toUpperCase();
-      if (part.textCase === 'LOWER') text = text.toLowerCase();
-      if (part.textCase === 'TITLE')
-        text = text.replace(/\w\S*/g, (s) => s[0].toUpperCase() + s.slice(1).toLowerCase());
-      text = text
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&apos;');
+      let text = richCharacters(part.characters, part.textCase);
       const attrs = [];
       const paint = part.fills.find((p) => p.visible !== false && p.type === 'SOLID');
       if (paint?.type === 'SOLID') {
@@ -159,11 +165,23 @@ export function serialize(source: SceneNode, settings: Settings) {
       return base;
     }
     if ('opacity' in node && node.opacity !== 1) base.opacity = node.opacity;
-    if ('cornerRadius' in node && typeof node.cornerRadius === 'number' && node.cornerRadius > 0)
+    if ('topLeftRadius' in node) {
+      const { topLeftRadius: tl, topRightRadius: tr, bottomRightRadius: br, bottomLeftRadius: bl } = node;
+      if (tl !== tr || tr !== br || br !== bl) base.cornerRadii = [tl, tr, br, bl];
+    }
+    if (
+      !base.cornerRadii &&
+      'cornerRadius' in node &&
+      typeof node.cornerRadius === 'number' &&
+      node.cornerRadius > 0
+    )
       base.cornerRadius = node.cornerRadius;
     if ('strokeWeight' in node && typeof node.strokeWeight === 'number' && node.strokeWeight > 0) {
       base.strokes = paints(node, 'strokes');
-      if (base.strokes) base.strokeWeight = node.strokeWeight;
+      if (base.strokes) {
+        base.strokeWeight = node.strokeWeight;
+        if (node.type !== 'TEXT' && 'strokeAlign' in node) base.strokeAlign = node.strokeAlign;
+      }
     }
     if (node.type === 'TEXT') {
       base.characters = node.characters;
@@ -179,6 +197,8 @@ export function serialize(source: SceneNode, settings: Settings) {
       } catch {
         /* Unavailable fonts can leave only plain text. */
       }
+      if (info.heading && base.richText === undefined)
+        base.richText = richCharacters(node.characters, base.textCase);
     } else base.fills = paints(node, 'fills');
     if (info.role === 'ScrollingFrame' || ('clipsContent' in node && node.clipsContent))
       base.clipsContent = true;

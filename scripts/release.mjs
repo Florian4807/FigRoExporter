@@ -37,17 +37,18 @@ if (
   !userFiles['Figma/code.js'].includes(config.origin)
 )
   throw Error('The plugins were built with different settings. Rebuild before packaging.');
-for (const name of ['Item shop', 'Item shop v2', 'Daily quests']) {
+for (const name of ['Item shop', 'Item shop v2', 'Daily quests', 'Level up', 'Level up v2']) {
   const path = name + '.figro.json';
   userFiles['Examples/' + path] = await read('samples/layouts/' + path);
 }
-for (const name of ['Item shop', 'Daily quests'])
+for (const name of ['Item shop', 'Daily quests', 'Level up'])
   userFiles['Examples/' + name + '.rbxl'] = await readFile('dist/generated/' + name + '.rbxl');
 userFiles['Examples/Quest badges.figro.zip'] = await readFile('samples/layouts/Quest badges.figro.zip');
-for (const name of ['shop', 'quests', 'shop-touch', 'updated', 'selected'])
+for (const name of ['shop', 'quests', 'shop-touch', 'updated', 'selected', 'level', 'gold'])
   userFiles['Examples/' + name + '.jpg'] = await readFile('docs/images/studio-' + name + '.jpg');
 for (const name of [
   'figma-panel',
+  'figma-level',
   'studio-review',
   'studio-conflict',
   'studio-images',

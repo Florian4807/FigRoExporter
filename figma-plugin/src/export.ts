@@ -179,13 +179,15 @@ export async function exportScreen(source: SceneNode, options: Options) {
     emit('progress', { text: 'Sending to Studio', current: 1, total: 1 });
     tracking = await sendLayout(layout);
   }
+  const revisionSample = action !== 'zip' ? offerRevision(source) : undefined;
   emit('export-complete', {
     action,
     tracking,
     json: action === 'send' ? undefined : JSON.stringify(layout),
     images: zip ? images : undefined,
     rootName: root.name,
-    revisionRoot: action !== 'zip' && offerRevision(source) ? source.id : undefined,
+    revisionRoot: revisionSample ? source.id : undefined,
+    revisionSample,
     fileName: fileStem(root.name) + '.figro',
     successCount: renders.length,
     totalCount: counts.images,

@@ -77,6 +77,23 @@ local function validateLayout(data)
         }) do
             assert(node[field] == nil or number(node[field]), "Invalid " .. field .. " on " .. node.name)
         end
+        if node.cornerRadii ~= nil then
+            local corners = node.cornerRadii
+            assert(
+                type(corners) == "table" and #corners == 4 and not node.cornerRadius,
+                "Invalid corners on " .. node.name
+            )
+            for i = 1, 4 do
+                assert(number(corners[i]) and corners[i] >= 0, "Invalid corner radius on " .. node.name)
+            end
+        end
+        assert(
+            node.strokeAlign == nil
+                or node.strokeAlign == "INSIDE"
+                or node.strokeAlign == "CENTER"
+                or node.strokeAlign == "OUTSIDE",
+            "Invalid stroke alignment on " .. node.name
+        )
         assert(type(node.children) == "table", "Incomplete child list on " .. node.name)
         for key, child in pairs(node.children) do
             assert(

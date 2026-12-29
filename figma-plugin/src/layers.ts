@@ -20,6 +20,7 @@ export type Layer = {
   chosen: Display;
   automatic: GuiClass;
   role: GuiClass;
+  heading: boolean;
   image: boolean;
   x: number;
   y: number;
@@ -42,7 +43,8 @@ export function validRoot(node?: SceneNode): node is SceneNode {
 
 const TYPE = 'figroTypeV2',
   NAME = 'figroStudioName',
-  ASSET = 'figroAssetId';
+  ASSET = 'figroAssetId',
+  HEADING = 'figroLargeHeading';
 const read = (node: SceneNode, key: string) => node.getPluginData?.(key) || '';
 const legacyTokens =
   /_(imagebutton|textbutton|button|btn|image|img|white|textbox|input|scroll|scrollingframe|ignore|vpf|canvas|grid|uilist|list|lock)$/i;
@@ -58,8 +60,12 @@ export function applyMetadata(node: SceneNode, field: string, value: string) {
     const id = value.trim().replace(/^rbxassetid:\/\//, '');
     if (id && !/^[1-9]\d{0,19}$/.test(id)) throw new Error('Enter a numeric Roblox image ID.');
     node.setPluginData(ASSET, id);
+  } else if (field === 'heading') {
+    if (node.type !== 'TEXT' || describeLayer(node).role !== 'TextLabel')
+      throw new Error('Use a text label for large headings.');
+    node.setPluginData(HEADING, value === '1' ? '1' : '');
   } else if (field === 'reset') {
-    for (const key of [TYPE, NAME, ASSET]) node.setPluginData(key, '');
+    for (const key of [TYPE, NAME, ASSET, HEADING]) node.setPluginData(key, '');
   } else throw new Error('Unknown layer preference.');
 }
 
@@ -114,6 +120,31 @@ export function position(node: SceneNode) {
   };
 }
 
+function paintWarning(node: SceneNode): string {
+  const fills = paintList(node, 'fills');
+  const strokes = paintList(node, 'strokes');
+  const paints = fills.concat(strokes);
+  if ('isMask' in node && node.isMask)
+    return 'Studio cannot reproduce this mask. Flatten the masked group as an ImageLabel to keep its shape.';
+  if (
+    paints.some((p) => !['SOLID', 'GRADIENT_LINEAR'].includes(p.type)) ||
+    ('effects' in node && node.effects?.some((e) => e.visible !== false))
+  )
+    return 'Some effects or fills are omitted. Choose ImageLabel for a flattened copy.';
+  if (fills.length > 1 || strokes.length > 1)
+    return 'Studio uses one fill and one stroke. Choose ImageLabel to keep all visible paints.';
+  if (strokes.length && 'strokeWeight' in node && node.strokeWeight === figma.mixed)
+    return 'Different border widths are omitted. Use one stroke weight or flatten this layer.';
+  for (const paint of paints) {
+    if (paint.type !== 'GRADIENT_LINEAR') continue;
+    const stops = paint.gradientStops;
+    const endpoints = Number(stops[0]?.position > 0) + Number(stops[stops.length - 1]?.position < 1);
+    if (stops.length + endpoints > 20)
+      return 'Studio simplifies this gradient to 20 stops or fewer, including both ends. Check it in Preview.';
+  }
+  return '';
+}
+
 export function describeLayer(node: SceneNode) {
   const stored = read(node, TYPE);
   const chosen: Display = classes.includes(stored as GuiClass) ? (stored as GuiClass) : 'Auto';
@@ -121,6 +152,7 @@ export function describeLayer(node: SceneNode) {
   // The Auto option must predict what clearing an override will actually export.
   const automatic = guess(node, tags);
   const role = chosen === 'Auto' ? automatic : chosen;
+  const heading = node.type === 'TEXT' && role === 'TextLabel' && read(node, HEADING) === '1';
   const image = role === 'ImageLabel' || role === 'ImageButton';
   const asset = image && /^[1-9]\d{0,19}$/.test(read(node, ASSET)) ? read(node, ASSET) : '';
   let warning = '';
@@ -129,15 +161,12 @@ export function describeLayer(node: SceneNode) {
     warning = 'Flattened to one image, including all child layers.';
   else if (!image && node.type === 'TEXT' && !['TextButton', 'TextLabel', 'TextBox'].includes(role))
     warning = 'The chosen class does not display text.';
-  else if (
-    !image &&
-    (paintList(node, 'fills').some((p) => !['SOLID', 'GRADIENT_LINEAR'].includes(p.type)) ||
-      ('effects' in node && node.effects?.some((e) => e.visible !== false)))
-  ) {
-    warning = 'Some effects or fills are omitted. Choose ImageLabel for a flattened copy.';
-  } else if (!image && node.type === 'TEXT' && node.fontName === figma.mixed)
-    warning = 'Mixed fonts use a fallback font in Studio.';
-  return { chosen, automatic, role, image, asset, warning, output: read(node, NAME) || clean, tags };
+  else if (!image) {
+    warning = paintWarning(node);
+    if (!warning && node.type === 'TEXT' && node.fontName === figma.mixed)
+      warning = 'Mixed fonts use a fallback font in Studio.';
+  }
+  return { chosen, automatic, role, heading, image, asset, warning, output: read(node, NAME) || clean, tags };
 }
 
 // Inspect and serialize through the same classifier. A child of an image or
