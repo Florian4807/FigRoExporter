@@ -116,6 +116,7 @@ function harness(options = {}) {
     if (route === 'assets/upload') uploads.push(opts);
     if (options.fetch) return options.fetch(url, opts);
     if (route === 'health' && service.check) return service.check();
+    if (route === 'assets/upload' && service.holdUpload) await service.holdUpload();
     if (route === 'assets/upload' && service.loseResponse) throw Error('Simulated connection lost');
     const answer =
       route === 'assets/inspect'

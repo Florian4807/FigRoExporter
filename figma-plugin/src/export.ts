@@ -1,3 +1,4 @@
+import { ExportRun, ExportStopped } from './export-run';
 import { hash as sha256 } from '@stablelib/sha256';
 import { config, deadline, emit, requirePair, sendLayout } from './connect';
 import { clearVerifiedImages, UploadProblem, uploader } from './account';
@@ -17,6 +18,7 @@ type Options = Settings & {
   approvedImages?: number;
   rootId: string;
   reviewId?: number;
+  runId?: number;
 };
 
 export async function clearCache() {
@@ -28,7 +30,13 @@ export async function clearCache() {
 }
 
 function imageStatus(image: Render, state: string, detail = '') {
-  emit('asset', { id: image.base.id, state, detail, asset: image.base.assetId });
+  const asset = image.base.assetId;
+  emit('asset', {
+    id: image.base.id,
+    state,
+    detail,
+    asset: asset?.startsWith('rbxassetid://') ? asset : undefined,
+  });
 }
 
 async function render({ node, white }: Render) {
@@ -63,12 +71,13 @@ async function render({ node, white }: Render) {
 const fingerprint = (bytes: Uint8Array) =>
   Array.from(sha256(bytes), (b) => ('0' + b.toString(16)).slice(-2)).join('');
 
-async function renderAll(renders: Render[], zip: boolean, reviewing = false) {
+async function renderAll(renders: Render[], zip: boolean, reviewing: boolean, run: ExportRun) {
   const batches = new Map<string, Batch>();
   let used = 0,
     count = 0;
   for (const image of renders) {
     if (reviewing && reviewCancelled) break;
+    run.check();
     imageStatus(image, 'Rendering');
     emit('progress', {
       text: reviewing ? 'Checking artwork' : 'Rendering images',
@@ -84,6 +93,7 @@ async function renderAll(renders: Render[], zip: boolean, reviewing = false) {
         'Could not render “' + image.base.name + '”. Check its size and visibility, then try again.',
       );
     }
+    run.check();
     const digest = fingerprint(bytes);
     const key = 'fr' + digest.slice(0, 24);
     let batch = batches.get(digest);
@@ -222,7 +232,7 @@ async function planImages(batches: Map<string, Batch>, account: Account, layout:
   return { entries, cache, save, signature };
 }
 
-async function uploadAll(plan: Plan, account: Account, screen: string, rootId: string) {
+async function uploadAll(plan: Plan, account: Account, screen: string, rootId: string, run: ExportRun) {
   const { entries, cache, save } = plan;
   const reports: { issue: ImageFailure; key: string }[] = [];
   let completed = 0,
@@ -233,8 +243,16 @@ async function uploadAll(plan: Plan, account: Account, screen: string, rootId: s
     const known = account.verified.get(key);
     const cached = !!saved && known?.asset === saved && known.until > Date.now();
     if (!cached) account.verified.delete(key);
-    const report = (state: string, detail = '') =>
+    const report = (state: string, detail = '') => {
       batch.images.forEach((img) => imageStatus(img, state, detail));
+      if (['Uploading', 'Processing', 'Verifying'].includes(state))
+        emit('progress', {
+          text: state + ' ' + batch.images[0].base.name,
+          current: completed,
+          total: entries.length,
+          inFlight: true,
+        });
+    };
     const checkpoint = (value: string) => save(key, value);
     try {
       const label = fileStem(screen) + ' - ' + fileStem(batch.images[0].base.name);
@@ -250,6 +268,10 @@ async function uploadAll(plan: Plan, account: Account, screen: string, rootId: s
         imageStatus(img, cached || j > 0 ? 'Reused' : 'Approved');
       }
     } catch (error) {
+      if (error instanceof ExportStopped) {
+        report(cache[key] ? 'Saved' : 'Stopped', cache[key] ? 'Check on next export' : 'Not uploaded');
+        return;
+      }
       const issue = failure(error, batch.images[0], batch.images.length);
       reports.push({ issue, key });
       report(issue.image.state, issue.message);
@@ -257,8 +279,9 @@ async function uploadAll(plan: Plan, account: Account, screen: string, rootId: s
       emit('progress', { text: 'Preparing Roblox images', current: ++completed, total: entries.length });
     }
   }
-  async function run(list: typeof entries, initialCheck: boolean) {
+  async function prepare(list: typeof entries, initialCheck: boolean) {
     for (let i = 0; i < list.length;) {
+      run.check();
       // Validate access with one real creation before running more in parallel.
       const step = initialCheck && i === 0 ? 1 : 3;
       await Promise.all(list.slice(i, i + step).map(processImage));
@@ -266,17 +289,18 @@ async function uploadAll(plan: Plan, account: Account, screen: string, rootId: s
         const { issue, key } = reports.find(({ issue }) => issue.image.reason === 'unknown') || reports[0];
         throw offerRecovery(issue, rootId, key, cache[key]);
       }
+      run.check();
       i += step;
     }
   }
   // Resume outstanding work first. If an earlier upload needs attention,
   // newly added artwork must wait until the existing issues are resolved.
   const unresolved = existing.find((entry) => entry.saved === 'sending');
-  if (unresolved) await run([unresolved], false);
-  await run(existing, false);
+  if (unresolved) await prepare([unresolved], false);
+  await prepare(existing, false);
   if (fresh.length) {
     await account.preflight(Math.max(...fresh.map(({ batch }) => batch.bytes.length)));
-    await run(fresh, true);
+    await prepare(fresh, true);
   }
   return uploaded;
 }
@@ -350,7 +374,24 @@ export async function resolveImage(source: SceneNode, options: RecoveryAction) {
   emit('image-resolved', { action, name: image.base.name, rootId: source.id });
 }
 
+let activeRun: ExportRun | undefined;
+export function stopExport(id: number) {
+  activeRun?.stop(id);
+}
 export async function exportScreen(source: SceneNode, options: Options, reviewing = false) {
+  const run = new ExportRun(reviewing ? undefined : options.runId, source);
+  activeRun = run;
+  try {
+    return await prepareExport(source, options, reviewing, run);
+  } catch (error) {
+    if (!(error instanceof ExportStopped)) throw error;
+    if (reviewing) return emit('review-cancelled');
+    emit('export-stopped', { reason: error.reason, requests: run.requests });
+  } finally {
+    if (activeRun === run) activeRun = undefined;
+  }
+}
+async function prepareExport(source: SceneNode, options: Options, reviewing: boolean, run: ExportRun) {
   forgetRecovery();
   const pending = review;
   review = undefined;
@@ -367,7 +408,7 @@ export async function exportScreen(source: SceneNode, options: Options, reviewin
   };
   const { root, renders } = serialize(source, settings);
   const zip = action === 'zip';
-  const account = renders.length && !zip ? uploader() : undefined;
+  const account = renders.length && !zip ? uploader(run) : undefined;
   if (account && (owner !== account.owner || approvedImages !== renders.length)) {
     throw new Error('The owner or image count changed. Confirm this export again.');
   }
@@ -391,13 +432,15 @@ export async function exportScreen(source: SceneNode, options: Options, reviewin
   };
   const draft = JSON.stringify(layout);
   checkSize(draft, action === 'send', renders.length);
-  const batches = await renderAll(renders, zip, reviewing);
+  const batches = await renderAll(renders, zip, reviewing, run);
+  run.check();
   if (reviewing && reviewCancelled) return emit('review-cancelled');
   let plan: Plan | undefined;
   if (account) {
     // Re-render at approval. A new PNG under the same layer ID, a different
     // document link or a changed destination must invalidate the old consent.
     plan = await planImages(batches, account, action + '\n' + draft);
+    run.check();
     if (reviewing) {
       if (reviewCancelled) return emit('review-cancelled');
       review = { id: ++nextReviewId, signature: plan.signature, until: Date.now() + 300000 };
@@ -434,11 +477,14 @@ export async function exportScreen(source: SceneNode, options: Options, reviewin
     layout.imageOrder = Object.keys(images);
     checkSize(JSON.stringify(layout), false);
   }
+  run.check();
+  if (figma.root.getPluginData('figroDocumentId') !== savedDocumentId) throw stale;
   layout.documentId = sourceDocumentId();
-  const uploaded = account && plan ? await uploadAll(plan, account, root.name, root.id) : 0;
+  const uploaded = account && plan ? await uploadAll(plan, account, root.name, root.id, run) : 0;
+  run.beginDelivery();
   let tracking;
   if (action === 'send') {
-    emit('progress', { text: 'Sending to Studio', current: 1, total: 1 });
+    emit('progress', { text: 'Sending to Studio', current: 1, total: 1, delivering: true });
     tracking = await sendLayout(layout);
   }
   const revisionSample = action !== 'zip' ? offerRevision(source) : undefined;

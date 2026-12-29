@@ -108,6 +108,8 @@ Choose **Copy for Studio**, **Download layout** or **Send to Studio**. If the sc
 
 Changing the pixels, destination, layer structure or upload history invalidates the previous confirmation. A review expires after five minutes. Choose **Download ZIP instead** to keep the artwork local.
 
+**Stop export** ends a batch before delivery. Leave FigRo open while the current requests finish. The plugin keeps the replies for images already sent to Roblox. Export the same artwork under the same owner to check those images and continue with the rest. Stopping cannot undo an upload or recall a layout already sent to Studio. If a receipt is missing, check Creator Dashboard before retrying.
+
 ### Recovering an upload
 
 Use matching versions of both plugins and Connect. Sign in again after an OAuth scope change. FigRo checks the returned image ID, owner and moderation before using a new upload. Existing manual IDs skip those checks. A successful check still requires testing in your target experience.

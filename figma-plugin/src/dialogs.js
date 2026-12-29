@@ -464,16 +464,39 @@ function proceed(action) {
   }
   run(action, { rootId: state.root.id });
 }
+let nextRun = 0;
 function run(action, approved) {
+  const runId = ++nextRun;
+  const stoppable = state.counts.upload > 0;
   state.busy = true;
   state.assets.clear();
   top();
   show(
     'working',
     'Preparing ' + state.root.output,
-    '<p id="progress-text">Reading layers…</p><progress id="progress"></progress>',
+    '<p id="progress-text" role="status">Reading layers…</p><progress id="progress" aria-labelledby="progress-text"></progress>' +
+      (stoppable
+        ? '<div id="export-controls" class="stack"><small id="stop-note">' +
+          (action === 'zip'
+            ? 'This package is prepared in Figma. No images will be uploaded.'
+            : 'You can stop before delivery. Requests already sent to Roblox may finish.') +
+          '</small>' +
+          button('stop-export', 'Stop export', 'soft') +
+          '</div>'
+        : ''),
   );
+  if (stoppable)
+    $('#stop-export').onclick = () => {
+      $('#stop-export').disabled = true;
+      $('#stop-export').textContent = 'Stopping…';
+      $('#stop-note').textContent =
+        action === 'zip'
+          ? 'Finishing the current render…'
+          : 'Waiting for any requests in progress. Keep FigRo open so it can save their status.';
+      send('stop-export', { runId });
+    };
   send('export', {
+    runId,
     action,
     ...approved,
     positionMode: state.positionMode,
@@ -649,11 +672,44 @@ export function handle(msg) {
       return deliveryStatus(msg);
     case 'export-complete':
       return complete(msg);
+    case 'export-stopped': {
+      state.busy = false;
+      top();
+      for (const [id, item] of state.assets) {
+        if (['Rendering', 'Ready', 'In package', 'Processing', 'Verifying'].includes(item.state))
+          state.assets.delete(id);
+      }
+      if (state.tab === 'images') changeTab('images');
+      note('Export stopped before delivery');
+      show(
+        'stopped',
+        'Export stopped',
+        (msg.reason === 'source' ? '<p>The page changed or the pinned screen was removed.</p>' : '') +
+          '<p>No layout was delivered.</p>' +
+          (msg.requests
+            ? '<div class="hint">FigRo saved progress for ' +
+              msg.requests +
+              (msg.requests === 1 ? ' upload request.' : ' upload requests.') +
+              ' Export the same artwork with this owner to check the results before creating anything else.</div>'
+            : '<p>No new uploads were sent to Roblox.</p>') +
+          button('done', 'Done') +
+          (state.root ? button('retry', 'Review options', 'soft') : ''),
+      );
+      $('#done').onclick = close;
+      if ($('#retry')) $('#retry').onclick = () => (state.root ? chooseExport() : close());
+      return;
+    }
     case 'progress':
+      if (msg.delivering && $('#export-controls')) $('#export-controls').hidden = true;
       if ($('#progress')) {
-        $('#progress-text').textContent = msg.text + ' · ' + msg.current + ' of ' + msg.total;
+        $('#progress-text').textContent =
+          msg.text +
+          (msg.inFlight && msg.total === 1
+            ? '…'
+            : ' · ' + msg.current + ' of ' + msg.total + (msg.inFlight ? ' ready' : ''));
         $('#progress').max = msg.total;
-        $('#progress').value = msg.current;
+        if (msg.inFlight && !msg.current) $('#progress').removeAttribute('value');
+        else $('#progress').value = msg.current;
       }
       break;
     case 'upload-review':

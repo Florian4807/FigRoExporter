@@ -1,4 +1,5 @@
 import { config, deadline, emit, pause, request, ServiceError } from './connect';
+import type { ExportRun } from './export-run';
 
 const isId = (value: unknown): value is string => typeof value === 'string' && /^[1-9]\d{0,19}$/.test(value);
 type Kind = 'user' | 'group';
@@ -225,7 +226,8 @@ export async function disconnect(forget: boolean) {
   status();
 }
 
-export function uploader() {
+export function uploader(run?: ExportRun) {
+  const wait = (ms: number) => (run ? run.pause(ms) : pause(ms));
   const account = current;
   if (!account || (account.expiresAt && account.expiresAt <= Date.now())) {
     status();
@@ -239,16 +241,18 @@ export function uploader() {
   // retry after an ambiguous timeout or a transient service failure.
   async function read(route: string, data: Record<string, string>) {
     for (let attempt = 0; ; attempt++) {
+      run?.check();
       try {
         return await request(route, data, headers);
       } catch (err) {
         const code = err instanceof ServiceError ? err.status : 0;
-        if (attempt >= 3 || (code && code !== 429 && code < 500)) throw err;
-        await pause((code === 429 ? 2000 : 500) * 2 ** attempt + Math.floor(Math.random() * 250));
+        if (!run || attempt >= 3 || (code && code !== 429 && code < 500)) throw err;
+        await wait((code === 429 ? 2000 : 500) * 2 ** attempt + Math.floor(Math.random() * 250));
       }
     }
   }
   async function preflight(largest: number) {
+    run?.check();
     const service = await request('health', {});
     if (service.imageVerification !== true || !Number.isSafeInteger(service.pngLimit))
       throw new Error('Start the matching version of FigRo Connect before uploading images.');
@@ -264,8 +268,9 @@ export function uploader() {
     try {
       if (/^operations\/[a-zA-Z0-9_-]{1,150}$/.test(checkpoint)) {
         report('Processing', 'Checking the original upload');
-        for (let i = 0; i < (once ? 1 : 24); i++) {
-          if (!once) await pause(i < 3 ? 1000 : 2500);
+        const until = Date.now() + 60000;
+        for (let i = 0; i < (once ? 1 : 24) && Date.now() < until; i++) {
+          if (!once) await wait(i < 3 ? 1000 : 2500);
           const reply = await read('assets/status', { operation: checkpoint });
           if (isId(reply.assetId)) {
             checkpoint = 'verify:' + reply.assetId;
@@ -279,6 +284,7 @@ export function uploader() {
             'Roblox is processing the original upload. Check again in a moment.',
           );
       }
+      run?.check();
       const id = checkpoint.match(/^(?:verify:|rbxassetid:\/\/)([1-9]\d{0,19})$/)?.[1];
       if (!id) throw uncertain();
       report('Verifying', 'Checking owner and moderation for image ' + id);
@@ -331,7 +337,16 @@ export function uploader() {
     save: (value: string) => Promise<void>,
     report: Report,
   ) {
+    run?.check();
     await save('sending');
+    try {
+      run?.check();
+    } catch (error) {
+      // The marker reached storage, but the request never left this plugin.
+      await save('');
+      throw error;
+    }
+    if (run) run.requests++;
     report('Uploading');
     let reply;
     try {
@@ -354,6 +369,7 @@ export function uploader() {
     )
       throw uncertain();
     await save(checkpoint);
+    run?.check();
     return verify(checkpoint, save, report);
   }
   const verified = account.verified;

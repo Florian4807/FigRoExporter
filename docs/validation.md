@@ -225,6 +225,10 @@ The browser checks create and reopen named and anonymous HTML reviews, opt in to
 
 The file opens with JavaScript disabled and external network requests blocked. Test widths run from 320 to 1360 px. The test checks the five views, keyboard operation, touch zones, target numbers and one-page Letter and A4 output for the sample. Tests also cover untrusted names, hidden and skipped controls, invalid dimensions, 1,000 controls, clipping, and the full device counts when rows have been limited.
 
+### RC18 interrupted uploads
+
+Sandbox tests hold a ZIP render, pause the first storage write, interrupt a retry delay and stop a seven-image batch with three requests in flight. Four receipts are retained and the next export sends three new images. Tests also cover a reopened session, a changed page, a removed source, a delayed stop intended for a different job and an unresponsive response body. An uncertain creation remains blocked for manual review. The panel test holds a simulated Roblox reply while the user stops an export, then reuses the receipt for pending and approved moderation. The private live checks above cover earlier builds.
+
 ## Before public release
 
 Use private development files, an isolated Studio test place and authorized test accounts. Record the exact build and any issues. Keep credentials, pairing codes and design contents out of public test reports.

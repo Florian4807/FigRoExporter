@@ -76,22 +76,24 @@ try {
     chain = Promise.resolve();
   const h = harness({
     receive: (msg) => {
-      chain = chain.then(() =>
-        page.evaluate(
-          ([msg, png]) => {
-            if (msg.bytes)
-              msg.bytes =
-                msg.type === 'thumbnail'
-                  ? Uint8Array.from(Object.values(msg.bytes))
-                  : Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
-            if (msg.images)
-              for (const [k, v] of Object.entries(msg.images))
-                msg.images[k] = Uint8Array.from(Object.values(v));
-            window.forward(msg);
-          },
-          [msg, drawing],
-        ),
-      );
+      chain = chain
+        .then(() =>
+          page.evaluate(
+            ([msg, png]) => {
+              if (msg.bytes)
+                msg.bytes =
+                  msg.type === 'thumbnail'
+                    ? Uint8Array.from(Object.values(msg.bytes))
+                    : Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+              if (msg.images)
+                for (const [k, v] of Object.entries(msg.images))
+                  msg.images[k] = Uint8Array.from(Object.values(v));
+              window.forward(msg);
+            },
+            [msg, drawing],
+          ),
+        )
+        .catch((e) => errors.push(e.message));
     },
   });
   await page.exposeFunction('mockHost', async (data) => {
@@ -311,6 +313,39 @@ try {
   await theme(page, false);
   assert.equal(h.uploads.length, 0);
   h.service.moderation = 'pending';
+  const writing = Promise.withResolvers(),
+    receipt = Promise.withResolvers();
+  h.service.holdUpload = () => {
+    writing.resolve();
+    return receipt.promise;
+  };
+  await click('#upload');
+  await writing.promise;
+  await chain;
+  await visible('#stop-export');
+  await page.waitForFunction(
+    () => document.querySelector('#progress-text')?.innerText === 'Uploading Shop icon…',
+  );
+  assert.equal(await page.locator('#progress-text').innerText(), 'Uploading Shop icon…');
+  assert.equal(await page.locator('#progress').getAttribute('value'), null);
+  assert.doesNotMatch(await page.locator('#images').innerText(), /fr[a-f0-9]{24}/);
+  await screenshot('figma-upload-active');
+  await click('#stop-export');
+  assert(await page.locator('#stop-export').isDisabled());
+  assert(await page.locator('#close').isDisabled());
+  await screenshot('figma-stopping');
+  receipt.resolve();
+  delete h.service.holdUpload;
+  await visible('#done');
+  assert.equal(await page.locator('#dialog-title').innerText(), 'Export stopped');
+  assert.match(await page.locator('#modal').textContent(), /saved progress for 1 upload request/);
+  assert.equal(h.uploads.length, 1);
+  assert.equal(h.calls.at(-1).route, 'assets/upload');
+  await screenshot('figma-stopped');
+  await click('#retry');
+  await click('#file');
+  await visible('#upload');
+  assert.equal(await page.locator('#upload-list [data-stage]').textContent(), 'Verify');
   await click('#upload');
   await visible('#retry');
   assert.equal(await page.locator('#dialog-title').innerText(), 'Waiting for Roblox');

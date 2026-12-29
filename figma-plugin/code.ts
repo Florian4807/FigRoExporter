@@ -7,6 +7,7 @@ import {
   clearCache,
   discardReview,
   exportScreen,
+  stopExport,
   forgetRecovery,
   ImageFailure,
   resolveImage,
@@ -146,6 +147,7 @@ figma.ui.onmessage = async (msg) => {
     }
     if (msg.type === 'check-delivery') return await checkDelivery(msg.id);
     if (msg.type === 'discard-review') return discardReview();
+    if (msg.type === 'stop-export') return stopExport(msg.runId);
     if (busy) throw new Error('Wait for the current operation to finish.');
     if (
       ['export', 'review-upload', 'sample', 'revise-sample', 'resolve-image', 'clear-cache'].includes(

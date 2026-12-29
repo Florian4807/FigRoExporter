@@ -40,8 +40,8 @@ export async function request(
 ): Promise<Reply> {
   const png = data instanceof Uint8Array;
   try {
-    const response = await deadline(
-      fetch(config.origin + '/v2/' + route, {
+    const operation = async () => {
+      const response = await fetch(config.origin + '/v2/' + route, {
         method: 'POST',
         headers: {
           'Content-Type': png ? 'image/png' : 'application/json',
@@ -49,16 +49,17 @@ export async function request(
           ...headers,
         },
         body: png ? (data as Uint8Array) : JSON.stringify(data),
-      }),
-      png ? 55000 : 30000,
-      'Request timed out.',
-    );
-    let reply: Reply = {};
-    try {
-      reply = await response.json();
-    } catch {
-      /* non-JSON gateway error */
-    }
+      });
+      let reply: Reply | undefined;
+      try {
+        reply = await response.json();
+      } catch {
+        /* A gateway can return an empty or non-JSON error page. */
+      }
+      return { response, reply };
+    };
+    // Waiting for the body is part of the request timeout as well.
+    const { response, reply } = await deadline(operation(), png ? 55000 : 30000, 'Request timed out.');
     if (!response.ok) {
       const message =
         typeof reply?.error === 'string' && reply.error.length < 200
