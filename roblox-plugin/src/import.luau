@@ -503,11 +503,15 @@ local function buildUI(node, parentInstance, parentW, parentH, childIndex, bindi
         local assetId = node.assetId
         assert(type(assetId) == "string" and assetId ~= "", "Missing image for " .. node.name)
         if previewRows then
-            table.insert(previewRows, { object = obj, key = assetId, width = node.width, height = node.height })
+            table.insert(
+                previewRows,
+                { object = obj, key = assetId, layerId = node.id, width = node.width, height = node.height }
+            )
         elseif imageId(assetId) == assetId then
             obj.Image = assetId
         else
-            local texture = (bindings or pool)[assetId]
+            local texture = bindings and bindings.byLayer and bindings.byLayer[node.id]
+                or (bindings or pool)[assetId]
             assert(texture and imageId(texture) == texture, "Match the image for " .. node.name .. " first.")
             obj.Image = texture
         end

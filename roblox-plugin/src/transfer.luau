@@ -159,12 +159,35 @@ local function artworkReference(raw)
     return imageId(legacy or raw)
 end
 
+local function readArtworkItem(item)
+    if item:IsA("Decal") or item:IsA("Texture") then
+        return artworkReference(item.Texture)
+    end
+    if item:IsA("ImageLabel") or item:IsA("ImageButton") then
+        return artworkReference(item.Image)
+    end
+    return nil
+end
+
+local function artworkKey(item)
+    local key = decalKey(item.Name)
+    local old = item:GetAttribute("Id")
+    local alternate = type(old) == "string" and (decalKey(old) or decalKey(old .. "__"))
+    if key and alternate and key ~= alternate then
+        return nil
+    end
+    return key or alternate or nil
+end
+
 local function matchSelected(wanted)
     local selected = Selection:Get()
     local candidates, seen, found = {}, {}, {}
     local function add(item)
-        if item:IsA("Decal") and not seen[item] then
-            assert(#candidates < 250, "Select at most 250 decals at a time.")
+        if
+            (item:IsA("Decal") or item:IsA("Texture") or item:IsA("ImageLabel") or item:IsA("ImageButton"))
+            and not seen[item]
+        then
+            assert(#candidates < 250, "Select at most 250 images at a time.")
             seen[item] = true
             table.insert(candidates, item)
         end
@@ -177,18 +200,12 @@ local function matchSelected(wanted)
             end
         end
     end
-    assert(#candidates > 0, "Select the uploaded decals or their folder in Explorer first.")
+    assert(#candidates > 0, "Select decals, textures, image controls or their folder in Explorer first.")
     local count = 0
     for _, item in ipairs(candidates) do
-        local asset = artworkReference(item.Texture)
+        local asset = readArtworkItem(item)
         if asset then
-            local key = decalKey(item.Name)
-            if not key then
-                local old = item:GetAttribute("Id")
-                if type(old) == "string" then
-                    key = decalKey(old .. "__")
-                end
-            end
+            local key = artworkKey(item)
             local image = tonumber(asset:match("^rbxassetid://(%d+)"))
             if not key and image and image <= 9007199254740991 then
                 local ok, info = pcall(function()
@@ -201,7 +218,7 @@ local function matchSelected(wanted)
             if key and (not wanted or wanted[key]) then
                 assert(
                     not found[key] or found[key] == asset,
-                    "Two decals have the same filename prefix. Select the correct one."
+                    "Two images have the same filename prefix. Select the correct one."
                 )
                 if not found[key] then
                     count += 1
@@ -211,7 +228,7 @@ local function matchSelected(wanted)
         end
     end
     if wanted then
-        assert(count > 0, "No decals match this layout. Keep the PNG filename prefixes or paste image IDs.")
+        assert(count > 0, "No images match this layout. Keep the PNG filename prefixes or paste image IDs.")
         return count, found
     end
     assert(count > 0, "No FigRo matches. Keep the original filename prefixes when uploading PNGs.")

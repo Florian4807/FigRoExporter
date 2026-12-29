@@ -864,6 +864,48 @@ nav small {
 .surface h3 {
   margin-bottom: 4px;
 }
+.asset-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(116px, 38%);
+  gap: 8px;
+}
+.asset-tools input,
+.asset-tools select {
+  min-width: 0;
+  font-size: 12px;
+}
+.asset-tools select {
+  appearance: auto;
+  padding-right: 4px;
+}
+.relink summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 12px;
+}
+.relink ul {
+  max-height: 132px;
+  overflow: auto;
+  padding-left: 18px;
+  margin: 7px 0;
+  font-size: 12px;
+}
+.relink button {
+  width: 100%;
+  margin-top: 8px;
+  min-height: 32px;
+}
+.relink p {
+  margin-top: 8px;
+}
+#images .item[hidden] {
+  display: none;
+}
+@media (max-width: 760px) {
+  .asset-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .item {
   padding: 13px 0;
   border-top: 1px solid var(--line);

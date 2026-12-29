@@ -237,6 +237,31 @@ assert(root["Quest 6"].Badge.Image == root["Quest 1"].Badge.Image)
 local _, fresh = open("first")
 local remembered, count = bind(fresh)
 assert(count == 5 and #plan(data, nil, nil, remembered).changes == 0)
+do
+    local row = fresh.rows[1]
+    local layer = row.layers[2].id
+    row.overrides[layer] = "101&version=7"
+    local view = prepare(data, fresh)
+    assert(view.rows[1].asset == "rbxassetid://101" and view.rows[6].asset == "rbxassetid://101&version=7")
+    view.root:Destroy()
+    local split = plan(data, nil, nil, bind(fresh))
+    assert(split.edited == 1 and #split.updates == 1)
+    commit(split)
+    root = reload()
+    second = root["Quest 2"].Badge
+    local _, reopened = open("first")
+    local new, done = bind(reopened)
+    assert(done == 5 and #plan(data, nil, nil, new).changes == 0)
+    assert(reopened.rows[1].overrides[layer] == "101&version=7")
+    assert(
+        root["Quest 6"].Badge.Image == "rbxassetid://101&version=7"
+            and root["Quest 1"].Badge.Image == "rbxassetid://101"
+    )
+    table.clear(row.overrides)
+    commit(plan(data, nil, nil, bind(fresh)))
+    assert(root["Quest 6"].Badge.Image == "rbxassetid://101")
+    print("Individual versions of a shared PNG survive preview, update, reopen, repeat and recombine")
+end
 local nextData, revised = open("revised")
 fresh.rows[2].text = "102&version=3"
 local pinned = plan(data, nil, nil, bind(fresh))

@@ -267,6 +267,36 @@ try {
   await visible('.thumb img');
   await click('.item');
   await visible('#asset');
+  const secondIcon = imageNode('500:2', 'Another icon', 8);
+  root.appendChild(secondIcon);
+  for (const id of [icon.id, secondIcon.id]) {
+    await h.message('refresh');
+    await h.message('metadata', { id, field: 'asset', value: '345&version=2' });
+  }
+  await chain;
+  await visible('details.relink summary');
+  await page.selectOption('#asset-filter', 'shared');
+  assert.equal(await page.locator('#images .item:visible').count(), 2);
+  await page.fill('#asset-query', 'another');
+  assert.equal(await page.locator('#images .item:visible').count(), 1);
+  await page.fill('#asset-query', '');
+  await click('details.relink summary');
+  await page.fill('#new-shared', '345&version=3');
+  await visible('#images [data-thumb="500:2"] svg');
+  await visible('#images .thumb img');
+  assert.equal(await page.locator('#images .thumb img').count(), 1);
+  await page.locator('#replace-shared').scrollIntoViewIfNeeded();
+  await screenshot('figma-linked');
+  await click('#replace-shared');
+  await page.waitForFunction(() => document.querySelector('#asset')?.value === '345&version=3');
+  assert.equal(icon.getPluginData('figroAssetId'), '345&version=3');
+  assert.equal(secondIcon.getPluginData('figroAssetId'), '345&version=3');
+  await page.selectOption('#asset-filter', 'all');
+  secondIcon.remove();
+  await h.message('metadata', { id: icon.id, field: 'asset', value: '' });
+  await chain;
+  await click('.item');
+  await visible('#asset');
   await screenshot('figma-images');
   await click('#export');
   const nextDownload = page.waitForEvent('download');

@@ -65,6 +65,9 @@ local last = assert(source:find("-- Studio toolbar integration", panel, true))
 local env = table.clone(roblox)
 env.Widgets = { new = widget }
 env.task = {
+    delay = function(_, fn)
+        fn()
+    end,
     defer = function(fn, ...)
         fn(...)
     end,
@@ -142,10 +145,11 @@ local create = luau.load(
     { environment = env, injectGlobals = true }
 )()
 local host = widget("Host")
+local imports = { DescendantAdded = signal() }
 host.AbsoluteSize = roblox.Vector2.new(388, 626)
 local controller = create(host, false, function()
     return true
-end)
+end, { artRoots = { imports } })
 local function get(name)
     return assert(host:FindFirstChild(name, true), "Missing " .. name)
 end
@@ -418,6 +422,45 @@ do
     assert(recordings == 4 and not env.StarterGui:FindFirstChild("Linked icons"))
     table.clear(env.delivery)
     print("Image list separated unloaded, unlinked and ready layers, retained IDs and reopened the matching field")
+end
+do
+    local other = table.clone(icons[1])
+    other.id = "added"
+    other.name = "Shared icon"
+    table.insert(icons, other)
+    openImages()
+    local function insert(i, value)
+        local img = roblox.Instance.new("ImageLabel")
+        img.Image = "rbxassetid://" .. value
+        img.Name = icons[i].imageFileName
+        img.Parent = roblox.Instance.new("Folder")
+        imports.DescendantAdded.fire(img)
+    end
+    assert(not get("UseMatches").Visible)
+    insert(1, "123&version=2")
+    assert(get("UseMatches").Visible and get("ImageId1").Text == "")
+    enter(2, "222")
+    enter(2, "")
+    insert(2, "123")
+    insert(3, "44")
+    insert(3, "45")
+    assert(get("Ambiguity").Visible and get("UseMatches").Text == "Use 1 exact match")
+    click("UseMatches")
+    assert(get("ImageId1").Text == "123&version=2" and get("ImageId2").Text == "" and get("ImageId3").Text == "")
+    click("Uses1")
+    assert(not imports.DescendantAdded.fire)
+    get("LayerId2").Text = "234"
+    get("LayerId2").events.Text.fire()
+    click("SharedBack")
+    assert(get("Status1").Text == "Per layer")
+    click("Uses1")
+    assert(get("LayerId2").Text == "234")
+    click("UseShared")
+    assert(get("Status1").Text == "Inserted")
+    click("CancelImages")
+    assert(not imports.DescendantAdded.fire and recordings == 4)
+    table.remove(icons)
+    print("Newly inserted artwork offers exact matches, preserves clears and detects ambiguity until review")
 end
 openImages()
 assert(get("ImageCount").Text == "0 / 5 ready" and not env.StarterGui:FindFirstChild("Icons"))

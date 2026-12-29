@@ -74,6 +74,47 @@ export function applyMetadata(node: SceneNode, field: string, value: string) {
   } else throw new Error('Unknown layer preference.');
 }
 
+// Recompute the exact affected set on the document side. A stale list must
+// not accidentally change an extra image or a different version of the asset.
+export function relinkImages(root: SceneNode, from: string, to: string, expected: string[]) {
+  if (typeof from !== 'string' || typeof to !== 'string' || !Array.isArray(expected))
+    throw new Error('Review the linked layers again.');
+  const next = imageReference(to);
+  if (!next || next === from) throw new Error('Enter a different Roblox image ID or version.');
+  const ids = new Set(expected);
+  if (!from || imageReference(from) !== from || !ids.size || ids.size !== expected.length)
+    throw new Error('Review the linked layers again.');
+  const current = tree(root);
+  const matches = Array.from(current.lookup.values()).filter(
+    (node) => imageReference(read(node, ASSET)) === from && describeLayer(node).image,
+  );
+  if (matches.length !== ids.size || matches.some((node) => !ids.has(node.id)))
+    throw new Error('The linked layers changed. Review them again.');
+  const changed: { node: SceneNode; value: string }[] = [];
+  try {
+    for (const node of matches) {
+      const value = read(node, ASSET);
+      node.setPluginData(ASSET, next);
+      changed.push({ node, value });
+    }
+  } catch {
+    let restored = true;
+    for (const { node, value } of changed) {
+      try {
+        node.setPluginData(ASSET, value);
+      } catch {
+        restored = false;
+      }
+    }
+    throw new Error(
+      restored
+        ? 'Could not change these links. Check layer access.'
+        : 'Some links changed. Use Figma Undo and review the images.',
+    );
+  }
+  return changed.length;
+}
+
 function legacy(name: string) {
   const tags: string[] = [];
   let clean = name,

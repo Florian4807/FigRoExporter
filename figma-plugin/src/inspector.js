@@ -92,10 +92,29 @@ export function showInspection(scroll = false) {
         '</option>',
     )
     .join('');
+  const linked = item.asset ? state.layers.filter((other) => other.asset === item.asset) : [];
   const advanced = item.image
     ? '<label>Existing image ID<input id="asset" maxlength="96" autocomplete="off" spellcheck="false" value="' +
       esc(item.asset) +
-      '" placeholder="Upload on export"></label><p>Skip uploading with an ID or pinned version such as 1234&amp;version=3.</p>'
+      '" placeholder="Upload on export"></label><p>Skip uploading with an ID or pinned version such as 1234&amp;version=3.</p>' +
+      (linked.length > 1
+        ? '<details class="relink"><summary>Shared by ' +
+          linked.length +
+          ' layers</summary>' +
+          '<p>Editing above changes this layer only. To replace all matching links on this screen, check the list below.</p>' +
+          '<ul>' +
+          linked
+            .map(
+              (n) =>
+                '<li class="wrap">' + esc(n.parent ? n.parent.output + ' / ' + n.output : n.output) + '</li>',
+            )
+            .join('') +
+          '</ul>' +
+          '<label>New ID for all<input id="new-shared" maxlength="96" autocomplete="off" spellcheck="false"></label>' +
+          '<button id="replace-shared" class="soft wide" disabled>Replace ' +
+          linked.length +
+          ' links</button></details>'
+        : '')
     : '';
   $('#details').innerHTML =
     '<div class="pane stack"><div class="row">' +
@@ -138,6 +157,22 @@ export function showInspection(scroll = false) {
     (state.applyAspectRatio ? 'checked' : '') +
     '>Lock layer proportions</label></div>';
   const change = (field, value) => send('metadata', { id: item.id, field, value });
+  if ($('#replace-shared')) {
+    const field = $('#new-shared'),
+      button = $('#replace-shared');
+    field.oninput = () => (button.disabled = !field.value.trim() || field.value.trim() === item.asset);
+    button.onclick = () => {
+      button.disabled = true;
+      send('relink', {
+        rootId: state.root.id,
+        rev: state.rev,
+        confirmed: true,
+        from: item.asset,
+        to: field.value,
+        ids: linked.map((n) => n.id),
+      });
+    };
+  }
   for (const id of ['name', 'class', 'asset']) {
     const field = $('#' + id);
     if (field) {
@@ -169,8 +204,22 @@ export function showInspection(scroll = false) {
 }
 
 let observer;
-export function thumb(id, bytes) {
-  const url = bytes?.length ? URL.createObjectURL(new Blob([bytes], { type: 'image/png' })) : '';
+export async function thumb(id, bytes) {
+  if (!bytes?.length) return;
+  const rev = state.rev;
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+  const image = new Image();
+  try {
+    image.src = url;
+    await image.decode();
+  } catch {
+    URL.revokeObjectURL(url);
+    return;
+  }
+  if (rev !== state.rev || state.thumbs.get(id)) {
+    URL.revokeObjectURL(url);
+    return;
+  }
   state.thumbs.set(id, url);
   for (const element of all('[data-thumb]')) {
     if (element.dataset.thumb === id && url) element.innerHTML = '<img alt="" src="' + url + '">';
@@ -179,9 +228,19 @@ export function thumb(id, bytes) {
 function assets() {
   const list = state.layers.filter((n) => n.image);
   const counts = new Map();
+  const linked = new Map();
+  const referenced = new Set();
+  for (const item of list) {
+    const id = item.asset || state.assets.get(item.id)?.asset;
+    if (id) referenced.add(id.replace(/^rbxassetid:\/\//, ''));
+  }
+  for (const item of list) if (item.asset) linked.set(item.asset, (linked.get(item.asset) || 0) + 1);
   for (const item of list) counts.set(item.output, (counts.get(item.output) || 0) + 1);
   $('#images').innerHTML = list.length
-    ? '<div class="stack"><div><h3>Images</h3><p>Select a layer to set an existing Roblox ID or change its class.</p></div><div>' +
+    ? '<div class="stack"><div><h3>Images</h3><p>Select a layer to change its Roblox ID or review shared links.</p></div>' +
+      '<div class="asset-tools"><input type="search" aria-label="Find images" id="asset-query" placeholder="Find a layer or ID">' +
+      '<select aria-label="Image status" id="asset-filter"><option value="all">All images</option><option value="linked">Linked</option><option value="unlinked">Unlinked</option><option value="shared">Shared links</option><option value="attention">Check status</option></select></div>' +
+      '<small id="asset-result" role="status"></small><div>' +
       list
         .map((item) => {
           const info = state.assets.get(item.id);
@@ -189,7 +248,12 @@ function assets() {
             counts.get(item.output) > 1 && item.parent
               ? item.parent.output + ' / ' + item.output
               : item.output;
-          const status = item.asset ? 'Linked' : info?.state || 'Needs upload';
+          const shared = linked.get(item.asset) || 0;
+          const status = item.asset
+            ? shared > 1
+              ? 'Shared × ' + shared
+              : 'Linked'
+            : info?.state || 'Needs upload';
           const detail =
             item.asset ||
             info?.asset?.replace('rbxassetid://', '') ||
@@ -205,7 +269,7 @@ function assets() {
             (src ? '<img alt="" src="' + src + '">' : icon('image')) +
             '</div><div class="grow"><b class="wrap">' +
             esc(name) +
-            '</b><p>' +
+            '</b><p class="wrap">' +
             esc(detail) +
             '</p></div><small class="' +
             (['Failed', 'Rejected', 'Check Roblox'].includes(status)
@@ -226,6 +290,46 @@ function assets() {
       icon('check', 28) +
       '<h3>All layers are editable</h3><p>This screen needs no image uploads. Choose an image class to flatten a layer.</p></div>';
   observer?.disconnect();
+  if (!list.length) return;
+  const query = $('#asset-query'),
+    filter = $('#asset-filter');
+  query.value = state.imageQuery || '';
+  filter.value = state.imageFilter || 'all';
+  const rows = all('#images [data-inspect]');
+  function filterImages() {
+    state.imageQuery = query.value;
+    state.imageFilter = filter.value;
+    const term = query.value.trim().toLowerCase();
+    let visible = 0;
+    rows.forEach((row, index) => {
+      const item = list[index];
+      const info = state.assets.get(item.id);
+      const status = filter.value;
+      const ready = !!(item.asset || info?.asset);
+      const found =
+        status === 'all' ||
+        (status === 'linked' && ready) ||
+        (status === 'unlinked' && !ready) ||
+        (status === 'shared' && linked.get(item.asset) > 1) ||
+        (status === 'attention' &&
+          ['Failed', 'Rejected', 'Pending', 'Check Roblox', 'Processing', 'Unverified'].includes(
+            info?.state,
+          ));
+      row.hidden = !(found && (!term || (item.name + ' ' + row.textContent).toLowerCase().includes(term)));
+      if (!row.hidden) visible++;
+    });
+    $('#asset-result').textContent = visible
+      ? visible +
+        ' of ' +
+        list.length +
+        (list.length === 1 ? ' layer' : ' layers') +
+        ' · ' +
+        referenced.size +
+        (referenced.size === 1 ? ' linked ID' : ' linked IDs')
+      : 'No matches. Try another name or status.';
+  }
+  query.oninput = filter.onchange = filterImages;
+  filterImages();
   observer = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
@@ -389,6 +493,8 @@ export function renderScreen(msg) {
   for (const url of state.thumbs.values()) if (url) URL.revokeObjectURL(url);
   state.thumbs.clear();
   if (!state.root || previous?.id !== state.root.id) {
+    state.imageQuery = '';
+    state.imageFilter = 'all';
     state.collapsed.clear();
     state.search = $('#search').value = '';
     $('#searchbox').hidden = true;

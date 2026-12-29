@@ -37,7 +37,7 @@ local function preparePreview(data, art)
         local entry = art and art.keys[row.key]
         row.preview = entry and entry.preview
         row.asset = if entry
-            then imageId(entry.text)
+            then imageId(entry.overrides[row.layerId] or entry.text)
             elseif row.key:match("^rbxassetid://") then imageId(row.key)
             else nil
         if row.asset then
@@ -82,6 +82,7 @@ local function previewSnapshot(design, art, timedOut)
             path = row.path,
             index = index,
             field = fields[row.key],
+            layerId = row.layerId,
             id = row.asset and row.asset:sub(#"rbxassetid://" + 1),
             ready = ready,
         }

@@ -125,6 +125,57 @@ test('an upload approval for one selection cannot be reused on another', async (
   assert.equal(stale.type, 'export-error');
   assert.equal(h.uploads.length, 0);
 });
+test('shared links require the exact version, frame, layer set and confirmation, and roll back a failed edit', async () => {
+  const h = harness(),
+    a = imageNode('a', 'A', 3),
+    b = imageNode('b', 'B', 3),
+    c = imageNode('c', 'C', 3);
+  for (const n of [a, b, c]) n.setPluginData('figroAssetId', n === c ? '73&version=1' : '73&version=2');
+  b.setPluginData('figroAssetId', 'rbxassetid://73?version=2');
+  await h.open(layer('root', 'Store', 'FRAME', [a, b, c]));
+  const send = (extra) =>
+    h.message('relink', {
+      from: '73&version=2',
+      to: '78&version=1',
+      rootId: 'root',
+      ids: ['a', 'b'],
+      confirmed: true,
+      rev: h.last('screen').rev,
+      ...extra,
+    });
+  const values = () => [a, b, c].map((n) => n.getPluginData('figroAssetId'));
+  const before = values();
+  const rejected = async (bad) => {
+    const start = h.messages.length;
+    await send(bad);
+    assert(h.messages.slice(start).some((m) => m.type === 'error' && m.action === 'relink'));
+    assert.deepEqual(values(), before);
+  };
+  for (const bad of [
+    { ids: ['a'] },
+    { ids: ['a', 'c'] },
+    { ids: ['a', 'a'] },
+    { ids: {} },
+    { from: 73 },
+    { to: null },
+    { rev: -1 },
+    { rootId: 'diff' },
+    { confirmed: false },
+    { to: 'https://invalid.test' },
+  ])
+    await rejected(bad);
+  const set = a.setPluginData;
+  let observedEarlierWrite;
+  a.setPluginData = () => {
+    observedEarlierWrite = b.getPluginData('figroAssetId');
+    throw Error('no write');
+  };
+  await rejected({});
+  assert.equal(observedEarlierWrite, '78&version=1');
+  a.setPluginData = set;
+  await send({});
+  assert.deepEqual(values(), ['78&version=1', '78&version=1', '73&version=1']);
+});
 test('changed owner and image approval cannot trigger a hidden upload', async () => {
   const h = harness();
   await h.open(layer('s', 'Shop', 'FRAME', [imageNode('v', 'Icon', 1)]));

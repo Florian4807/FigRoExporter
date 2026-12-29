@@ -104,7 +104,9 @@ ZIP thumbnails are small copies of the exported artwork. Choose **Load Roblox im
 
 In Figma, choose **Export → Download package**. In Studio, choose **Plugins → FigRo → Choose layout or ZIP** and open the original `.figro.zip`. FigRo displays the image previews and layer names before changing your place.
 
-Paste Roblox image IDs or select uploaded decals in Explorer and choose **Match selected decals**. If the artwork is new, extract the PNGs and upload them yourself with their filename prefixes intact. Choose **Review layout** to check the proposed changes.
+Paste an ID or select uploaded decals, textures or image controls in Explorer and choose **Match selection**. When uploading new PNGs, keep their filename prefixes. While matching, Studio can suggest exact filename matches as you insert images. Review these before accepting them.
+
+If several layers use the same PNG, choose **Review … uses** to give one layer a different ID or version. Choose **Review layout** to check the proposed changes. In Figma, the **Images** tab lets you search by layer or ID. Filter for **Shared links** and expand **Shared by … layers** in the inspector to replace one exact link across the current screen.
 
 ![Three identically named badges distinguished by their quest, color and filename in Studio](docs/images/studio-images.png)
 

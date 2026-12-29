@@ -101,7 +101,8 @@ local function protectSelection()
     return (if protect then "Protected " else "Unlocked ") .. #items .. " selected objects."
 end
 
-local function makePanel(host, light, active)
+local function makePanel(host, light, active, services)
+    services = services or {}
     local colors = palette(light)
     -- A floating widget can shrink below the minimum requested from Studio.
     local function layoutMode()
@@ -355,7 +356,7 @@ local function makePanel(host, light, active)
             13,
             colors.dim
         )
-        button(box, "Decals", "Match selected decals", function()
+        button(box, "Decals", "Match selection", function()
             busy = true
             report("Looking up the selected decals…")
             render()
@@ -906,6 +907,94 @@ local function makePanel(host, light, active)
         end
     end
 
+    local function referenceField(box, key, text, placeholder)
+        local field = create("TextBox", box, key, {
+            LayoutOrder = nextOrder(),
+            Size = UDim2.new(1, 0, 0, 36),
+            Text = text,
+            PlaceholderText = placeholder,
+            PlaceholderColor3 = colors.dim,
+            ClearTextOnFocus = false,
+            MultiLine = false,
+            TextWrapped = false,
+            ClipsDescendants = true,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextSize = 14,
+            Font = Enum.Font.BuilderSans,
+            TextColor3 = colors.text,
+            BackgroundColor3 = colors.field,
+            BorderSizePixel = 0,
+            RichText = false,
+        })
+        corners(field, 7)
+        padding(field, 9, 0)
+        return field
+    end
+    local function usesPage()
+        local art = pending.art
+        local entry = art.rows[art.current]
+        local top = frame(body, "SharedImage")
+        flow(top, 5)
+        caption(top, "Title", "Shared image", 19, colors.text, true)
+        caption(
+            top,
+            "Info",
+            "These layers use the same PNG. Give any layer its own ID or leave it blank to use the shared ID.",
+            13,
+            colors.dim
+        )
+        local shared = caption(
+            top,
+            "BaseId",
+            "Shared ID · " .. (if entry.text == "" then "None" else entry.text),
+            14,
+            colors.text,
+            true
+        )
+        shared.Font = Enum.Font.Code
+        local pages = math.ceil(#entry.layers / artworkPageSize)
+        if pages > 1 then
+            pager(art.layerPage, pages, function(n)
+                art.layerPage = n
+                render()
+            end)
+        end
+        local start = (art.layerPage - 1) * artworkPageSize + 1
+        for i = start, math.min(#entry.layers, start + artworkPageSize - 1) do
+            local layer = entry.layers[i]
+            local box = card(body, "Use" .. i, true)
+            caption(box, "Layer", short(layer.path, 160), 14, colors.text, true)
+            local field = referenceField(box, "LayerId" .. i, entry.overrides[layer.id] or "", "Use shared ID")
+            local info = caption(box, "Source" .. i, "", 13, colors.dim)
+            local function update()
+                local value = entry.overrides[layer.id]
+                local valid = imageId(value or entry.text)
+                info.Text = if valid
+                    then (if value then "Layer only" else "Using shared ID")
+                    elseif value then "Invalid ID"
+                    else "Needs an ID"
+                info.TextColor3 = if valid then colors.mint else colors.amber
+            end
+            field:GetPropertyChangedSignal("Text"):Connect(function()
+                entry.overrides[layer.id] = if field.Text:match("%S") then field.Text else nil
+                entry.touched = true
+                update()
+            end)
+            update()
+        end
+        local actions = row(foot, "UsesFooter")
+        button(actions, "SharedBack", "Back", function()
+            page = "artwork"
+            render()
+        end, "normal", half)
+        button(actions, "UseShared", if compact then "Share all" else "Use shared ID for all", function()
+            table.clear(entry.overrides)
+            entry.touched = true
+            page = "artwork"
+            render()
+        end, "accent", half, not imageId(entry.text))
+    end
+    local stopWatching
     local function artworkPage()
         local art = pending.art
         local total = #art.rows
@@ -928,13 +1017,13 @@ local function makePanel(host, light, active)
         caption(
             action,
             "Instructions",
-            "Paste an ID such as 1234 or 1234&version=3, or select decals in Explorer. No files are uploaded here.",
+            "Paste an ID such as 1234 or 1234&version=3. Insert images to suggest matches, or select them in Explorer.",
             13,
             colors.dim
         )
-        button(action, "Match", if compact then "Match decals" else "Match selected decals", function()
+        button(action, "Match", "Match selection", function()
             busy = true
-            report("Checking selected decals…")
+            report("Checking selected images…")
             render()
             local ok, result, tone = pcall(fillArtwork, art)
             busy = false
@@ -946,6 +1035,26 @@ local function makePanel(host, light, active)
             render()
         end)
 
+        local suggest = button(action, "UseMatches", "", function()
+            local filled = proposedArtwork(art, true)
+            report("Matched " .. filled .. " by filename. Review the IDs before applying.", "mint")
+            render(true)
+        end, "accent")
+        local ambiguity = caption(action, "Ambiguity", "", 13, colors.amber)
+        local function matches()
+            local offered, multiple = proposedArtwork(art, false)
+            suggest.Visible = offered > 0
+            suggest.Text = "Use " .. offered .. (if offered == 1 then " exact match" else " exact matches")
+            ambiguity.Visible = multiple > 0
+            ambiguity.Text = "Conflicting IDs for "
+                .. multiple
+                .. (if multiple == 1 then " image. " else " images. ")
+                .. "Select the right one in Explorer."
+        end
+        matches()
+        if services.artRoots then
+            stopWatching = watchArtwork(services.artRoots, art, active, matches)
+        end
         local pages = math.ceil(total / pageSize)
         if pages > 1 then
             pager(art.page, pages, function(n)
@@ -961,6 +1070,18 @@ local function makePanel(host, light, active)
         local nextStep = button(line, "ReviewImages", "", function()
             local bindings, _, first = artworkBindings(art)
             if first then
+                local entry = art.rows[first]
+                if next(entry.overrides) then
+                    for i, layer in ipairs(entry.layers) do
+                        if not imageId(entry.overrides[layer.id] or entry.text) and entry.overrides[layer.id] then
+                            page = "uses"
+                            art.current = first
+                            art.layerPage = math.ceil(i / artworkPageSize)
+                            render()
+                            return
+                        end
+                    end
+                end
                 focusArtwork(first)
                 return
             end
@@ -1005,29 +1126,22 @@ local function makePanel(host, light, active)
             end
             local filename = caption(info, "Filename", entry.file, 12, colors.dim)
             filename.Font = Enum.Font.Code
-            local field = create("TextBox", box, "ImageId" .. i, {
-                LayoutOrder = nextOrder(),
-                Size = UDim2.new(1, 0, 0, 36),
-                Text = entry.text,
-                PlaceholderText = if compact then "Image ID" else "Roblox image ID",
-                PlaceholderColor3 = colors.dim,
-                ClearTextOnFocus = false,
-                MultiLine = false,
-                TextWrapped = false,
-                ClipsDescendants = true,
-                TextXAlignment = Enum.TextXAlignment.Left,
-                TextSize = 14,
-                Font = Enum.Font.BuilderSans,
-                TextColor3 = colors.text,
-                BackgroundColor3 = colors.field,
-                BorderSizePixel = 0,
-                RichText = false,
-            })
-            corners(field, 7)
-            padding(field, 9, 0)
+            local field =
+                referenceField(box, "ImageId" .. i, entry.text, if compact then "Image ID" else "Roblox image ID")
+            if entry.uses > 1 then
+                button(box, "Uses" .. i, "Review " .. entry.uses .. " uses", function()
+                    page = "uses"
+                    art.current = i
+                    art.layerPage = 1
+                    render()
+                end, "accent")
+            end
             local function status()
-                if imageId(entry.text) then
-                    state.Text, state.TextColor3 = "ID ready", colors.mint
+                if resolveArtworkRow(entry) then
+                    state.Text, state.TextColor3 =
+                        if next(entry.overrides) then "Per layer" else entry.origin or "ID ready", colors.mint
+                elseif next(entry.overrides) and (entry.text == "" or imageId(entry.text)) then
+                    state.Text, state.TextColor3 = "Check IDs", colors.amber
                 elseif entry.text:match("%S") then
                     state.Text, state.TextColor3 = "Invalid ID", colors.danger
                 else
@@ -1037,6 +1151,9 @@ local function makePanel(host, light, active)
             status()
             field:GetPropertyChangedSignal("Text"):Connect(function()
                 entry.text = field.Text
+                entry.touched = true
+                entry.origin = nil
+                matches()
                 if statusText then
                     report(nil)
                     local message = body:FindFirstChild("Notice")
@@ -1331,6 +1448,20 @@ local function makePanel(host, light, active)
             end
             if entry.field and not entry.ready then
                 button(box, "FixImage" .. i, "Edit ID", function()
+                    local art = pending.art
+                    local row = art.rows[entry.field]
+                    if row.overrides[entry.layerId] then
+                        for index, layer in ipairs(row.layers) do
+                            if layer.id == entry.layerId then
+                                art.current = entry.field
+                                art.page = math.ceil(entry.field / artworkPageSize)
+                                art.layerPage = math.ceil(index / artworkPageSize)
+                                page, preview = "uses", nil
+                                render()
+                                return
+                            end
+                        end
+                    end
                     focusArtwork(entry.field)
                 end, "accent")
             elseif not entry.ready then
@@ -1546,6 +1677,10 @@ local function makePanel(host, light, active)
     end
 
     render = function(keepScroll)
+        if stopWatching then
+            stopWatching()
+            stopWatching = nil
+        end
         local scroll = if typeof(keepScroll) == "Vector2"
             then keepScroll
             elseif keepScroll and body then body.CanvasPosition
@@ -1618,6 +1753,8 @@ local function makePanel(host, light, active)
             imageListPage()
         elseif page == "artwork" then
             artworkPage()
+        elseif page == "uses" then
+            usesPage()
         elseif page == "review" then
             reviewPage()
         elseif page == "done" then
@@ -1862,6 +1999,9 @@ local function makePanel(host, light, active)
             render(true)
         end,
         destroy = function()
+            if stopWatching then
+                stopWatching()
+            end
             resize:Disconnect()
             receiver.dispose()
             panel:Destroy()
@@ -1885,7 +2025,13 @@ local function lightTheme()
 end
 local panelController = makePanel(widget, lightTheme(), function()
     return widget.Enabled
-end)
+end, {
+    artRoots = {
+        game:GetService("Workspace"),
+        game:GetService("ReplicatedStorage"),
+        game:GetService("ServerStorage"),
+    },
+})
 local themeConnection = studioSettings.ThemeChanged:Connect(function()
     panelController.changeTheme(lightTheme())
 end)

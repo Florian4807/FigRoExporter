@@ -1,6 +1,6 @@
 import { config, deadline, emit, leave, linkStatus, pair, checkDelivery } from './src/connect';
 import * as accounts from './src/account';
-import { applyMetadata, classes, tree, validRoot } from './src/layers';
+import { applyMetadata, classes, tree, validRoot, relinkImages } from './src/layers';
 import { sourceDocumentId } from './src/identity';
 import { LayoutLimit } from './src/limits';
 import {
@@ -191,6 +191,24 @@ figma.ui.onmessage = async (msg) => {
       if (!validRoot(node) || node.id !== msg.id)
         throw new Error('Select one frame, group, component or section in Figma.');
       return pin(node);
+    }
+    if (msg.type === 'relink') {
+      if (
+        !pinned ||
+        pinned.removed ||
+        msg.rootId !== pinned.id ||
+        msg.rev !== revision ||
+        msg.confirmed !== true
+      )
+        throw new Error('Screen changed. Review the links again.');
+      try {
+        const changed = relinkImages(pinned, msg.from, msg.to, msg.ids);
+        discardReview();
+        emit('notice', { message: changed + ' image links updated' });
+      } finally {
+        refresh();
+      }
+      return;
     }
     if (msg.type === 'metadata') {
       const node = nodes.get(msg.id);
