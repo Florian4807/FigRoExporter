@@ -1,5 +1,5 @@
 import { utf8Length } from './limits';
-import { describeLayer, flowWarning, paintList, position, type GuiClass } from './layers';
+import { describeLayer, flowWarning, paintList, position, type GuiClass, type TextFit } from './layers';
 
 export interface NodeSchema {
   id: string;
@@ -31,6 +31,8 @@ export interface NodeSchema {
   textCase?: string;
   richText?: string;
   textScaled?: boolean;
+  textFit?: TextFit;
+  lineHeight?: number;
   isImage: boolean;
   assetId?: string;
   imageFileName?: string;
@@ -201,7 +203,13 @@ export function serialize(source: SceneNode, settings: Settings) {
       if (node.fontName !== figma.mixed) base.fontName = node.fontName;
       base.textAlignHorizontal = node.textAlignHorizontal;
       base.textAlignVertical = node.textAlignVertical;
-      base.textScaled = true;
+      base.textScaled = !info.textFit || info.textFit === 'scale';
+      if (info.textFit && info.textFit !== 'scale') base.textFit = info.textFit;
+      const line = node.lineHeight;
+      if (line && line !== figma.mixed && line.unit !== 'AUTO') {
+        const unit = line.unit === 'PERCENT' ? 100 : base.fontSize;
+        if (unit && line.value > 0) base.lineHeight = Math.min(3, Math.max(0.1, line.value / unit));
+      }
       if (node.textCase !== figma.mixed && node.textCase !== 'ORIGINAL') base.textCase = node.textCase;
       base.textColor = paints(node, 'fills');
       try {

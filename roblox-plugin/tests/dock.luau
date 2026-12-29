@@ -149,7 +149,21 @@ local imports = { DescendantAdded = signal() }
 host.AbsoluteSize = roblox.Vector2.new(388, 626)
 local controller = create(host, false, function()
     return true
-end, { artRoots = { imports } })
+end, {
+    artRoots = { imports },
+    diagnosticBox = function(item)
+        return {
+            x = 0,
+            y = 0,
+            w = if item:IsA("TextLabel") then 100 else 500,
+            h = if item:IsA("TextLabel") then 25 else 400,
+            canvasSize = roblox.Vector2.new(500, 400),
+        }
+    end,
+    measure = function()
+        return roblox.Vector2.new(175, 50)
+    end,
+})
 local function get(name)
     return assert(host:FindFirstChild(name, true), "Missing " .. name)
 end
@@ -173,6 +187,11 @@ local function pasteField()
 end
 pasteField().Text = "{"
 pasteField().events.Text.fire()
+click("Tabcheck")
+click("CheckSelection")
+assert(get("Notice").Text:find("Select a GUI"))
+click("Tabhome")
+assert(pasteField().Text == "{")
 click("ReviewPaste")
 assert(get("Notice").Text:find("incomplete"))
 click("ClearPaste")
@@ -181,6 +200,18 @@ assert(pasteField().Text == "")
 pasteField().events.Text.fire()
 assert(get("Notice").Visible == false and get("ClearPaste").Visible == false)
 click("Shop")
+assert(recordings == 0 and get("Apply").Text == "Create Item shop")
+click("ReviewCheck")
+assert(get("Title").Text == "Design check" and not host:FindFirstChild("Apply", true))
+click("Tablabels")
+assert(get("CheckTitle1").Text:find("12 px") or get("CheckTitle1").Text:find("overflow"))
+assert(not host:FindFirstChild("LocateCheck1", true))
+resize(175)
+controller.changeTheme(true)
+assert(get("CheckDetail1").Text:find("available"))
+resize(388)
+controller.changeTheme(false)
+click("Back")
 assert(recordings == 0 and get("Apply").Text == "Create Item shop")
 get("Body").CanvasPosition = roblox.Vector2.new(0, 95)
 click("Preview")
@@ -193,6 +224,21 @@ assert(get("Body").CanvasPosition.Y == 95 and recordings == 0)
 click("Apply")
 local root = env.StarterGui["Item shop"]["Item shop"]
 local price = root["Speed tonic"].Buy.Price
+click("InspectImport")
+click("Tablabels")
+click("LocateCheck1")
+local checked = selected[1]
+assert(checked:IsDescendantOf(root))
+local oldName = checked.Name
+checked.Name = "Moved"
+selected = {}
+click("LocateCheck1")
+assert(#selected == 0 and get("Notice").Text:find("changed"))
+checked.Name = oldName
+click("Recheck")
+click("Back")
+assert(get("State").Text == "Screen created" and recordings == 1)
+print("Dock checks preserve the draft, summary, review choices and undo stack and reject stale result paths")
 root.Caption.Text = "Studio edit"
 click("ReviewRevision")
 assert(get("Apply").Text == "Apply 3 changes" and get("Decision").Text:find("Undecided"))

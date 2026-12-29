@@ -1,106 +1,3 @@
-local function palette(light)
-    local function color(dark, bright)
-        return Color3.fromHex(if light then bright else dark)
-    end
-    return {
-        base = color("17181E", "F5F5F9"),
-        surface = color("1E1F27", "FFFFFF"),
-        field = color("282933", "ECECF3"),
-        border = color("3A3B47", "D5D6E2"),
-        text = color("F5F5FB", "212231"),
-        dim = color("A8ABBD", "5D6073"),
-        accent = color("B7A3FF", "6643CC"),
-        ink = color("1B1234", "FFFFFF"),
-        mint = color("75E8C7", "11745E"),
-        amber = color("F7C376", "94641B"),
-        danger = color("FFA8AC", "AF2938"),
-        tint = color("342F4F", "E8E1FF"),
-    }
-end
-
-local function create(class, parent, name, properties)
-    local instance = Instance.new(class)
-    instance.Name = name
-    for key, value in pairs(properties or {}) do
-        instance[key] = value
-    end
-    instance.Parent = parent
-    return instance
-end
-
-local function corners(parent, px)
-    create("UICorner", parent, "Corners", { CornerRadius = UDim.new(0, px) })
-end
-
-local function padding(parent, x, y)
-    create("UIPadding", parent, "Inset", {
-        PaddingLeft = UDim.new(0, x),
-        PaddingRight = UDim.new(0, x),
-        PaddingTop = UDim.new(0, y),
-        PaddingBottom = UDim.new(0, y),
-    })
-end
-
-local function flow(parent, space, horizontal)
-    create("UIListLayout", parent, "Layout", {
-        Padding = UDim.new(0, space),
-        SortOrder = Enum.SortOrder.LayoutOrder,
-        FillDirection = if horizontal then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical,
-    })
-end
-
-local function short(text, length)
-    local ok, cut = pcall(utf8.offset, text, length + 1)
-    if ok and cut then
-        return text:sub(1, cut - 1) .. "…"
-    end
-    return text
-end
-
-local function readablePath(path)
-    -- Preserve the layer at the end of a deep hierarchy.
-    local clean = path:gsub("%c", " ")
-    local ok, start = pcall(utf8.offset, clean, -140)
-    return if ok and start and start > 1 then "…" .. clean:sub(start) else clean
-end
-
-local function friendly(err)
-    local message = tostring(err):gsub("^.-:%d+:%s*", "")
-    if message:find("attempt to ") or message:find("expected, got") or message:find("Unable to assign") then
-        return "A layout value is invalid. Re-export the screen with FigRo 2."
-    end
-    return short(message, 320)
-end
-
-local function protectSelection()
-    local items = {}
-    local protect = false
-    for _, item in ipairs(Selection:Get()) do
-        if item:IsDescendantOf(StarterGui) and item:GetAttribute("FigRoId") and item:GetAttribute("FigRoBase") then
-            table.insert(items, item)
-            if not item:GetAttribute("FigRoLocked") then
-                protect = true
-            end
-        end
-    end
-    assert(#items > 0, "Select one or more imported objects in StarterGui first.")
-    local recording = ChangeHistoryService:TryBeginRecording("FigRoLock", "FigRo property protection")
-    assert(recording, "Finish the active edit before changing protection.")
-    local ok, reason = pcall(function()
-        for _, item in ipairs(items) do
-            item:SetAttribute("FigRoLocked", protect or nil)
-        end
-    end)
-    ChangeHistoryService:FinishRecording(
-        recording,
-        if ok then Enum.FinishRecordingOperation.Commit else Enum.FinishRecordingOperation.Cancel
-    )
-    if not ok then
-        error(reason)
-    end
-    return (if protect then "Protected " else "Unlocked ") .. #items .. " selected objects."
-end
-
 local function makePanel(host, light, active, services)
     services = services or {}
     local colors = palette(light)
@@ -1168,6 +1065,112 @@ local function makePanel(host, light, active, services)
         progress()
     end
 
+    local inspection, closed
+    local function checkOptions(quick)
+        return {
+            quick = quick,
+            box = services.diagnosticBox,
+            measure = services.measure,
+        }
+    end
+    local function openCheck(from, roots)
+        local check = { from = from, page = 1, filter = "issues", roots = roots, returnScroll = body
+            and body.CanvasPosition }
+        if inspection and inspection.from == from then
+            check.returnScroll = inspection.returnScroll
+        end
+        inspection, page = check, "check"
+        report(nil)
+        if not roots and from == "home" then
+            render()
+            return
+        end
+        local source = from == "review" and pending
+        check.loading = true
+        render()
+        task.defer(function()
+            local function stopped()
+                return closed or inspection ~= check or page ~= "check"
+            end
+            if stopped() then
+                return
+            end
+            local options = checkOptions(false)
+            options.cancelled = stopped
+            options.pause = function(objects)
+                if not stopped() and body then
+                    local label = body:FindFirstChild("Progress", true)
+                    if label then
+                        label.Text = "Checking visible layers · " .. objects
+                    end
+                end
+                task.wait()
+            end
+            local ok, result = pcall(function()
+                if source then
+                    check.name = source.data.root.name
+                    return Diagnostics.incoming(source.plan, source.data, options)
+                end
+                check.roots = Diagnostics.selection(roots)
+                check.name = if #check.roots == 1 then check.roots[1].Name else #check.roots .. " selected objects"
+                return Diagnostics.scan(check.roots, options)
+            end)
+            if stopped() then
+                return
+            end
+            check.loading = nil
+            if ok then
+                check.result = result
+            else
+                report(friendly(result), "amber")
+            end
+            render()
+        end)
+    end
+    local function navigate(section)
+        inspection = nil
+        page = section
+        report(nil)
+        if section == "check" then
+            openCheck("home")
+        else
+            render()
+        end
+    end
+    local function toolUI()
+        local current = inspection
+        return {
+            body = body,
+            foot = foot,
+            colors = colors,
+            compact = compact,
+            button = button,
+            caption = caption,
+            card = card,
+            frame = frame,
+            row = row,
+            pager = pager,
+            half = half,
+            render = render,
+            report = report,
+            notice = notice,
+            navigate = navigate,
+            back = function()
+                if not current then
+                    return navigate("home")
+                end
+                inspection, page = nil, current.from
+                report(nil)
+                render(current.returnScroll)
+            end,
+            checkSelection = function()
+                openCheck("home", Selection:Get())
+            end,
+            recheck = function()
+                openCheck(current.from, current.roots)
+            end,
+        }
+    end
     local function reviewPage()
         local plan = pending.plan
         local name = (plan.target or plan.staged).Name
@@ -1207,6 +1210,18 @@ local function makePanel(host, light, active, services)
                 13,
                 colors.dim
             )
+        end
+        if not pending.search then
+            local warnings = pending.layoutCount
+            local label = if not warnings or warnings == 0
+                then "Check layout and text"
+                elseif compact then "Check layout · " .. warnings
+                else warnings
+                    .. (if warnings == 1 then " layout warning" else " layout warnings")
+                    .. " · Check text"
+            button(box, "ReviewCheck", label, function()
+                openCheck("review")
+            end, "accent")
         end
         details(plan, selected, remembered, accepted)
         if pending.search then
@@ -1272,6 +1287,9 @@ local function makePanel(host, light, active, services)
                 render()
             end
         end)
+        button(box, "InspectImport", "Check imported screen", function()
+            openCheck("done", { applied.target })
+        end, "accent")
         notice(body)
         if applied.sample then
             caption(
@@ -1728,9 +1746,17 @@ local function makePanel(host, light, active, services)
             end, "accent", UDim2.fromOffset(if compact then 62 else 70, 30))
             inspect.Position = UDim2.new(1, if compact then -70 else -84, 0, 12)
         end
+        local navigation = page == "home" or (page == "check" and inspection.from == "home")
+        local top = 55
+        if navigation then
+            local strip =
+                ToolPages.tabs(toolUI(), panel, { { "home", "Import" }, { "check", "Check" } }, page, navigate)
+            strip.Position = UDim2.fromOffset(0, 55)
+            top += 36
+        end
         body = create("ScrollingFrame", panel, "Body", {
-            Position = UDim2.fromOffset(0, 55),
-            Size = UDim2.new(1, 0, 1, -117),
+            Position = UDim2.fromOffset(0, top),
+            Size = UDim2.new(1, 0, 1, -(top + 62)),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             ScrollBarThickness = 4,
@@ -1761,6 +1787,8 @@ local function makePanel(host, light, active, services)
             success()
         elseif page == "guide" then
             guide()
+        elseif page == "check" then
+            ToolPages.check(toolUI(), inspection)
         else
             home()
         end
@@ -1797,6 +1825,8 @@ local function makePanel(host, light, active, services)
     end
     local function showPlan(plan, changed)
         page, pending.plan = "review", plan
+        local ok, layout = pcall(Diagnostics.incoming, plan, pending.data, checkOptions(true))
+        pending.layoutCount = if ok then #layout.layout else nil
         report(nil)
         firstSection(plan)
         if changed then
@@ -1999,6 +2029,7 @@ local function makePanel(host, light, active, services)
             render(true)
         end,
         destroy = function()
+            closed = true
             if stopWatching then
                 stopWatching()
             end

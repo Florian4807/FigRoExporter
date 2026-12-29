@@ -246,11 +246,65 @@ assert(#plan(layout).changes == 0)
 print("Native list layout alignment and spacing passed")
 
 do
+    local title = {
+        type = "TEXT",
+        name = "Title",
+        id = "title",
+        characters = "Chapter",
+        width = 150,
+        height = 20,
+        textScaled = true,
+        children = {},
+    }
+    local data = {
+        documentId = "textfit",
+        root = { name = "Type", type = "FRAME", id = "type", width = 400, height = 300, children = { title } },
+    }
+    commit(plan(data))
+    local live = starter.Type.Type.Title
+    local old = serde.decode("json", live:GetAttribute("FigRoBase"))
+    old.TextFit, old.LineHeight = nil, nil
+    old.TextScaled, old.TextWrapped = "true", "true"
+    live:SetAttribute("FigRoBase", serde.encode("json", old))
+    assert(#plan(data).changes == 0)
+    title.textFit = "ellipsis"
+    title.textScaled = false
+    title.lineHeight = 1.4
+    local update = plan(data)
+    assert(update.edited == 2 and #update.conflicts == 0)
+    local skip = plan(data, { ["layer:title/TextFit"] = true })
+    commit(skip)
+    assert(live.TextScaled and live.TextWrapped and math.abs(live.LineHeight - 1.4) < 0.01)
+    assert(plan(data).edited == 1)
+    commit(plan(data))
+    assert(not live.TextScaled and not live.TextWrapped and live.TextTruncate == roblox.Enum.TextTruncate.AtEnd)
+    assert(#plan(data).changes == 0)
+    live.TextTruncate = roblox.Enum.TextTruncate.None
+    title.textFit = "wrap"
+    local both = plan(data)
+    assert(#both.conflicts == 1 and both.conflicts[1].field == "TextFit")
+    commit(plan(data, nil, { [both.conflicts[1].key] = "figma" }))
+    assert(live.TextWrapped and not live.TextScaled and #plan(data).changes == 0)
+    title.lineHeight = 6
+    assert(not pcall(plan, data))
+    print("Text flow upgrades older screens and groups wrapping, scaling and truncation into one review decision")
+end
+
+do
     local function near(value, expected)
         assert(math.abs(value - expected) < 0.00001, tostring(value) .. " differs from " .. tostring(expected))
     end
     local function rect(id, x, y, w, h, children)
-        return { name = id, id = id, type = "FRAME", width = w, height = h, x = x, y = y, children = children or {} }
+        return {
+            name = id,
+            id = id,
+            type = "FRAME",
+            width = w,
+            height = h,
+            x = x,
+            y = y,
+            children = children or {},
+        }
     end
     local row = rect("Padded", 0, 0, 400, 120, { rect("A", 20, 10, 170, 100), rect("B", 210, 10, 170, 100) })
     row.autoLayout = {

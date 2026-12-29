@@ -400,7 +400,20 @@ local function cornerValue(obj)
     return { corners = { tl, tr, br, bl } }
 end
 
+-- Setting TextWrapped to false can implicitly turn TextScaled off in
+-- Studio. Present the interdependent properties as one reversible choice.
+local function textFit(scaled, wrapped, truncate)
+    local mode = if scaled then "Scale to fit" elseif wrapped then "Wrap lines" else "Single line"
+    if truncate and truncate ~= Enum.TextTruncate.None then
+        return mode .. " · " .. truncate.Name
+    end
+    return mode
+end
+
 local function propertyValue(obj, field)
+    if field == "TextFit" then
+        return textFit(obj.TextScaled, obj.TextWrapped, obj.TextTruncate)
+    end
     return if field == "CornerRadius" then cornerValue(obj) else obj[field]
 end
 
@@ -581,7 +594,8 @@ local function buildUI(
         -- Studio stores integer text sizes, while the offline place builder
         -- retains fractions. Use the same value for both import histories.
         obj.TextSize = math.clamp(math.floor(node.fontSize or 14), 1, 100)
-        obj.TextScaled = node.textScaled == true
+        obj.TextScaled = if node.textFit then node.textFit == "scale" else node.textScaled == true
+        obj.LineHeight = node.lineHeight or 1
 
         -- Set text color from fills
         local textColorFill = node.textColor and node.textColor[1]
@@ -620,8 +634,8 @@ local function buildUI(
         obj.TextYAlignment = yAlign
         obj.FontFace = mapFont(node.fontName)
 
-        -- TextWrapped should be true for proper text display
-        obj.TextWrapped = true
+        obj.TextWrapped = node.textFit ~= "single" and node.textFit ~= "ellipsis"
+        obj.TextTruncate = if node.textFit == "ellipsis" then Enum.TextTruncate.AtEnd else Enum.TextTruncate.None
     elseif node.isImage then
         obj = Instance.new(isButton and "ImageButton" or "ImageLabel")
 
@@ -830,13 +844,13 @@ local textProps = {
     "Text",
     "RichText",
     "TextSize",
-    "TextScaled",
+    "TextFit",
     "TextColor3",
     "TextTransparency",
     "TextXAlignment",
     "TextYAlignment",
     "FontFace",
-    "TextWrapped",
+    "LineHeight",
 }
 local imageProps = { "Image", "ImageTransparency", "ScaleType" }
 local properties = {
@@ -1198,7 +1212,13 @@ end
 -- Earlier builds left these properties at Studio defaults and did not
 -- record them. Treat edits to them as local, without forcing a history sync.
 local function styleDefaults(obj, base)
-    if obj:IsA("UIGradient") then
+    if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+        base.LineHeight = base.LineHeight or canonical(1)
+        if not base.TextFit and base.TextScaled ~= nil then
+            base.TextFit = textFit(base.TextScaled == "true", base.TextWrapped == "true")
+            base.TextScaled, base.TextWrapped = nil, nil
+        end
+    elseif obj:IsA("UIGradient") then
         base.Enabled = base.Enabled or "true"
         base.Offset = base.Offset or "0,0"
         base.Scale = base.Scale or canonical(1)
@@ -1501,7 +1521,11 @@ local function planImport(data, skipped, decisions, bindings, issue)
             end
             local function update(field, requested)
                 local value = propertyValue(design, field)
-                if field == "CornerRadius" and type(value) == "table" then
+                if field == "TextFit" then
+                    change(live, "TextScaled", design.TextScaled)
+                    change(live, "TextWrapped", design.TextWrapped)
+                    change(live, "TextTruncate", design.TextTruncate)
+                elseif field == "CornerRadius" and type(value) == "table" then
                     for i, property in ipairs(cornerFields) do
                         change(live, property, value.corners[i])
                     end

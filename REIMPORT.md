@@ -43,6 +43,17 @@ In Scale, the scroll area uses the visible children's bounds at export, includin
 
 When a parent changes size, padding or scrolling area, review the full screen before updating a single child. If a different layout already controls the parent, Studio stops the update. Restore the original Figma layout or inspect the old Studio layout and move it outside the screen before applying the change. FigRo keeps local layouts intact.
 
+## Check layout and text
+
+During import, Studio counts potential layout problems in a separate copy of the design. Click **Check layout and text** or the warning count to measure text as well. The check uses the original design dimensions, before review choices or local edits. For a selection update, it can only check the included branches.
+
+After applying, choose **Check imported screen**, or select a screen or control in Explorer and choose **Check → Check selection**. **Issues** puts overflow first. **Text** lists measured layers, including ones that fit. **Layout** shows clipped objects, bounds outside a scrolling canvas, small controls and overlapping sibling controls. **Select in Explorer** selects the original object. **Recheck** runs against the same roots. **Check selection** starts with the current selection.
+
+- Choose **Text fit** in Figma to control wrapping, scaling and truncation. Studio reviews the three properties as one change because turning wrapping off can also disable scaling. Explicit line spacing is approximated from the Figma font size.
+- **Scale to fit** can make a long caption difficult to read. The scan checks whether text can fit at 12 px. **Wrap lines**, **Single line** and **End with …** use the design font size within Studio's supported range. Add space, adjust the wording or change the fitting mode in Figma.
+- A cropped decoration, an intentional ellipsis or overlapping controls may be deliberate. The 12 px text and 44 px touch guides are estimates. Use Studio device emulation and Play to verify the result.
+- Each scan covers up to 5,000 visible controls with up to 500 text measurements and 30,000 sibling comparisons. It skips hidden branches and avoids axis-aligned bounds checks on rotated controls. For an unavailable measurement or a partial scan, select a smaller subtree or wait for fonts to load.
+
 ## Matching images
 
 Open the original `.figro.zip` in FigRo for Studio. The importer reads it in memory and leaves the files on disk untouched. Each distinct PNG needs a Roblox image ID. A single match can serve multiple layers. Preview thumbnails come from the Figma export. They cannot confirm whether Roblox will display the asset.

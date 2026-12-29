@@ -127,6 +127,15 @@ local function validateLayout(data)
         }) do
             assert(node[field] == nil or number(node[field]), "Invalid " .. field .. " on " .. node.name)
         end
+        local fit = node.textFit
+        assert(
+            fit == nil or fit == "scale" or fit == "wrap" or fit == "single" or fit == "ellipsis",
+            "Invalid text fit on " .. node.name
+        )
+        assert(
+            node.lineHeight == nil or (number(node.lineHeight) and node.lineHeight >= 0.1 and node.lineHeight <= 3),
+            "Invalid line height on " .. node.name
+        )
         if node.autoLayout ~= nil then
             local flow = node.autoLayout
             local message = "Invalid auto layout on " .. node.name

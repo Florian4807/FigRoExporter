@@ -108,6 +108,38 @@ test('large headings escape literal markup, respect case and never force rich in
   assert.equal(title.name, 'Title');
 });
 
+test('text fit and line spacing are exported by role, switch cleanly and reset without modifying source text', async () => {
+  const h = harness();
+  const label = layer('t', 'Text', 'TEXT');
+  const root = layer('m', 'Menu', 'FRAME', [label]);
+  label.fontSize = 20;
+  label.lineHeight = { unit: 'PIXELS', value: 26 };
+  await h.open(root);
+  const send = (value) => h.message('metadata', { id: 't', field: 'textFit', value });
+  const read = async () =>
+    JSON.parse((await h.message('export', { action: 'file', rootId: 'm' })).json).root.children[0];
+  assert.equal((await read()).lineHeight, 1.3);
+  assert.equal((await read()).textScaled, true);
+  for (const textFit of ['wrap', 'single', 'ellipsis']) {
+    await send(textFit);
+    const child = await read();
+    assert.equal(child.textFit, textFit);
+    assert.equal(child.textScaled, false);
+  }
+  await send('invalid');
+  assert.match(h.last('error').message, /text fit/);
+  assert.equal((await read()).textFit, 'ellipsis');
+  label.lineHeight = { unit: 'PERCENT', value: 140 };
+  assert.equal((await read()).lineHeight, 1.4);
+  label.lineHeight = { unit: 'AUTO' };
+  await h.message('metadata', { id: 't', field: 'reset' });
+  const child = await read();
+  assert.equal(child.textScaled, true);
+  assert.equal(child.lineHeight, undefined);
+  assert.equal(child.textFit, undefined);
+  assert.equal(label.characters, 'Text');
+});
+
 test('paint review counts endpoints and catches masks, unsupported stroke paints, and mixed border widths', async () => {
   const h = harness();
   const stops = Array.from({ length: 20 }, (_, i) => ({

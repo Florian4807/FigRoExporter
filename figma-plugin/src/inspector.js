@@ -142,7 +142,32 @@ export function showInspection(scroll = false) {
     esc(item.output) +
     '" maxlength="100" autocomplete="off" placeholder="Use layer name"></label>' +
     advanced +
-    (item.kind === 'TEXT' && item.role === 'TextLabel'
+    (item.textFit
+      ? '<label>Text fit<select id="textFit">' +
+        [
+          ['scale', 'Scale to fit'],
+          ['wrap', 'Wrap lines'],
+          ['single', 'Single line'],
+          ['ellipsis', 'End with …'],
+        ]
+          .map(
+            ([mode, label]) =>
+              '<option value="' +
+              mode +
+              '" ' +
+              (item.textFit === mode ? 'selected' : '') +
+              '>' +
+              label +
+              '</option>',
+          )
+          .join('') +
+        '</select></label><p>' +
+        (item.textFit === 'scale'
+          ? 'Studio can shrink text to fit.'
+          : 'Keeps the design font size in pixels.') +
+        ' Check text in Studio before applying.</p>'
+      : '') +
+    (item.textFit === 'scale' && item.role === 'TextLabel'
       ? '<label class="check"><input id="heading" type="checkbox" ' +
         (item.heading ? 'checked' : '') +
         '>Fit large headings</label>' +
@@ -173,7 +198,7 @@ export function showInspection(scroll = false) {
       });
     };
   }
-  for (const id of ['name', 'class', 'asset']) {
+  for (const id of ['name', 'class', 'asset', 'textFit']) {
     const field = $('#' + id);
     if (field) {
       field.onchange = () => change(id, field.value);

@@ -1,6 +1,6 @@
 {
   "name": "figro-connect",
-  "version": "2.1.0-rc.26",
+  "version": "2.1.0-rc.27",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22" },

@@ -5,7 +5,7 @@ Check Settings in the Figma plugin for the exact FigRo Connect address. The loca
 ## Working in Figma
 
 - Previewing, inspecting, assigning classes, creating samples and preparing offline ZIPs run within the Figma plugin. There is no external ZIP library download or automatic sign-in request.
-- On export, FigRo stores a non-secret document identifier in Figma plugin data. Class, Studio name, image overrides and the Fit large headings setting are stored on their layers. These values travel with the design according to Figma's own save and sharing behavior.
+- On export, FigRo stores a non-secret document identifier in Figma plugin data. Class, Studio name, image overrides, text fit and the Fit large headings setting are stored on their layers. These values travel with the design according to Figma's own save and sharing behavior.
 - Copy and file exports that have no new uploads need no service. They include layer names, text, geometry, styles, source IDs, settings and image references. ZIP packages can contain PNG images and small thumbnails in the ZIP metadata. Consider these files and your clipboard private design material.
 - **Save review** creates an offline HTML file with a PNG of the selected Figma frame, dimensions, control positions, counts and device estimates. Visible artwork and text can include content skipped on import. Control numbers are used by default. You can choose to include the Studio names of the screen, visible controls and their parent layers. Check the file before sharing it. FigRo does not send it to a service.
 - **Check Connect** sends an empty health request to the configured service. It does not send your keys, owner IDs or artwork. **Copy for support** copies the status and version details shown in that dialog.
@@ -28,6 +28,8 @@ The service queues one layout until pickup or expiry, up to five minutes. It rem
 - Hosting providers, application gateways and browsers may retain metadata or callback URLs. Operators must configure log redaction and retention for their deployment. This document describes the supplied application code. It does not guarantee deletion from third-party infrastructure.
 
 ## Studio and removal
+
+Layout checks read the selected UI or an incoming design copy. Text measurements use Roblox's text service, which can load font resources. Results stay in the dock. FigRo does not send these checks to Connect or change your layout.
 
 Windows setup checks the local Studio Plugins folder for other FigRo copies. It reads the installed importer and the packaged file. Installing or restoring saves a local backup of the previous importer, including any edits to that file. **REMOVE** moves the matching plugin into backups. Setup uses no network connection. You can delete unneeded backups from `%LOCALAPPDATA%\FigRo\Studio backups` after verifying your installation.
 

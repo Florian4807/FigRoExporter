@@ -146,6 +146,8 @@ FigRo creates native frames, text, buttons, text boxes, images, scrolling frames
 
 For a large **TextLabel**, switch on **Fit large headings** to let the heading scale further. It enables RichText and escapes literal markup on export. If a script replaces that text later, it should escape special characters such as `&`, `<` and `>`. The setting is optional and does not enable rich text for a text input.
 
+Use **Text fit** on a Figma text layer to choose automatic scaling, wrapped lines, a single line or a trailing ellipsis. During import, Studio flags potential clipping and overlapping controls. Choose **Check layout and text** to compare available space with measured text sizes. After importing, use **Check → Check selection** on a Studio screen or control to locate problems in Explorer. [Read the layout check guide](REIMPORT.md#check-layout-and-text).
+
 Linear gradients can include transparent stops and a shifted or angled color transition. FigRo simplifies gradients with more than 20 stops including endpoints. Review warnings about masks, stacked paints, effects and uneven border widths. To preserve a complex visual as a single image, choose **ImageLabel** and check the result in Studio Preview.
 
 Use **Scale** to resize a screen together with its padding, list gaps, grid cells and scrolling area. Choose **Pixels** for fixed dimensions. The root is centered and preserves its aspect ratio. FigRo keeps floating controls, uneven cells and custom grid placements at their design positions when a native list or uniform grid would move them. [See how sizing works on reimport](REIMPORT.md#responsive-layouts).

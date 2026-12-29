@@ -12,6 +12,8 @@ export const classes = [
 ] as const;
 export type GuiClass = (typeof classes)[number];
 export type Display = 'Auto' | GuiClass;
+const fits = ['scale', 'wrap', 'single', 'ellipsis'] as const;
+export type TextFit = (typeof fits)[number];
 export type Layer = {
   id: string;
   name: string;
@@ -21,6 +23,7 @@ export type Layer = {
   automatic: GuiClass;
   role: GuiClass;
   heading: boolean;
+  textFit?: TextFit;
   image: boolean;
   x: number;
   y: number;
@@ -44,7 +47,8 @@ export function validRoot(node?: SceneNode): node is SceneNode {
 const TYPE = 'figroTypeV2',
   NAME = 'figroStudioName',
   ASSET = 'figroAssetId',
-  HEADING = 'figroLargeHeading';
+  HEADING = 'figroLargeHeading',
+  TEXT_FIT = 'figroTextFit';
 const read = (node: SceneNode, key: string) => node.getPluginData?.(key) || '';
 // Manually linked references are separate from numeric upload receipts.
 function imageReference(value: string) {
@@ -65,12 +69,17 @@ export function applyMetadata(node: SceneNode, field: string, value: string) {
     const id = imageReference(value);
     if (value.trim() && !id) throw new Error('Enter a Roblox image ID such as 1234 or 1234&version=3.');
     node.setPluginData(ASSET, id);
+  } else if (field === 'textFit') {
+    if (!describeLayer(node).textFit || !fits.includes(value as TextFit))
+      throw new Error('Choose a text fit mode for a text control.');
+    node.setPluginData(TEXT_FIT, value === 'scale' ? '' : value);
   } else if (field === 'heading') {
-    if (node.type !== 'TEXT' || describeLayer(node).role !== 'TextLabel')
+    const info = describeLayer(node);
+    if (node.type !== 'TEXT' || info.role !== 'TextLabel' || info.textFit !== 'scale')
       throw new Error('Use a text label for large headings.');
     node.setPluginData(HEADING, value === '1' ? '1' : '');
   } else if (field === 'reset') {
-    for (const key of [TYPE, NAME, ASSET, HEADING]) node.setPluginData(key, '');
+    for (const key of [TYPE, NAME, ASSET, HEADING, TEXT_FIT]) node.setPluginData(key, '');
   } else throw new Error('Unknown layer preference.');
 }
 
@@ -229,7 +238,12 @@ export function describeLayer(node: SceneNode) {
   // The Auto option must predict what clearing an override will actually export.
   const automatic = guess(node, tags);
   const role = chosen === 'Auto' ? automatic : chosen;
-  const heading = node.type === 'TEXT' && role === 'TextLabel' && read(node, HEADING) === '1';
+  const preference = node.type === 'TEXT' ? read(node, TEXT_FIT) : '';
+  const textFit =
+    node.type === 'TEXT' && ['TextLabel', 'TextButton', 'TextBox'].includes(role)
+      ? fits.find((mode) => mode === preference) || 'scale'
+      : undefined;
+  const heading = textFit === 'scale' && role === 'TextLabel' && read(node, HEADING) === '1';
   const image = role === 'ImageLabel' || role === 'ImageButton';
   const asset = image ? imageReference(read(node, ASSET)) : '';
   let warning = '';
@@ -243,7 +257,18 @@ export function describeLayer(node: SceneNode) {
     if (!warning && node.type === 'TEXT' && node.fontName === figma.mixed)
       warning = 'Mixed fonts use a fallback font in Studio.';
   }
-  return { chosen, automatic, role, heading, image, asset, warning, output: read(node, NAME) || clean, tags };
+  return {
+    chosen,
+    automatic,
+    role,
+    heading,
+    textFit,
+    image,
+    asset,
+    warning,
+    output: read(node, NAME) || clean,
+    tags,
+  };
 }
 
 // Inspect and serialize through the same classifier. A child of an image or

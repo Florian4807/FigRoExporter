@@ -634,6 +634,13 @@ try {
   await page.locator('.inspect').first().click();
   await visible('#heading');
   assert(await page.locator('#heading').isChecked());
+  await page.selectOption('#textFit', 'ellipsis');
+  await page.waitForSelector('#heading', { state: 'detached' });
+  await page.waitForSelector('#textFit option[value=ellipsis][selected]', { state: 'attached' });
+  await page.locator('#textFit').scrollIntoViewIfNeeded();
+  await screenshot('figma-type');
+  await page.selectOption('#textFit', 'scale');
+  await page.waitForSelector('#heading[checked]');
   await click('#heading');
   await page.waitForSelector('#heading:not([checked])');
   await click('#heading');
