@@ -80,6 +80,9 @@ env.Selection = {
     Get = function()
         return selected
     end,
+    Set = function(_, items)
+        selected = table.clone(items)
+    end,
 }
 env.StudioService = {
     PromptImportFileAsync = function(_, types)
@@ -256,6 +259,96 @@ file("large.zip", "", 70 * 1024 * 1024)
 assert(not chosen.read and get("Notice").Text:find("64 MB"))
 file("damaged.zip", "PK")
 assert(chosen.read and get("Notice").Text:find("original FigRo ZIP"))
+do
+    -- A Figma Studio-name override and a local rename may both differ from
+    -- the old name. The recovery action must follow identity, never a string.
+    local design = serde.decode("json", env.SAMPLE_LAYOUTS)["Item shop"]
+    local function child(node, name)
+        for _, layer in node.children do
+            if layer.name == name then
+                return layer
+            end
+        end
+        error("Missing sample layer " .. name)
+    end
+    local tonic = child(design.root, "Speed tonic")
+    local buy = child(tonic, "Buy")
+    local live = root["Speed tonic"].Buy
+    local attached = roblox.Instance.new("LocalScript")
+    attached.Parent = live
+    live.Name = "SelectTonic"
+    buy.name, buy.robloxClass = "Checkout #2", "TextBox"
+    local function open()
+        file("shop.figro.json", serde.encode("json", design))
+        assert(recordings == 4 and attached.Parent == live and live.Price == price)
+    end
+    open()
+    assert(get("BlockReason").Text == "Class mismatch" and not host:FindFirstChild("Apply", true))
+    assert(get("StudioObject"):FindFirstChild("Label").Text:find("TextButton"))
+    assert(get("StudioObject"):FindFirstChild("Path").Text == "Item shop / Speed tonic / SelectTonic")
+    assert(get("FigmaObject"):FindFirstChild("Label").Text:find("TextBox"))
+    assert(get("FigmaObject"):FindFirstChild("Path").Text == "Item shop / Speed tonic / Checkout #2")
+    assert(get("Remedy").Text:find("Class to TextButton"))
+    assert(#selected == 0)
+    resize(176)
+    controller.changeTheme(false)
+    click("Locate")
+    assert(#selected == 1 and selected[1] == live and recordings == 4)
+    selected = {}
+    live.Parent = nil
+    click("Locate")
+    assert(#selected == 0 and get("Notice").Text:find("selection changed"))
+    live.Parent = root["Speed tonic"]
+    resize(388)
+    pasteField().Text = serde.encode("json", design)
+    pasteField().events.Text.fire()
+    click("ReviewPaste")
+    assert(get("BlockReason").Text == "Class mismatch")
+    click("ClearPaste")
+    pasteField().events.Text.fire()
+    assert(get("Notice").Visible == false)
+    buy.robloxClass = "TextButton"
+    open()
+    assert(get("Apply").Text == "Done" and not host:FindFirstChild("Locate", true))
+    -- A move during review must also stop the confirmation step.
+    live.Parent = root
+    click("Apply")
+    assert(recordings == 4 and get("BlockReason").Text == "Layer moved")
+    click("Locate")
+    assert(selected[1] == live)
+    live.Parent = root["Speed tonic"]
+    click("Back")
+    local duplicate = live:Clone()
+    duplicate.Parent = live.Parent
+    open()
+    assert(get("BlockReason").Text == "Duplicate layer link")
+    click("Locate")
+    assert(#selected == 2 and table.find(selected, live) and table.find(selected, duplicate))
+    duplicate:Destroy()
+    local copy = env.StarterGui["Item shop"]:Clone()
+    copy.Parent = env.StarterGui
+    open()
+    assert(get("BlockReason").Text == "Duplicate screen link")
+    click("Locate")
+    assert(#selected == 2 and table.find(selected, copy) and table.find(selected, root.Parent))
+    copy:Destroy()
+    local originalId = design.documentId
+    design.documentId = "another-design"
+    open()
+    assert(get("BlockReason").Text == "Screen name in use")
+    click("Locate")
+    assert(#selected == 1 and selected[1] == root.Parent)
+    design.documentId = originalId
+    buy.id, buy.name = "replacement", live.Name
+    open()
+    assert(get("BlockReason").Text == "Layer name in use")
+    click("Locate")
+    assert(#selected == 1 and selected[1] == live)
+    selected = {}
+    live.Name = "Buy"
+    attached:Destroy()
+    print("Studio recovery located class, parent, duplicate and name conflicts without writes")
+end
 local layout = {
     documentId = "art-test",
     root = { id = "a", name = "Icons", type = "FRAME", width = 320, height = 240, children = {} },

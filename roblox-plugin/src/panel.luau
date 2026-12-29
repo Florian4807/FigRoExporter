@@ -57,6 +57,13 @@ local function short(text, length)
     return text
 end
 
+local function readablePath(path)
+    -- Preserve the layer at the end of a deep hierarchy.
+    local clean = path:gsub("%c", " ")
+    local ok, start = pcall(utf8.offset, clean, -140)
+    return if ok and start and start > 1 then "…" .. clean:sub(start) else clean
+end
+
 local function friendly(err)
     local message = tostring(err):gsub("^.-:%d+:%s*", "")
     if message:find("attempt to ") or message:find("expected, got") or message:find("Unable to assign") then
@@ -106,7 +113,7 @@ local function makePanel(host, light, active)
     end
     local mode, compact
     local page, draft, pairMode, pairText, busy = "home", "", "idle", "", false
-    local pending, queued, applied, statusText, statusTone, pasteError, preview
+    local pending, queued, applied, statusText, statusTone, pasteError, preview, issue
     local expanded, detailPage = "updates", 1
     local advanced, order = false, 0
     local panel, body, foot, paste, reviewButton, receiver
@@ -200,12 +207,52 @@ local function makePanel(host, light, active)
         return line
     end
     local half = UDim2.new(0.5, -4, 0, 36)
-    local function report(text, tone, from)
+    local function report(text, tone, from, diagnosis)
         statusText, statusTone = text, tone
+        issue = if diagnosis and diagnosis.title then diagnosis else nil
         pasteError = from == "Clipboard"
     end
     local function notice(parent)
-        if statusText then
+        if issue then
+            local problem = issue
+            local box = card(parent, "Notice", true)
+            caption(box, "BlockReason", problem.title, 17, colors.danger, true)
+            caption(box, "Unchanged", "Import stopped. Nothing changed.", 13, colors.dim)
+            local function location(name, label, class, path)
+                local group = frame(box, name)
+                flow(group, 2)
+                caption(group, "Label", label .. "  ·  " .. class, 13, colors.dim, true)
+                caption(group, "Path", readablePath(path), 14)
+            end
+            location("StudioObject", problem.label or "Studio", problem.class, problem.studio)
+            if problem.other then
+                location("DuplicateObject", "Also in Studio", problem.targets[2].ClassName, problem.other)
+            elseif problem.incoming then
+                location("FigmaObject", "Figma export", problem.requested, problem.incoming)
+            end
+            caption(box, "Remedy", problem.remedy, 14)
+            button(box, "Locate", "Select in Explorer", function()
+                if problem ~= issue then
+                    return
+                end
+                -- A place can be edited while the message is open. Never
+                -- substitute another object with the same name or layer ID.
+                local ok = pcall(function()
+                    for _, target in ipairs(problem.targets) do
+                        assert(target:IsDescendantOf(StarterGui))
+                    end
+                    Selection:Set(problem.targets)
+                end)
+                if not ok then
+                    report(
+                        "The linked selection changed. Review the layout again.",
+                        "amber",
+                        if pasteError then "Clipboard" else nil
+                    )
+                    render()
+                end
+            end, "accent")
+        elseif statusText then
             caption(parent, "Notice", statusText, 14, colors[statusTone or "dim"])
         end
     end
@@ -1346,9 +1393,10 @@ local function makePanel(host, light, active)
         render()
     end
     reviewArtwork = function(bindings)
-        local ok, plan = pcall(planImport, pending.data, nil, nil, bindings)
+        local diagnosis = {}
+        local ok, plan = pcall(planImport, pending.data, nil, nil, bindings, diagnosis)
         if not ok then
-            report(friendly(plan), "danger")
+            report(friendly(plan), "danger", nil, diagnosis)
             render()
             return
         end
@@ -1366,6 +1414,7 @@ local function makePanel(host, light, active)
             return
         end
         busy = true
+        local diagnosis = {}
         local ok, result = pcall(function()
             local data = input
             if type(input) == "string" then
@@ -1388,7 +1437,7 @@ local function makePanel(host, light, active)
                 art = art,
                 update = update,
                 bindings = bindings,
-                plan = if missing then nil else planImport(data, nil, nil, bindings),
+                plan = if missing then nil else planImport(data, nil, nil, bindings, diagnosis),
                 from = from,
                 skipped = {},
                 decisions = {},
@@ -1400,7 +1449,7 @@ local function makePanel(host, light, active)
             if update then
                 update("rejected")
             end
-            report(friendly(result), "danger", from)
+            report(friendly(result), "danger", from, diagnosis)
             render()
             return
         end
@@ -1437,13 +1486,14 @@ local function makePanel(host, light, active)
             return
         end
         busy = true
+        local diagnosis = {}
         local ok, result = pcall(function()
-            local fresh = planImport(pending.data, pending.skipped, pending.decisions, pending.bindings)
+            local fresh = planImport(pending.data, pending.skipped, pending.decisions, pending.bindings, diagnosis)
             if not sameReview(pending.plan, fresh) then
                 local hadChoices = next(pending.decisions) ~= nil
                 table.clear(pending.decisions)
                 pending.plan = if hadChoices
-                    then planImport(pending.data, pending.skipped, nil, pending.bindings)
+                    then planImport(pending.data, pending.skipped, nil, pending.bindings, diagnosis)
                     else fresh
                 firstSection(pending.plan)
                 pending.refreshed = true
@@ -1494,7 +1544,7 @@ local function makePanel(host, light, active)
         end)
         busy = false
         if not ok then
-            report(friendly(result), "danger")
+            report(friendly(result), "danger", nil, diagnosis)
         end
         render()
     end

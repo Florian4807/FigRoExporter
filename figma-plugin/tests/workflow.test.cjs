@@ -17,6 +17,9 @@ test('preselected frame renders immediately, child focus and class/name changes 
     await h.message('metadata', { id: 'b', field, value });
   assert.equal(buy.name, 'Buy #2');
   assert.equal(h.page.selection[0], buy);
+  const before = h.last('screen').hierarchy.children[0];
+  assert.equal(before.automatic, 'TextLabel');
+  assert.equal(before.role, 'TextButton');
   const exported = await h.message('export', { action: 'zip', rootId: 'a' });
   const result = JSON.parse(exported.json);
   assert.equal(result.root.name, 'Shop');
@@ -24,7 +27,10 @@ test('preselected frame renders immediately, child focus and class/name changes 
   assert.equal(result.root.children[0].robloxClass, 'TextButton');
   await h.message('metadata', { id: 'b', field: 'reset' });
   assert.equal(buy.name, 'Buy #2');
-  assert.equal(h.last('screen').hierarchy.children[0].output, 'Buy #2');
+  const reset = h.last('screen').hierarchy.children[0];
+  assert.equal(reset.output, 'Buy #2');
+  assert.equal(reset.role, before.automatic);
+  assert.equal(reset.id, before.id);
   const second = layer('c', 'Other');
   h.select(second);
   assert.equal(h.last('selection').candidate.id, 'c');

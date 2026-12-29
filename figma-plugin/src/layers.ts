@@ -18,6 +18,7 @@ export type Layer = {
   output: string;
   kind: string;
   chosen: Display;
+  automatic: GuiClass;
   role: GuiClass;
   image: boolean;
   x: number;
@@ -117,7 +118,9 @@ export function describeLayer(node: SceneNode) {
   const stored = read(node, TYPE);
   const chosen: Display = classes.includes(stored as GuiClass) ? (stored as GuiClass) : 'Auto';
   const { tags, clean } = legacy(node.name);
-  const role = chosen === 'Auto' ? guess(node, tags) : chosen;
+  // The Auto option must predict what clearing an override will actually export.
+  const automatic = guess(node, tags);
+  const role = chosen === 'Auto' ? automatic : chosen;
   const image = role === 'ImageLabel' || role === 'ImageButton';
   const asset = image && /^[1-9]\d{0,19}$/.test(read(node, ASSET)) ? read(node, ASSET) : '';
   let warning = '';
@@ -134,7 +137,7 @@ export function describeLayer(node: SceneNode) {
     warning = 'Some effects or fills are omitted. Choose ImageLabel for a flattened copy.';
   } else if (!image && node.type === 'TEXT' && node.fontName === figma.mixed)
     warning = 'Mixed fonts use a fallback font in Studio.';
-  return { chosen, role, image, asset, warning, output: read(node, NAME) || clean, tags };
+  return { chosen, automatic, role, image, asset, warning, output: read(node, NAME) || clean, tags };
 }
 
 // Inspect and serialize through the same classifier. A child of an image or

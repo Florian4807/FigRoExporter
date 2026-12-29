@@ -67,6 +67,12 @@ Select imported objects in Explorer, then use **More import tools → Protect or
 
 ### Resolving a conflicting revision
 
+If an update stops, **Select in Explorer** finds the affected Studio object or both copies of a duplicated link. Check the Studio and Figma export paths. A path in the export uses the layer's Studio name. You can search for either name in the Figma plugin. Selecting an object leaves your place unchanged.
+
+For a class mismatch, set **Class** on the original Figma layer to the Studio class in the message. For example, a **TextBox** cannot update a linked **TextButton**. **Auto** previews the detected class before you choose it. Export the same frame again. When you want a new type of control, add a separate layer with a distinct Studio name and connect your scripts deliberately.
+
+For a moved layer, undo the move so the linked parents match in both apps. When two Studio objects share a link, move the extra copy outside the imported screen. For duplicate screens, move the extra copies outside StarterGui.
+
 If you delete and redraw **Buy** in Figma, the replacement gets a new ID. FigRo stops before adding a second **Buy** beside the original. To keep its scripts connected, restore the original Figma layer and edit it in place. If you want both buttons, assign the new layer a different Studio name in Figma and export again.
 
 If a layer was deleted in Studio and moved in Figma, return it to its original Figma parent to keep the Studio deletion. To intentionally create a separate control elsewhere, duplicate the layer in Figma and remove the moved original. The copy gets a new ID.

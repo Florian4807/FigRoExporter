@@ -834,9 +834,38 @@ local function stage(data, bindings, previewRows)
     return screen, imageKeys
 end
 
+local function objectPath(obj)
+    local path = obj.Name
+    local cursor = obj.Parent
+    while cursor and not cursor:IsA("ScreenGui") and cursor ~= StarterGui do
+        path = cursor.Name .. " / " .. path
+        cursor = cursor.Parent
+    end
+    return path
+end
+
+-- Only the dock requests recovery details. Keep references to Studio objects
+-- locally. Neither a staged instance nor a name from the file is selectable.
+local function blockImport(issue, message, title, live, design, remedy, duplicate, label)
+    if issue then
+        issue.title = title
+        issue.remedy = remedy
+        issue.label = label
+        issue.studio = objectPath(live)
+        issue.class = live.ClassName
+        issue.incoming = design and objectPath(design)
+        issue.requested = design and design.ClassName
+        issue.targets = { live, duplicate }
+        if duplicate then
+            issue.other = objectPath(duplicate)
+        end
+    end
+    error(message)
+end
+
 -- A generated modifier is identified by its owning layer and role. Studio-only
 -- children have no ID, so they never become part of an update by accident.
-local function indexTree(screen, incoming, imageKeys)
+local function indexTree(screen, incoming, imageKeys, issue)
     local byId, ordered, observed = {}, {}, {}
     local function visit(obj, parentId)
         local id = obj:GetAttribute("FigRoId")
@@ -845,7 +874,21 @@ local function indexTree(screen, incoming, imageKeys)
             obj:SetAttribute("FigRoId", id)
         end
         if id then
-            assert(not byId[id], "Duplicate FigRo layer ID at " .. obj.Name .. ". Resolve the duplicate first.")
+            if byId[id] then
+                local message = "Duplicate FigRo layer ID at " .. obj.Name .. ". Resolve the duplicate first."
+                if incoming then
+                    error(message)
+                end
+                blockImport(
+                    issue,
+                    message,
+                    "Duplicate layer link",
+                    byId[id],
+                    nil,
+                    "Two Studio objects share one link. Keep the original in this screen and move the copy outside it. Try the import again.",
+                    obj
+                )
+            end
             byId[id] = obj
             table.insert(ordered, obj)
             -- Retain the values seen at review time. Reading a live Instance
@@ -881,37 +924,40 @@ local function indexTree(screen, incoming, imageKeys)
     return byId, ordered, observed
 end
 
-local function findScreen(incoming)
+local function findScreen(incoming, issue)
     local source = incoming:GetAttribute("FigRoSource")
     local match, collision
     for _, child in ipairs(StarterGui:GetChildren()) do
         if child:IsA("ScreenGui") then
             if child:GetAttribute("FigRoSource") == source then
-                assert(
-                    not match,
-                    "Multiple screens are linked to this frame. Move extra copies outside StarterGui."
-                )
+                if match then
+                    blockImport(
+                        issue,
+                        "Multiple screens are linked to this frame. Move extra copies outside StarterGui.",
+                        "Duplicate screen link",
+                        match,
+                        nil,
+                        "Keep one linked screen in StarterGui and move extra copies outside it. Try the import again.",
+                        child
+                    )
+                end
                 match = child
             elseif child.Name == incoming.Name then
-                collision = true
+                collision = child
             end
         end
     end
-    assert(
-        match or not collision,
-        "A different or older screen already has this name. Rename or archive it first. FigRo will not overwrite it."
-    )
-    return match
-end
-
-local function objectPath(obj)
-    local path = obj.Name
-    local cursor = obj.Parent
-    while cursor and not cursor:IsA("ScreenGui") and cursor ~= StarterGui do
-        path = cursor.Name .. " / " .. path
-        cursor = cursor.Parent
+    if not match and collision then
+        blockImport(
+            issue,
+            "A different or older screen already has this name. Rename or archive it first. FigRo will not overwrite it.",
+            "Screen name in use",
+            collision,
+            incoming,
+            "This screen has a different or missing link. To add a separate screen, give the root a different Studio name in FigRo and export again."
+        )
     end
-    return path
+    return match
 end
 
 -- Read the last imported hierarchy before adding any incoming child IDs.
@@ -940,9 +986,9 @@ local function reservedNames(parent, incoming)
         local id = sibling:GetAttribute("FigRoId")
         local design = incoming[id]
         if not id then
-            names[sibling.Name] = "Local child already named "
+            names[sibling.Name] = { object = sibling, reason = "Local child already named " }
         elseif not design or design.Name ~= sibling.Name then
-            names[sibling.Name] = "Kept Studio object already named "
+            names[sibling.Name] = { object = sibling, reason = "Kept Studio object already named " }
         end
     end
     return names
@@ -956,10 +1002,10 @@ end
 
 -- Decisions are supplied only by the Studio review, never by the layout.
 -- Leaving a conflict undecided keeps both the local value and its old baseline.
-local function planImport(data, skipped, decisions, bindings)
+local function planImport(data, skipped, decisions, bindings, issue)
     local staged, imageKeys = stage(data, bindings)
     local incoming, ordered, source = indexTree(staged, true, imageKeys)
-    local target = findScreen(staged)
+    local target = findScreen(staged, issue)
     local plan = {
         staged = staged,
         target = target,
@@ -993,7 +1039,7 @@ local function planImport(data, skipped, decisions, bindings)
         return plan
     end
 
-    local existing, previous, studio = indexTree(target, false)
+    local existing, previous, studio = indexTree(target, false, nil, issue)
     plan.studio = studio
     assert(existing.screen == target, "Damaged screen metadata. Restore the original FigRo screen.")
     local history, removedFrom = readHistory(previous, existing)
@@ -1003,9 +1049,16 @@ local function planImport(data, skipped, decisions, bindings)
         local live = existing[id]
         local parent = design ~= staged and existing[design.Parent:GetAttribute("FigRoId")] or nil
         if removedFrom[id] and removedFrom[id] ~= parent then
-            error(
+            blockImport(
+                issue,
                 design.Name
-                    .. " was removed in Studio and moved in Figma. Return it to its original parent in Figma to keep the deletion."
+                    .. " was removed in Studio and moved in Figma. Return it to its original parent in Figma to keep the deletion.",
+                "Deleted layer moved",
+                removedFrom[id],
+                design,
+                "This layer was deleted in Studio. Return it to its original parent in Figma and export again to keep the deletion.",
+                nil,
+                "Original parent"
             )
         end
         if not live and (omitted[design.Parent] or removedFrom[id]) then
@@ -1014,14 +1067,35 @@ local function planImport(data, skipped, decisions, bindings)
             continue
         end
         if live then
-            assert(
-                live.ClassName == design.ClassName,
-                live.Name .. " changed type. Review it in Studio before updating."
-            )
-            assert(
-                live == target or live.Parent == parent,
-                live.Name .. " moved. Restore its parent or review the hierarchy first."
-            )
+            if live.ClassName ~= design.ClassName then
+                local remedy = "In Figma, select the original layer, set Class to "
+                    .. live.ClassName
+                    .. " in FigRo and export again."
+                blockImport(
+                    issue,
+                    live.Name
+                        .. " changed type from "
+                        .. live.ClassName
+                        .. " to "
+                        .. design.ClassName
+                        .. ". "
+                        .. remedy,
+                    "Class mismatch",
+                    live,
+                    design,
+                    remedy
+                )
+            end
+            if live ~= target and live.Parent ~= parent then
+                blockImport(
+                    issue,
+                    live.Name .. " moved. Restore its parent or review the hierarchy first.",
+                    "Layer moved",
+                    live,
+                    design,
+                    "The linked parents differ. Undo the move in Studio or Figma so both layers share the same parent, then try again."
+                )
+            end
             local base = history[live]
             local current, nextValues = studio[id].fields, source[id].fields
             local dirty = upgradeBaseline(base, live, design, current, nextValues)
@@ -1143,14 +1217,19 @@ local function planImport(data, skipped, decisions, bindings)
             if parent then
                 -- Descendants of a new subtree travel with their new parent.
                 reserved[parent] = reserved[parent] or reservedNames(parent, incoming)
-                local reason = reserved[parent][design.Name]
-                if reason then
-                    error(
-                        reason
+                local reservedName = reserved[parent][design.Name]
+                if reservedName then
+                    blockImport(
+                        issue,
+                        reservedName.reason
                             .. design.Name
                             .. " under "
                             .. objectPath(parent)
-                            .. ". Give the new layer a different Studio name in Figma or rename the existing object."
+                            .. ". Give the new layer a different Studio name in Figma or rename the existing object.",
+                        "Layer name in use",
+                        reservedName.object,
+                        design,
+                        "This incoming layer has a new link. Restore the original Figma layer to update it, or give the new layer a different Studio name and export again."
                     )
                 end
                 change(design, "Parent", parent)

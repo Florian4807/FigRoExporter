@@ -23,6 +23,15 @@ end
 for _, name in ipairs({ "Item shop", "Daily quests" }) do
     local place = roblox.Instance.new("DataModel")
     env.StarterGui = place:GetService("StarterGui")
+    -- A place with no Lighting service inherits Compatibility on its first
+    -- Studio save and triggers a migration dialog when reopened. Only set
+    -- these serialized defaults on the two new example files.
+    local lighting = place:GetService("Lighting")
+    lighting.Technology = roblox.Enum.Technology.Voxel
+    lighting.LightingStyle = roblox.Enum.LightingStyle.Soft
+    lighting.PrioritizeLightingQuality = false
+    lighting.GlobalShadows = false
+    lighting.Brightness = 1
     local compile = luau.load(
         "local positionMode\n" .. source:sub(first, stop - 1) .. "\nreturn planImport,commitChanges",
         { environment = env, injectGlobals = true }
@@ -32,6 +41,10 @@ for _, name in ipairs({ "Item shop", "Daily quests" }) do
     commit(plan(data))
     local bytes = roblox.serializePlace(place)
     local restored = roblox.deserializePlace(bytes)
+    local savedLight = assert(restored:FindFirstChildOfClass("Lighting"))
+    assert(savedLight.Technology == roblox.Enum.Technology.Voxel)
+    assert(savedLight.LightingStyle == roblox.Enum.LightingStyle.Soft and not savedLight.PrioritizeLightingQuality)
+    assert(savedLight.Brightness == 1 and not savedLight.GlobalShadows)
     local screen = restored:GetService("StarterGui"):FindFirstChild(name)
     assert(screen and screen:IsA("ScreenGui") and screen:GetAttribute("FigRoSource"))
     assert(#screen:GetDescendants() > 20)

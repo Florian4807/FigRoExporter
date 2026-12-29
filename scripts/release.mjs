@@ -46,7 +46,15 @@ for (const name of ['Item shop', 'Daily quests'])
 userFiles['Examples/Quest badges.figro.zip'] = await readFile('samples/layouts/Quest badges.figro.zip');
 for (const name of ['shop', 'quests', 'shop-touch', 'updated', 'selected'])
   userFiles['Examples/' + name + '.jpg'] = await readFile('docs/images/studio-' + name + '.jpg');
-for (const name of ['figma-panel', 'studio-review', 'studio-conflict', 'studio-images', 'studio-preview'])
+for (const name of [
+  'figma-panel',
+  'studio-review',
+  'studio-conflict',
+  'studio-images',
+  'studio-preview',
+  'studio-class',
+  'studio-kept',
+])
   userFiles['Examples/' + name + '.png'] = await readFile('docs/images/' + name + '.png');
 userFiles['START HERE.html'] = (await read('docs/start.html'))
   .replaceAll('{{version}}', config.version)

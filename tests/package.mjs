@@ -177,9 +177,20 @@ try {
       await page.locator('label[for="' + id + '"]').click();
       assert(await page.locator('#' + id).isChecked());
       assert(await page.locator('figure.' + id + ' img').isVisible());
-      assert.equal(await page.locator('.compare figure:visible').count(), 1);
+      assert.equal(await page.locator('#try .compare figure:visible').count(), 1);
       assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth), 'Overflow at ' + width);
     }
+    await page.locator('#recovery summary').click();
+    assert.match(await page.locator('#recovery').innerText(), /Select in Explorer[\s\S]*TextButton/);
+    for (const id of ['blocked', 'corrected', 'blocked']) {
+      await page.locator('label[for="' + id + '"]').click();
+      assert(await page.locator('#recovery .' + id + ' img').isVisible());
+      assert.equal(await page.locator('#recovery figure:visible').count(), 1);
+      assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+    }
+    if (width === 1250 || width === 375)
+      await page.locator('#recovery').screenshot({ path: 'test-results/guide-recovery-' + width + '.png' });
+    await page.locator('#recovery summary').click();
     if (width === 1250 || width === 375) {
       await page.locator('#try').screenshot({ path: 'test-results/guide-preview-' + width + '.png' });
       if (windows)

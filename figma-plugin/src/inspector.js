@@ -71,7 +71,7 @@ export function showInspection(scroll = false) {
         '" ' +
         (n === item.chosen ? 'selected' : '') +
         '>' +
-        (n === 'Auto' ? 'Auto · ' + item.role : n) +
+        (n === 'Auto' ? 'Auto · ' + item.automatic : n) +
         '</option>',
     )
     .join('');

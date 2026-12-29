@@ -243,7 +243,9 @@
         display: none;
       }
       #figma:checked ~ .figma,
-      #studio:checked ~ .studio {
+      #studio:checked ~ .studio,
+      #blocked:checked ~ .blocked,
+      #corrected:checked ~ .corrected {
         display: block;
       }
       .compare img {
@@ -262,6 +264,16 @@
       .review figcaption {
         max-width: 320px;
         margin-inline: auto;
+      }
+      #recovery .split {
+        padding: 18px 0;
+      }
+      #recovery .compare {
+        width: min(100%, 320px);
+        margin-inline: auto;
+      }
+      #recovery img {
+        aspect-ratio: 388 / 626;
       }
       code {
         color: #d7ccff;
@@ -696,6 +708,56 @@
       </section>
       <section>
         <h2>Troubleshooting</h2>
+        <details id="recovery">
+          <summary>How do I fix a class mismatch?</summary>
+          <div class="split walkthrough">
+            <div>
+              <p>
+                A linked button can have a Studio script and a different name in each app. FigRo stops the
+                import if the design asks for a different class.
+              </p>
+              <ol>
+                <li>Choose <b>Select in Explorer</b> to find the linked object. Check its Studio class.</li>
+                <li>
+                  In Figma, find the original layer using the <b>Figma export</b> path. A custom Studio name
+                  can differ from the layer name. Search for either one in FigRo.
+                </li>
+                <li>
+                  Set <b>Class</b> to match Studio. For this example choose <b>TextButton</b>.
+                  <b>Auto</b> shows which class FigRo would choose if you cleared the override.
+                </li>
+                <li>Export the same frame again. Check the button name under <b>Kept</b>.</li>
+              </ol>
+              <p class="note">
+                Keep the original layer. Drawing another button with the same name gives it a new link.
+                <a href="Updates.txt">See the rules for moved or duplicated layers</a>.
+              </p>
+            </div>
+            <fieldset class="compare review">
+              <legend>Compare the two imports</legend>
+              <input type="radio" name="fix" id="blocked" checked /><label for="blocked">Blocked</label>
+              <input type="radio" name="fix" id="corrected" /><label for="corrected">Corrected</label>
+              <figure class="blocked">
+                <a href="Examples/studio-class.png"
+                  ><img
+                    loading="lazy"
+                    src="Examples/studio-class.png"
+                    alt="SelectTonic is a TextButton in Studio. Checkout #2 requests a TextBox in Figma."
+                /></a>
+                <figcaption>Both paths point to the same linked button under Speed tonic.</figcaption>
+              </figure>
+              <figure class="corrected">
+                <a href="Examples/studio-kept.png"
+                  ><img
+                    loading="lazy"
+                    src="Examples/studio-kept.png"
+                    alt="Studio keeps SelectTonic after the original Buy layer is restored as a TextButton."
+                /></a>
+                <figcaption>The next review keeps the renamed button and proposes zero changes.</figcaption>
+              </figure>
+            </fieldset>
+          </div>
+        </details>
         <details>
           <summary>Why is Studio waiting for my transfer?</summary>
           <p>

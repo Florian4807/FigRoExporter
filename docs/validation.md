@@ -126,6 +126,17 @@ Ran the bundled 2.1.0-rc.7 Connect service on loopback with Figma desktop and a 
 
 Automated checks also cover legacy sends, temporary connection loss, out-of-order acknowledgements, cross-session isolation, expiration, stopping status checks, rejection of arbitrary status values and a failure to record collection. The host test runs locally against a simulated shared store.
 
+### Layer overrides and recovery on 28 December 2026
+
+Tested the development plugins in Figma desktop and Studio using the original pinned shop and isolated local place copies. The 2.1.0-rc.8 importer SHA-256 was `98f9bad68eb148f8cf394188633abb1c0ad5eb2508d16e0c72ff94a258322521`. The previously installed importer was restored byte for byte on disk. No Roblox uploads or publishing took place.
+
+1. In Figma, renamed the middle Buy layer to Buy #2. Changed the Studio name to Checkout #2 and the class to TextBox. The downloaded JSON kept the full 760 × 456 Item shop. Reset cleared both overrides and kept the original child ID and Figma name. This exposed an incorrect Auto label in RC7. In RC8 the menu correctly predicted Frame under both TextButton and TextBox, and selecting Auto produced Frame.
+2. In the place with a wired SelectTonic button, opening the saved TextBox layout produced [a class mismatch](images/studio-class.png). Both paths and the required TextButton class were visible at 388 and 176 px. **Select in Explorer** selected exactly the original button. The script, object reference, custom attribute, price of 325 and all 220 objects stayed intact.
+3. Restored the original Buy name and explicit TextButton class in Figma. The RC8 export produced [one kept Studio name](images/studio-kept.png) and zero changes. **Done** reported **Up to date**. Opening that same export against the unrelated packaged shop stopped at **Screen name in use**. Selection located the existing ScreenGui. Its 218 objects and price of 400 were unchanged.
+4. An earlier Daily quests file saved without explicit lighting triggered a Compatibility migration dialog on its second open. New example files specify Voxel with Soft lighting in the generator only. Opened, saved and reopened copies of Daily quests from the Windows ZIP and Item shop from the lightweight build. Both retained brightness 1, reopened without the prompt and matched their built-in layouts with zero proposed changes.
+
+The compiled dock tests cover duplicate screens and layers, a layer moving during review, an object disappearing before selection, a stale pasted layout and conflicts between new and kept names. Both offline guides switch between the blocked and corrected screenshots at 320, 375, 780 and 1250 px.
+
 ## Before public release
 
 Use private development files, an isolated Studio test place and authorized test accounts. Record the exact build and any issues. Keep credentials, pairing codes and design contents out of public test reports.
