@@ -231,7 +231,18 @@ function credentials(headers) {
 async function assets(route, body, headers, request) {
   const auth = credentials(headers);
   let response;
-  if (route === 'upload') {
+  if (route === 'inspect') {
+    check(
+      isId(body.assetId) && typeof body.owner === 'string' && /^(user|group):[1-9]\d{0,19}$/.test(body.owner),
+      400,
+      'Invalid image or creator.',
+    );
+    response = await request(ROBLOX + '/assets/v1/assets/' + body.assetId, {
+      redirect: 'error',
+      headers: auth,
+      signal: AbortSignal.timeout(15000),
+    });
+  } else if (route === 'upload') {
     const [kind, id, extra] = (headers['x-figro-owner'] || '').split(':');
     check(
       ['user', 'group'].includes(kind) && isId(id) && extra === undefined,
@@ -279,6 +290,10 @@ async function assets(route, body, headers, request) {
     });
   }
   if (response.status === 401) throw new UserError(401, 'Roblox sign-in expired. Reconnect and try again.');
+  if (route === 'inspect' && response.status === 403)
+    throw new UserError(403, 'Roblox denied image verification. Check asset read access for this owner.');
+  if (route === 'inspect' && response.status === 404)
+    throw new UserError(404, 'Image not available yet. Check Creator Dashboard and retry verification.');
   if (response.status === 403)
     throw new UserError(403, 'Roblox denied upload access. Check the owner and asset permissions.');
   if (response.status === 429) throw new UserError(429, 'Roblox rate limit reached. Wait and retry.');
@@ -288,6 +303,30 @@ async function assets(route, body, headers, request) {
     'Roblox could not process this image. Check the file and destination.',
   );
   const data = await response.json();
+  if (route === 'inspect') {
+    const [kind, expected] = body.owner.split(':');
+    const creator = data.creationContext?.creator;
+    const owner = creator?.[kind + 'Id'];
+    const exact = (value, wanted) =>
+      (typeof value === 'string' || Number.isSafeInteger(value)) && String(value) === wanted;
+    check(
+      exact(data.assetId, body.assetId) && data.assetType === 'Image',
+      502,
+      'Roblox did not return the requested image.',
+    );
+    check(
+      exact(owner, expected) && !creator[kind === 'user' ? 'groupId' : 'userId'],
+      409,
+      'Image owner does not match. Check the creator in Roblox.',
+    );
+    const state = String(data.moderationResult?.moderationState || '').toLowerCase();
+    const moderation = ['approved', 'rejected', 'pending', 'reviewing'].includes(state)
+      ? state === 'reviewing'
+        ? 'pending'
+        : state
+      : 'unknown';
+    return { assetId: body.assetId, moderation };
+  }
   check(!data.error, 400, 'Roblox rejected the image.');
   const returned =
     data.response?.assetId ?? data.assetId ?? data.response?.path?.match(/^assets\/(\d+)$/)?.[1];
@@ -315,7 +354,7 @@ async function beginAuth(store, env, config) {
     client_id: env.ROBLOX_CLIENT_ID,
     redirect_uri: redirectUri(config),
     response_type: 'code',
-    scope: 'openid profile asset:write',
+    scope: 'openid profile asset:read asset:write',
     state,
     code_challenge_method: 'S256',
     code_challenge: digest(verifier),
@@ -427,7 +466,7 @@ export function createService({
         'Use the latest FigRo plugin.',
       );
       check(
-        /^\/v2\/(health|auth\/(start|poll)|link\/(start|send|receive|connect|close|leave|status|report)|assets\/(upload|status))$/.test(
+        /^\/v2\/(health|auth\/(start|poll)|link\/(start|send|receive|connect|close|leave|status|report)|assets\/(upload|status|inspect))$/.test(
           path,
         ),
         404,
@@ -447,7 +486,8 @@ export function createService({
         png ? pngLimit : path === '/v2/link/send' ? config.maxLayoutBytes + 1024 : 16384,
         png,
       );
-      if (path === '/v2/health') return json(res, 200, { version: config.version, oauth, pngLimit });
+      if (path === '/v2/health')
+        return json(res, 200, { version: config.version, oauth, pngLimit, imageVerification: true });
       const [, , category, route] = path.split('/');
       if (category === 'link') return json(res, 200, await link(route, body, store, config, now));
       if (category === 'assets') return json(res, 200, await assets(route, body, req.headers, request));

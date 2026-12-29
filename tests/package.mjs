@@ -126,6 +126,7 @@ try {
   const health = await send('health');
   assert.equal(health.version, config.version);
   assert.equal(health.oauth, false);
+  assert.equal(health.imageVerification, true);
   const { code, receiver } = await send('link/start', { client: 'studio' });
   const { sender } = await send('link/connect', { code });
   const layout = JSON.parse(Buffer.from(entries['Examples/Item shop.figro.json']).toString('utf8'));

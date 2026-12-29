@@ -26,12 +26,12 @@ Only the first two variables belong in a hosted client build. Configure secrets 
 
 ## Browser sign-in
 
-1. Register your own app in Roblox Creator Dashboard. Enable `openid`, `profile` and `asset:write`. Use the identity and asset scopes required for your approved app. Review [Roblox's OAuth implementation guide](https://create.roblox.com/docs/cloud/auth/oauth2-develop) and [asset upload documentation](https://create.roblox.com/docs/cloud/guides/usage-assets).
+1. Register your own app in Roblox Creator Dashboard. Enable `openid`, `profile`, `asset:read` and `asset:write`. Use the identity and asset scopes required for your approved app. Review [Roblox's OAuth implementation guide](https://create.roblox.com/docs/cloud/auth/oauth2-develop) and [asset upload documentation](https://create.roblox.com/docs/cloud/guides/usage-assets).
 2. Register the exact redirect URL. Local debugging uses `http://localhost:34892/oauth/callback` at the default port. A hosted instance uses the configured HTTPS origin followed by `/oauth/callback`. The local callback uses localhost to match Roblox's local development flow.
 3. Set the runtime client ID and, for a confidential client, its secret. Restart the service. The plugin checks service availability when you choose Connect Roblox. Browser sign-in uses PKCE, separate browser state and pickup tickets, and an in-memory access token. Reconnect on expiry.
-4. For group assets, authorize a group you can manage and select that group ID in FigRo. For a key, choose its owner when entering it. **Roblox checks access during upload.** A successful account selection alone does not verify a particular group. Use Assets write access for the intended owner.
+4. For group assets, authorize a group you can manage and select that group ID in FigRo. For a key, choose its owner when entering it. **Roblox checks access during upload.** A successful account selection alone does not verify a particular group. Use Assets read and write access for the intended owner.
 
-Each PNG is uploaded as an Image asset. The service sends a userId or groupId in the creation context and polls the creation operation until an image ID is available. Image history is scoped to the owner and the PNG fingerprint. Reusing an explicit image ID does not copy ownership or grant permission. Allow for moderation and check use in your target experience.
+Each PNG is uploaded as an Image asset. The service sends a userId or groupId in the creation context and checks the creation operation. The plugin then requests image metadata from Connect to confirm the exact image, owner and moderation status. Both read and write access are required. Reconnect after changing OAuth scopes. Image history is scoped to the owner and the PNG fingerprint. Reusing an explicit image ID does not copy ownership or grant permission. Allow for moderation and check use in your target experience.
 
 ## Hosted release
 
@@ -52,10 +52,11 @@ All API calls below use POST with the header X-FigRo-Protocol set to 2. The body
 
 | Path | Role |
 | --- | --- |
-| /v2/health | Report the version, sign-in availability and image size limit. |
+| /v2/health | Report the version, sign-in availability, image size limit and `imageVerification` capability. |
 | /v2/auth/start and /v2/auth/poll | Begin browser approval and exchange the one-time pickup ticket. |
 | /oauth/callback | Consume the OAuth state and record short-lived approval or denial. |
 | /v2/assets/upload and /v2/assets/status | Upload one PNG and check its operation. Use a bearer token or an Open Cloud key and a user or group owner. |
+| /v2/assets/inspect | Send `assetId` as a decimal string and `owner` as `user:ID` or `group:ID`. Returns the verified image ID and `moderation` as approved, pending, rejected or unknown. A creator mismatch returns 409. |
 | /v2/link/start and /v2/link/connect | Issue a Studio receiver and let a single Figma sender claim the code. |
 | /v2/link/send and /v2/link/receive | Queue one reviewed layout and consume it on pickup. A second unread send is rejected. |
 | /v2/link/status and /v2/link/report | A sender can check a tracked transfer. Only the paired receiver can report a review or its outcome. No place details are returned. Status expires within five minutes of sending. |

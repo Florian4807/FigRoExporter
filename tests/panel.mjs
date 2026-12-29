@@ -275,6 +275,18 @@ try {
   await visible('#upload');
   assert.match(await page.locator('#modal').textContent(), /Group 987/);
   assert.equal(h.uploads.length, 0);
+  h.service.moderation = 'pending';
+  await click('#upload');
+  await visible('#retry');
+  assert.equal(await page.locator('#dialog-title').innerText(), 'Waiting for Roblox');
+  assert.match(await page.locator('#modal').textContent(), /Moderation pending for image 101/);
+  assert(await page.getByText('Pending', { exact: true }).isVisible());
+  assert.equal(h.uploads.length, 1);
+  await screenshot('figma-moderation');
+  h.service.moderation = 'approved';
+  await click('#retry');
+  await click('#file');
+  await visible('#upload');
   const fileDownload = page.waitForEvent('download');
   await click('#upload');
   const layoutFile = await fileDownload;

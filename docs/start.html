@@ -780,8 +780,8 @@
               authorized Roblox account. Confirm the exact user or group that will own new uploads.
             </p>
             <p>
-              Sign-in depends on the service. Open Cloud keys are supported with Assets write permission. The
-              key or token and image data pass through <code>{{origin}}</code> to Roblox.
+              Sign-in depends on the service. Open Cloud keys need Assets read and write permissions. The key
+              or token and image data pass through <code>{{origin}}</code> to Roblox.
               <a href="Privacy.txt">Read how data is handled</a>.
             </p>
           </div>
@@ -789,6 +789,19 @@
       </section>
       <section>
         <h2>Troubleshooting</h2>
+        <details id="upload-recovery">
+          <summary>How do I resume an image upload?</summary>
+          <p>
+            Use the same account and owner. If Roblox is still processing or moderating an image, export the
+            unchanged artwork again. FigRo checks the existing operation or image ID. Approved images are
+            ready for a separate loading check in Studio. Replace rejected artwork before exporting again.
+          </p>
+          <p>
+            If the upload outcome is unknown, check Creator Dashboard first. Link a completed upload by its
+            image ID. Clearing image history removes unfinished checks for all owners and can produce
+            duplicate uploads. Finish all pending checks before returning to RC9.
+          </p>
+        </details>
         <details id="recovery">
           <summary>How do I fix a class mismatch?</summary>
           <div class="split walkthrough">

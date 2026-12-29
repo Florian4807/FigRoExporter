@@ -150,6 +150,28 @@ The packaged RC9 importer has SHA-256 `33f24062b7c5b2a14dacbd21d177494608199c8e2
 
 The automated style checks also cover translated and angled gradients, transparent stops, the 20-keypoint limit, invalid data, legacy baselines and reactivation. Building the three sample places includes a serialization round trip and a check for scripts. The unchanged Level up place offered six changes from its packaged gold revision.
 
+### RC9 installation and RC10 upgrade on 28 December 2026
+
+Verified both RC9 ZIPs and their internal checksums. The Windows launcher refused an empty profile without a Roblox folder. With a fresh Roblox folder and no importer, installation, removal and restore passed. The Studio tests used a temporary local copy of the packaged place and the exact packaged importer. The previously installed importer was restored and verified on disk.
+
+- RC9 opened Level up with 72 objects. The original file offered no changes. After attaching a script, attribute and five references, renaming Continue, modifying a corner and shifting the stroke gradient, the gold file offered four changes, two conflicts and the kept name. The conflict warning identified the hidden gradient. Undo and Redo restored both designs. The button changed to “Aurora equipped” in Play.
+- The shop exercise created 218 objects and changed the price to 325. Daily quests previewed at 49% in the dock and created 49 objects. The ZIP matcher displayed all three badge previews before an ID was entered.
+- RC10 reopened that saved RC9 place. The gold file offered zero changes and one kept name. All five references, the custom attribute and the script resolved. Moved the example screens aside in the temporary copy before testing delivery.
+- The existing Figma development entry ran RC10 on the local sample canvas. Figma reported a sync warning. Sent Item shop through the bundled loopback service. The panel progressed from waiting through review to applied. StarterGui stayed empty until confirmation. The same 34,284-byte layout pasted through the native clipboard produced no changes. A test script on the renamed button returned 325 in Play on desktop, iPhone 7 and iPad 6th Generation presets. Restored the original desktop preset and stopped Connect.
+
+The RC10 Windows package was also exercised with a fresh local profile. The development outputs matched the packaged files at the time of the walkthrough. Subsequent changes to the panel's pending label and help text are covered by automated checks. A fresh RC9 Figma manifest installation is still outstanding.
+
+### RC10 upload verification
+
+Automated tests cover image verification, authorization failures, lost creation responses, operation polling, a simulated plugin restart, pending and rejected moderation, a mismatched creator, an outdated service and storage failures. The compiled panel shows a pending state and resumes with one creation request after the simulated approval. The test server uses simulated upstream responses. These checks do not establish live authorization, ownership, moderation or asset delivery.
+
+For the private live pass, use [the local OAuth setup](deployment.md#browser-sign-in) with a dedicated test app. Use original artwork and a test place. Keep IDs and screenshots with private account details outside the repository.
+
+1. Cancel browser sign-in, then repeat and accept. Disconnect, reconnect and verify the selected creator before each upload.
+2. Export a single badge to the user. Confirm the image type and owner in Creator Dashboard. Re-export unchanged bytes, then change the color. Expect one reused and one new ID. Repeat with the authorized group. Verify its inventory independently.
+3. Check pending moderation without resubmitting the PNG. Close and reopen FigRo to test recovery. Test denied access with a restricted test grant. Verify a failed export never reaches Studio. Use fixtures for rejection and rate limits.
+4. For approved images, verify Preview and the actual ImageLabel in Edit and Play on desktop, phone and tablet. Record creation, owner match, moderation and rendering as separate results. Disconnect, stop the local service and restore the prior plugins.
+
 ## Before public release
 
 Use private development files, an isolated Studio test place and authorized test accounts. Record the exact build and any issues. Keep credentials, pairing codes and design contents out of public test reports.

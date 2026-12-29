@@ -306,3 +306,60 @@ test('shared store uses atomic take and conditional writes', async () => {
     ['GETDEL', 'k'],
   ]);
 });
+
+test('image verification requires the exact owner, asset type, ID and a recognized decision', async (t) => {
+  let state = 'Approved',
+    type = 'Image',
+    id = '812',
+    creator = { groupId: '17' },
+    calls = 0;
+  const { call } = await helper(t, {
+    request: async (url, opts) => {
+      calls++;
+      assert.equal(url, 'https://apis.roblox.com/assets/v1/assets/812');
+      assert.equal(opts.redirect, 'error');
+      assert.deepEqual(opts.headers, { Authorization: 'Bearer fixture' });
+      return Response.json({
+        assetId: id,
+        assetType: type,
+        creationContext: { creator },
+        moderationResult: { moderationState: state, reason: 'private' },
+        displayName: 'private',
+      });
+    },
+  });
+  const inspect = (owner = 'group:17', expected = 200, assetId = '812') =>
+    call('assets/inspect', { assetId, owner }, expected, { authorization: 'Bearer fixture' });
+  await inspect('group:0', 400);
+  await inspect('user:17', 400, '812?invalid');
+  await inspect(['group:17'], 400);
+  assert.equal(calls, 0);
+  for (const [raw, expected] of [
+    ['Approved', 'approved'],
+    ['Pending', 'pending'],
+    ['Reviewing', 'pending'],
+    ['Rejected', 'rejected'],
+    [undefined, 'unknown'],
+    ['other', 'unknown'],
+  ]) {
+    state = raw;
+    assert.deepEqual(await inspect(), { assetId: '812', moderation: expected });
+  }
+  await inspect('user:17', 409);
+  await inspect('group:18', 409);
+  creator = { userId: '17' };
+  state = 'Approved';
+  assert.equal((await inspect('user:17')).moderation, 'approved');
+  type = 'Decal';
+  await inspect('user:17', 502);
+  type = 'Image';
+  id = '813';
+  await inspect('user:17', 502);
+});
+test('private OAuth flow requests image read/write and PKCE without a client secret in the browser', async (t) => {
+  const { call } = await helper(t, { env: { ROBLOX_CLIENT_ID: '12345' } });
+  const params = new URL((await call('auth/start')).url).searchParams;
+  assert.deepEqual(params.get('scope').split(' ').sort(), ['asset:read', 'asset:write', 'openid', 'profile']);
+  assert.equal(params.get('code_challenge_method'), 'S256');
+  assert.equal(params.get('client_secret'), null);
+});

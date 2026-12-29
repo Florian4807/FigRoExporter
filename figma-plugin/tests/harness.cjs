@@ -112,18 +112,21 @@ function harness(options = {}) {
     if (route === 'assets/upload') uploads.push(opts);
     if (options.fetch) return options.fetch(url, opts);
     const answer =
-      route === 'assets/upload'
-        ? { assetId: String(100 + uploads.length) }
-        : route === 'health'
-          ? { oauth: false }
-          : route === 'link/connect'
-            ? { sender: 'one-time', expiresIn: 1800 }
-            : route === 'link/send'
-              ? { sent: true, ...(service.track && { receipt: 'r'.repeat(43), expiresIn: 300 }) }
-              : route === 'link/status'
-                ? { state: service.status || 'review' }
-                : {};
-    if (service.fail) return { ok: false, status: 403, json: async () => ({ error: 'Upload denied.' }) };
+      route === 'assets/inspect'
+        ? { assetId: JSON.parse(opts.body).assetId, moderation: service.moderation || 'approved' }
+        : route === 'assets/upload'
+          ? { assetId: String(100 + uploads.length) }
+          : route === 'health'
+            ? { oauth: false, imageVerification: true, pngLimit: 20971520 }
+            : route === 'link/connect'
+              ? { sender: 'one-time', expiresIn: 1800 }
+              : route === 'link/send'
+                ? { sent: true, ...(service.track && { receipt: 'r'.repeat(43), expiresIn: 300 }) }
+                : route === 'link/status'
+                  ? { state: service.status || 'review' }
+                  : {};
+    if (service.fail && route !== 'health')
+      return { ok: false, status: 403, json: async () => ({ error: 'Upload denied.' }) };
     return { ok: true, json: async () => answer };
   };
   vm.runInNewContext(bundle, {

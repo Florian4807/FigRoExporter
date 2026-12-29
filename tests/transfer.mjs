@@ -20,6 +20,16 @@ const app = createService({
   env: {},
   config: { ...config, local: true },
   request: async (url, { body }) => {
+    if (!body) {
+      const assetId = url.split('/').at(-1);
+      assert(attempts.includes(Number(assetId)));
+      return Response.json({
+        assetId,
+        assetType: 'Image',
+        creationContext: { creator: Number(assetId) > 200 ? { groupId: '11' } : { userId: '11' } },
+        moderationResult: { moderationState: 'Approved' },
+      });
+    }
     assert.equal(url, 'https://apis.roblox.com/assets/v1/assets');
     const { creator } = JSON.parse(body.get('request')).creationContext;
     const marker = new Uint8Array(await body.get('fileContent').arrayBuffer()).at(-1);
@@ -28,7 +38,7 @@ const app = createService({
     const id = owner + marker;
     const fail = id === 204 && !attempts.includes(id);
     attempts.push(id);
-    return fail ? new Response(null, { status: 503 }) : Response.json({ assetId: String(id) });
+    return fail ? new Response(null, { status: 429 }) : Response.json({ assetId: String(id) });
   },
 });
 const server = createServer(app).listen(0, '127.0.0.1');

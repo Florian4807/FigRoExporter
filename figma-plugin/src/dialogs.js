@@ -45,7 +45,7 @@ const privacy = () =>
   service() +
   '</b> handles optional pairing and sign-in. When you send a layout, its layer names, text, geometry, styles, IDs and image references are held until collected or for up to five minutes. Studio can send back a review status for up to five minutes. Pairing lasts up to 30 minutes.</p>' +
   '<p>For uploads, Connect receives image names, PNGs, the owner ID and your API key or sign-in token, and forwards the upload to Roblox. Sign-in uses a browser redirect and short-lived authorization data. The application does not log credentials.</p>' +
-  '<p>Access tokens stay in the session. A key is stored in Figma client storage only if you choose Remember. Upload history stores owner IDs, image fingerprints and asset IDs. Forget keys and clear image history separately in Settings. Roblox retains uploaded assets.</p></details>';
+  '<p>Access tokens stay in the session. A key is stored in Figma client storage only if you choose Remember. Upload history stores owner IDs, image fingerprints, unfinished operations and asset IDs. Forget keys and clear image history separately in Settings. Roblox retains uploaded assets.</p></details>';
 
 const stages = {
   waiting: [
@@ -257,7 +257,7 @@ function connect(check = true) {
     '<div class="row">' +
     kindSelect('kind') +
     '<label id="id-label"><span>User ID</span><input id="owner-id" inputmode="numeric" required pattern="[1-9][0-9]{0,19}" placeholder="Numeric ID"></label></div>' +
-    '<label>API key<input type="password" id="key" autocomplete="off" required placeholder="Assets write permission"></label>' +
+    '<label>API key<input type="password" id="key" autocomplete="off" required placeholder="Assets read and write permissions"></label>' +
     '<small>Uploads pass your key, PNGs, names and owner ID through <b>' +
     service() +
     '</b> to Roblox. Only use a service you trust. Access is checked on upload.</small>' +
@@ -356,7 +356,7 @@ function settings() {
   $('#clear').onclick = () =>
     confirmAction(
       'Clear image history?',
-      'Future exports may upload these images again. This leaves existing Roblox assets in place.',
+      'This removes saved IDs and unfinished upload checks for every owner. Check Creator Dashboard first. Future exports may create duplicates. Roblox keeps existing assets.',
       'clear-cache',
       'Clear history',
     );
@@ -454,7 +454,7 @@ function proceed(action) {
         ' new images · ' +
         esc(ownerLabel()) +
         '</div>' +
-        '<p>FigRo reuses identical images for this owner. New PNGs, asset names, owner ID and your ' +
+        '<p>FigRo checks ownership and moderation before using a new image. Export again to resume unfinished checks. New PNGs, asset names, owner ID and your ' +
         (state.account.signedIn ? 'sign-in token' : 'API key') +
         ' pass through <b>' +
         service() +
@@ -672,10 +672,11 @@ export function handle(msg) {
     case 'export-error':
       state.busy = false;
       top();
+      if (state.tab === 'images') changeTab('images');
       note('Export stopped before completion');
       show(
         'failed',
-        'Export stopped',
+        msg.message.startsWith('Moderation') ? 'Waiting for Roblox' : 'Export stopped',
         '<p>' +
           esc(msg.message) +
           '</p>' +

@@ -190,7 +190,11 @@ function assets() {
             '</b><p>' +
             esc(detail) +
             '</p></div><small class="' +
-            (status === 'Failed' ? 'bad' : item.asset || info?.asset ? 'good' : '') +
+            (['Failed', 'Rejected', 'Check Roblox'].includes(status)
+              ? 'bad'
+              : item.asset || info?.asset
+                ? 'good'
+                : '') +
             '">' +
             esc(status) +
             '</small>' +

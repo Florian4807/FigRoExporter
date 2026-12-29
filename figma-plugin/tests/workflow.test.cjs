@@ -235,11 +235,13 @@ test('browser sign-in is session-only, switches owner and recovers from expired 
   const h = harness({
     setTimeout: (fn, ms) => setTimeout(fn, ms === 2000 ? 0 : ms),
     fetch: async (url) => {
-      const answer = url.endsWith('start')
-        ? { url: 'https://apis.roblox.com/oauth/v1/authorize?test', ticket: 'fixture' }
-        : url.endsWith('poll')
-          ? { userId: '12', name: 'Test', accessToken: 'test-bearer', expiresAt: Date.now() + 60000 }
-          : null;
+      const answer = url.endsWith('health')
+        ? { imageVerification: true, pngLimit: 1000 }
+        : url.endsWith('start')
+          ? { url: 'https://apis.roblox.com/oauth/v1/authorize?test', ticket: 'fixture' }
+          : url.endsWith('poll')
+            ? { userId: '12', name: 'Test', accessToken: 'test-bearer', expiresAt: Date.now() + 60000 }
+            : null;
       return answer
         ? { ok: true, json: async () => answer }
         : { ok: false, status: 401, json: async () => ({ error: 'Reconnect.' }) };

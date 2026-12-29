@@ -166,20 +166,93 @@ export function uploader() {
   const headers: Record<string, string> = account.token
     ? { Authorization: 'Bearer ' + account.token }
     : { 'X-Api-Key': account.key };
-  const upload = async (name: string, bytes: Uint8Array) => {
-    try {
-      let reply = await request('assets/upload', bytes, {
-        ...headers,
-        'X-FigRo-Owner': owner,
-        'X-FigRo-Name': encodeURIComponent(name),
-      });
-      for (let i = 0; i < 24 && reply.operation && !reply.assetId; i++) {
-        await pause(i < 3 ? 1000 : 2500);
-        reply = await request('assets/status', { operation: reply.operation }, headers);
+  // Creation is deliberately single-shot. Only the read-only endpoints can
+  // retry after an ambiguous timeout or a transient service failure.
+  async function read(route: string, data: Record<string, string>) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await request(route, data, headers);
+      } catch (err) {
+        const code = err instanceof ServiceError ? err.status : 0;
+        if (attempt >= 3 || (code && code !== 429 && code < 500)) throw err;
+        await pause((code === 429 ? 2000 : 500) * 2 ** attempt + Math.floor(Math.random() * 250));
       }
-      if (!isId(reply.assetId))
-        throw new Error('Roblox did not finish this image. Check Creator Dashboard before retrying.');
-      return 'rbxassetid://' + reply.assetId;
+    }
+  }
+  async function preflight(largest: number) {
+    const service = await request('health', {});
+    if (service.imageVerification !== true)
+      throw new Error('Start the matching version of FigRo Connect before uploading images.');
+    if (largest > service.pngLimit)
+      throw new Error(
+        'An image exceeds the Connect size limit. Reduce its dimensions or download a package.',
+      );
+  }
+  async function upload(
+    name: string,
+    bytes: Uint8Array,
+    saved: string | undefined,
+    save: (value: string) => Promise<void>,
+    report: (state: string, detail?: string) => void,
+  ) {
+    const uncertain =
+      'Upload outcome unknown. Check Creator Dashboard before retrying. Link the existing image ID, or clear image history in Settings only if no image was created.';
+    try {
+      let checkpoint = saved;
+      if (!checkpoint) {
+        await save('sending');
+        report('Uploading');
+        let reply;
+        try {
+          reply = await request('assets/upload', bytes, {
+            ...headers,
+            'X-FigRo-Owner': owner,
+            'X-FigRo-Name': encodeURIComponent(name),
+          });
+        } catch (err) {
+          if (err instanceof ServiceError && [400, 401, 403, 413, 429].includes(err.status)) {
+            await save('');
+            throw err;
+          }
+          throw new Error(uncertain);
+        }
+        checkpoint = isId(reply.assetId) ? 'verify:' + reply.assetId : reply.operation;
+        if (!checkpoint || !/^(verify:[1-9]\d{0,19}|operations\/[a-zA-Z0-9_-]{1,150})$/.test(checkpoint))
+          throw new Error(uncertain);
+        await save(checkpoint);
+      }
+      if (checkpoint.startsWith('operations/')) {
+        report('Processing', 'Checking the original upload');
+        for (let i = 0; i < 24; i++) {
+          await pause(i < 3 ? 1000 : 2500);
+          const reply = await read('assets/status', { operation: checkpoint });
+          if (isId(reply.assetId)) {
+            checkpoint = 'verify:' + reply.assetId;
+            await save(checkpoint);
+            break;
+          }
+        }
+        if (checkpoint.startsWith('operations/'))
+          throw new Error('Roblox is processing the original upload. Export again to resume checking it.');
+      }
+      const id = checkpoint.match(/^(?:verify:|rbxassetid:\/\/)([1-9]\d{0,19})$/)?.[1];
+      if (!id) throw new Error(uncertain);
+      report('Verifying', 'Checking owner and moderation for image ' + id);
+      const info = await read('assets/inspect', { owner, assetId: id });
+      if (info.assetId !== id)
+        throw new Error('Image verification failed. Check your FigRo Connect version.');
+      if (info.moderation === 'rejected')
+        throw new Error('Roblox rejected image ' + id + '. Replace the artwork before exporting again.');
+      if (info.moderation !== 'approved') {
+        throw new Error(
+          (info.moderation === 'pending' ? 'Moderation pending' : 'Moderation unconfirmed') +
+            ' for image ' +
+            id +
+            '. Export again to recheck the same image.',
+        );
+      }
+      await save('rbxassetid://' + id);
+      return 'rbxassetid://' + id;
     } catch (err) {
       if (err instanceof ServiceError && err.status === 401 && current === account) {
         current = undefined;
@@ -187,6 +260,6 @@ export function uploader() {
       }
       throw err;
     }
-  };
-  return { owner, upload };
+  }
+  return { owner, upload, preflight };
 }

@@ -22,7 +22,7 @@ Setup verifies the importer and saves a copy of any previous version in `%LOCALA
 | Resolve competing edits | When the same property changed on both sides, compare the two values. **Keep Studio** remembers your choice for this revision. **Use Figma** replaces it on apply. Leave it undecided to review it later. |
 | Send directly | Start FigRo Connect for the local edition. Choose **Pair with Figma** in Studio and **Pair Studio** in Figma. Enter the code, then **Export → Send to Studio**. |
 | Use images without a key | Choose **Download package** in Figma. Open the ZIP in Studio, match the images and review. You can also enter existing image IDs in Figma. |
-| Upload through FigRo | Connect an account with upload access. Confirm which user or group will own the new images. |
+| Upload through FigRo | Connect an account with asset read and write access. Confirm which user or group will own the new images. |
 
 Selecting or inspecting a child does not move the export root. To change screens, select another frame and choose **Use … as screen**. Class, name and image choices are stored as plugin data. The original Figma layer names remain intact.
 
@@ -87,6 +87,12 @@ Paste Roblox image IDs or select uploaded decals in Explorer and choose **Match 
 ![Three identically named badges distinguished by their quest, color and filename in Studio](docs/images/studio-images.png)
 
 The saved screen remembers approved matches. Editing one PNG prompts for just the new artwork. [Read the ZIP limits and update rules](REIMPORT.md#matching-images).
+
+### Recovering an upload
+
+Use matching versions of both plugins and Connect. Sign in again after an OAuth scope change. FigRo checks the returned image ID, owner and moderation before using a new upload. Existing manual IDs skip those checks. A successful check still requires testing in your target experience.
+
+If the result is pending, export the same artwork again with the same owner. FigRo resumes the saved operation or checks the existing ID. Rejected images need replacement artwork. If the outcome is unknown, check Creator Dashboard first. Link an image that already exists using its ID. Clearing image history removes unfinished checks for every owner and may cause duplicate uploads. ZIP export works offline throughout.
 
 ### Installation from source
 
