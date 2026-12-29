@@ -3,13 +3,17 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>FigRo · Getting started</title>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: file:; base-uri 'none'; form-action 'none'"
+    />
+    <title>Getting started with FigRo {{version}}</title>
     <style>
       :root {
         color-scheme: dark;
         font:
           16px/1.6 'Segoe UI',
-          Inter,
+          system-ui,
           Arial,
           sans-serif;
         color: #f2f2fb;
@@ -27,7 +31,7 @@
       main,
       header,
       footer {
-        max-width: 1080px;
+        max-width: 1160px;
         padding: 0 34px;
         margin: auto;
       }
@@ -41,7 +45,10 @@
       }
       header {
         justify-content: space-between;
-        height: 77px;
+        min-height: 74px;
+        padding-block: 18px;
+        flex-wrap: wrap;
+        row-gap: 10px;
       }
       .brand {
         font-size: 23px;
@@ -67,6 +74,10 @@
       a:hover {
         color: white;
       }
+      nav {
+        flex-wrap: wrap;
+        gap: 8px 22px;
+      }
       nav a {
         text-decoration: none;
         color: var(--dim);
@@ -78,13 +89,15 @@
         margin: 0;
       }
       h1 {
-        font-size: clamp(40px, 4.6vw, 62px);
-        line-height: 1.04;
-        letter-spacing: -0.055em;
-        margin: 16px 0 22px;
+        font-size: clamp(34px, 4.28vw, 54px);
+        line-height: 1.09;
+        letter-spacing: -0.043em;
+        margin: 0 0 20px;
+        text-wrap: balance;
       }
       h2 {
-        font-size: 30px;
+        font-size: clamp(25px, 3vw, 31px);
+        text-wrap: balance;
         line-height: 1.2;
         letter-spacing: -0.036em;
         margin-bottom: 24px;
@@ -96,6 +109,7 @@
       p,
       li {
         color: var(--dim);
+        text-wrap: pretty;
         margin-bottom: 12px;
       }
       b {
@@ -104,10 +118,10 @@
       }
       .hero {
         display: grid;
-        grid-template-columns: 1fr 1.28fr;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
         align-items: center;
         gap: 42px;
-        padding: 50px 0 60px;
+        padding: 42px 0 48px;
         border-top: 1px solid var(--line);
       }
       img {
@@ -160,14 +174,36 @@
       .demo figcaption {
         min-height: 3em;
       }
+      .hero p {
+        max-width: 41ch;
+        font-size: clamp(16px, 1.52vw, 18px);
+        line-height: 1.55;
+      }
+      .actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px 20px;
+        margin-top: 24px;
+      }
+      .actions a {
+        display: inline-flex;
+        gap: 10px;
+        align-items: center;
+        min-height: 46px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .actions a + a {
+        text-decoration: underline;
+        text-decoration-color: #bca9ff88;
+      }
       .cta {
-        display: inline-block;
         background: var(--accent);
         color: #161329;
         text-decoration: none;
         padding: 10px 18px;
         border-radius: 9px;
-        margin-top: 12px;
         font-weight: 600;
       }
       .cta:hover {
@@ -178,9 +214,15 @@
         padding: 38px 0;
         border-top: 1px solid var(--line);
       }
+      section:target h2 {
+        text-decoration: underline;
+        text-decoration-color: var(--accent);
+        text-decoration-thickness: 3px;
+        text-underline-offset: 7px;
+      }
       .split {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 40px;
       }
       .walkthrough {
@@ -203,7 +245,7 @@
       figcaption {
         margin-top: 10px;
       }
-      figure a {
+      figure > a {
         display: block;
       }
       .compare input {
@@ -236,6 +278,7 @@
       .compare figure {
         display: none;
       }
+      #welcome:checked ~ .welcome,
       #figma:checked ~ .figma,
       #studio:checked ~ .studio,
       #design:checked ~ .design,
@@ -256,6 +299,7 @@
       #styles .compare img {
         aspect-ratio: 16 / 9;
       }
+      #try .compare label,
       #styles .compare label {
         padding-inline: 10px;
       }
@@ -277,6 +321,61 @@
       }
       #recovery img {
         aspect-ratio: 388 / 626;
+      }
+      .lead {
+        margin: -10px 0 24px;
+        max-width: 75ch;
+      }
+      .setup > div {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .setup .checkpoint {
+        margin-top: auto;
+      }
+      .setup li {
+        padding-left: 6px;
+      }
+      .setup h3 {
+        margin-bottom: 14px;
+      }
+      .setup details {
+        padding: 10px 0;
+        border-bottom: 0;
+      }
+      .setup details[open] summary {
+        margin-bottom: 12px;
+      }
+      .setup summary {
+        color: var(--accent);
+      }
+      .checkpoint {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        cursor: pointer;
+        padding-block: 10px;
+        font-weight: 600;
+        font-size: 15px;
+      }
+      .checkpoint input {
+        flex: none;
+        accent-color: #77ebca;
+        width: 18px;
+        height: 18px;
+        margin: 3px 0;
+        cursor: pointer;
+      }
+      .checkpoint input:checked + span {
+        color: #77ebca;
+      }
+      .checkpoint input:focus-visible {
+        outline: 2px solid #77ebca;
+        outline-offset: 3px;
+      }
+      summary:hover {
+        color: var(--accent);
       }
       code {
         color: #d7ccff;
@@ -317,6 +416,23 @@
       footer {
         padding-bottom: 44px;
       }
+      @media (max-width: 930px) {
+        .hero,
+        .split {
+          gap: 24px;
+        }
+        .actions {
+          font-size: 15px;
+          gap: 6px 12px;
+        }
+        .cta {
+          padding-inline: 14px;
+        }
+        #try .compare label,
+        #styles .compare label {
+          padding-inline: 8px;
+        }
+      }
       @media (max-width: 760px) {
         .hero,
         .split {
@@ -324,7 +440,29 @@
           gap: 24px;
         }
         .hero {
-          padding: 25px 0;
+          padding: 32px 0;
+        }
+        .hero p {
+          max-width: 50ch;
+        }
+        h1 {
+          font-size: clamp(32px, 9.9vw, 46px);
+        }
+        .actions {
+          margin-top: 20px;
+        }
+        section {
+          padding: 32px 0;
+        }
+        .setup {
+          gap: 12px;
+        }
+        .setup > div + div {
+          border-top: 1px solid var(--line);
+          padding-top: 18px;
+        }
+        .hero .demo {
+          margin-top: 4px;
         }
         main,
         header,
@@ -332,8 +470,6 @@
           padding-inline: 20px;
         }
         header {
-          height: auto;
-          padding-block: 18px;
           row-gap: 12px;
         }
         nav {
@@ -345,10 +481,23 @@
           flex-wrap: wrap;
         }
       }
+      @media (max-width: 430px) {
+        nav {
+          display: grid;
+          grid-template-columns: repeat(3, auto);
+          gap: 2px 18px;
+        }
+        nav a {
+          padding-block: 5px;
+        }
+        footer {
+          gap: 10px 18px;
+        }
+      }
     </style>
   </head>
   <body>
-    <header>
+    <header id="top">
       <div class="brand">
         <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
           <path fill="#B9A2FF" d="M5 3h23l-5 7H5z" />
@@ -356,23 +505,39 @@
           <path fill="#6DEECD" d="M5 21h8l-8 9z" /></svg
         >FigRo <small>{{version}}</small>
       </div>
-      <nav>
-        <a href="#install">Setup</a><a href="#try">First import</a><a href="#styles">Styles</a
-        ><a href="#preview">Preview</a><a href="#transfer">Pairing</a>
+      <nav aria-label="Getting started">
+        <a href="#install">Setup</a><a href="#try">First import</a><a href="#update">Update</a
+        ><a href="#artwork">Images</a><a href="#transfer">Pairing</a><a href="#help">Help</a>
       </nav>
     </header>
     <main>
       <div class="hero">
         <div>
-          <h1>Redesign the shop. Keep your scripts.</h1>
+          <h1>Edit your UI.<br />Keep your scripts.</h1>
           <p>
-            Turn a Figma frame into editable UI in Roblox Studio. Review the next revision, keep local edits
-            and update the same controls.
+            Turn a Figma frame into editable Roblox UI. Change a price, review the update in Studio and keep
+            the button you already wired up.
           </p>
-          <a class="cta" href="#install">Set up FigRo →</a>
+          <div class="actions">
+            <a class="cta" href="#install"
+              >Set up FigRo
+              <svg
+                aria-hidden="true"
+                width="17"
+                height="17"
+                fill="none"
+                viewBox="0 0 20 20"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+              >
+                <path d="M3 10h14m-6-6 6 6-6 6" /></svg></a
+            ><a href="Examples/Item shop review.html">Preview the shop</a>
+          </div>
         </div>
         <fieldset class="demo">
-          <legend>Compare three screenshots from Studio</legend>
+          <legend>Studio screenshots</legend>
           <input type="radio" name="demo" id="original" checked /><label for="original">Before</label>
           <input type="radio" name="demo" id="updated" /><label for="updated">After</label>
           <input type="radio" name="demo" id="selected" /><label for="selected">Test click</label>
@@ -383,8 +548,7 @@
                 alt="The original shop has a mint Speed tonic button priced at 400"
             /></a>
             <figcaption>
-              The tonic costs 400. In the test place, we renamed its button and attached a click handler in
-              Studio.
+              Speed tonic costs 400. In Studio we renamed the button and connected a click handler.
             </figcaption>
           </figure>
           <figure class="updated">
@@ -394,8 +558,8 @@
                 alt="The revised shop has a blue Speed tonic button priced at 325"
             /></a>
             <figcaption>
-              Figma changed the price to 325, the caption and two colors. Studio kept the renamed button and
-              its script.
+              We changed the price to 325, the caption and two colors in Figma. Studio kept the renamed button
+              and its script.
             </figcaption>
           </figure>
           <figure class="selected">
@@ -405,28 +569,42 @@
                 alt="Clicking Speed tonic in Play mode displays Selected for 325"
             /></a>
             <figcaption>
-              In Play mode, the existing script displayed “Selected for 325”. The download includes
-              script-free samples.
+              The original script showed “Selected for 325” in Play mode. The sample files contain only UI.
             </figcaption>
           </figure>
         </fieldset>
       </div>
       <section id="install">
-        <p>
-          Want to look around first? Open <b>Item shop</b>, <b>Daily quests</b> or <b>Level up</b> from the
-          <code>Examples</code> folder in Roblox Studio. The three <code>.rbxl</code> places contain editable
-          UI and no scripts. Use a fresh place to follow the Figma exercise.
-        </p>
         <h2>Install the two plugins</h2>
-        <div class="split">
+        <p class="lead">
+          Extract the entire ZIP to a folder you plan to keep. The first import works without Connect, an API
+          key or a Roblox upload.
+        </p>
+        <div class="split setup">
           <div>
             <h3>Figma desktop</h3>
             <ol>
-              <li>Extract the whole ZIP to a folder you plan to keep. Open a Figma design file.</li>
+              <li>Open a blank page in a Figma design file.</li>
               <li>Choose <b>Plugins → Development → Import plugin from manifest</b>.</li>
-              <li>Select <code>Figma/manifest.json</code>. Keep the other two files beside it.</li>
-              <li>Open <b>FigRo</b> from Development.</li>
+              <li>
+                Open <code>Figma/manifest.json</code> from the extracted folder. Keep <code>code.js</code> and
+                <code>ui.html</code> beside it.
+              </li>
+              <li>Run <b>FigRo</b> from the Development menu.</li>
             </ol>
+            <details id="replace-figma">
+              <summary>Updating an older installation?</summary>
+              <p>
+                Close FigRo. If you extracted to a new folder, remove the old development plugin from Figma's
+                plugin list and import this manifest. Keep the previous folder until you have tested the new
+                version.
+              </p>
+            </details>
+            <label class="checkpoint"
+              ><input type="checkbox" autocomplete="off" id="figma-ready" /><span
+                >I see the Item shop sample in FigRo.</span
+              ></label
+            >
           </div>
           <div>
             <h3>Roblox Studio</h3>
@@ -434,17 +612,24 @@
             <details id="manual-setup" open>
               <summary>Manual installation</summary>
               <ol>
-                <li>Open a blank place and find the local <b>Plugins Folder</b> in Studio's Plugins menu.</li>
-                <li>Back up any previous FigRo plugin outside that folder. Keep just one version active.</li>
-                <li>Copy <code>Studio/FigRoImporter.lua</code> into that folder and restart Studio.</li>
-                <li>Open <b>Plugins → FigRo</b>. Start in Edit mode.</li>
+                <li>Open the local <b>Plugins Folder</b> from the Plugins menu in Studio.</li>
+                <li>Move any older FigRo importer outside the folder. Keep one version active.</li>
+                <li>
+                  Copy <code>Studio/FigRoImporter.lua</code> into the Plugins folder and restart Studio.
+                </li>
+                <li>In a blank place, open <b>Plugins → FigRo</b> in Edit mode.</li>
               </ol>
             </details>
+            <label class="checkpoint"
+              ><input type="checkbox" autocomplete="off" id="studio-ready" /><span
+                >I see the FigRo importer in Studio.</span
+              ></label
+            >
           </div>
         </div>
         <p class="note">
-          Install only plugins you trust. Local Studio plugins run with broad permissions. The bundled
-          importer contains its source. Keep this folder out of your published game.
+          Only install plugins you trust. Local Studio plugins run with broad permissions. The importer
+          includes its source. Keep the plugin files out of your published game.
         </p>
       </section>
       <section id="try">
@@ -453,27 +638,52 @@
             <h2>Try your first import</h2>
             <ol>
               <li>
-                In an empty area of a Figma file, open FigRo and choose <b>Try sample shop</b>. If a frame is
-                already pinned, open the question mark to find the sample.
+                With nothing selected in Figma, choose <b>Item shop → Add sample shop</b>. If a frame is
+                already pinned, choose <b>Help → Try sample shop</b>.
               </li>
               <li>
-                Choose <b>Tablet</b> below the preview. Click the estimate to see which buttons were checked.
-                Choose a button to find its Figma layer. The whole shop stays pinned.
+                Choose <b>Tablet</b> below the preview. Open the estimate to see which buttons were checked.
+                Select one to find its layer. The shop stays pinned.
               </li>
               <li>
-                Choose <b>Export Item shop → Copy for Studio</b>. Leave the result open for the next step.
+                Choose <b>Export Item shop → Copy for Studio</b>. Leave the result open in Figma for the
+                update.
               </li>
               <li>
-                Click <b>Paste here</b> in the FigRo window in Studio. Paste the layout, choose
-                <b>Review import</b>, then <b>Create Item shop</b>. For large screens, use
-                <b>Download layout</b> instead.
+                In a blank Studio place, click <b>Paste here</b> and paste. Choose <b>Review import</b>, then
+                <b>Create Item shop</b>.
               </li>
             </ol>
+            <label class="checkpoint"
+              ><input type="checkbox" autocomplete="off" id="shop-ready" /><span
+                >I see Speed tonic priced at 400 in Studio.</span
+              ></label
+            >
+            <details>
+              <summary>Prefer to use a file?</summary>
+              <p>
+                In Figma, choose <b>Download layout</b>. In Studio, choose <b>Choose layout or ZIP</b>, open
+                the layout and review it before creating the shop.
+              </p>
+            </details>
           </div>
           <fieldset class="compare">
-            <legend>Compare the tablet views</legend>
-            <input type="radio" name="view" id="figma" checked /><label for="figma">Figma preview</label>
+            <legend>Follow the sample from Figma to Studio</legend>
+            <input type="radio" name="view" id="welcome" checked /><label for="welcome">Sample</label>
+            <input type="radio" name="view" id="figma" /><label for="figma">Tablet</label>
             <input type="radio" name="view" id="studio" /><label for="studio">Studio Play</label>
+            <figure class="welcome">
+              <a href="Examples/figma-start.png"
+                ><img
+                  src="Examples/figma-start.png"
+                  loading="lazy"
+                  alt="FigRo showing the Item shop sample and the Add sample shop button"
+              /></a>
+              <figcaption>
+                <b>Preview update</b> shows the 325 price without changing your page.
+                <b>Add original shop</b> starts the exercise at 400.
+              </figcaption>
+            </figure>
             <figure class="figma">
               <a href="Examples/figma-panel.png"
                 ><img
@@ -520,9 +730,23 @@
                 the caption, then choose <b>Apply 3 changes</b>. Check the price on your renamed button.
               </li>
               <li>
-                Paste the revision again. Only the caption should remain. Apply it, then try Studio Undo.
+                Open <b>View import details</b> to see what changed. Choose <b>Import another screen</b> and
+                paste the revision again. Only the caption should remain. Apply it, then try Studio Undo.
               </li>
             </ol>
+            <label class="checkpoint"
+              ><input type="checkbox" autocomplete="off" id="update-ready" /><span
+                >SelectTonic shows 325 and still has its Studio name.</span
+              ></label
+            >
+            <details>
+              <summary>Find a change in a long review</summary>
+              <p>
+                Choose a list and open <b>Find</b>. Search for a layer, property or value and press Enter.
+                Bulk changes affect the matches. Text and RichText stay paired. Return to the full review and
+                check the total before applying.
+              </p>
+            </details>
             <p class="note">
               <b>Closed the Figma plugin?</b> The guided change is available on the latest unedited sample
               shop during the same session. You can always edit the original Price layer and export the shop
@@ -537,8 +761,8 @@
                 alt="Open Studio's change list with text, prices and color swatches at full size"
             /></a>
             <figcaption>
-              This shop has a renamed button and a saved Studio caption. FigRo offers the three remaining
-              changes.
+              In this earlier Studio build, we kept a custom caption and renamed the button. Three changes
+              remain.
             </figcaption>
           </figure>
         </div>
@@ -655,7 +879,7 @@
         <div class="split walkthrough">
           <div>
             <h2>See the design before you import</h2>
-            <p>Try this in the Studio plugin without a key or an upload.</p>
+            <p>Open a design in Studio without uploading artwork.</p>
             <ol>
               <li>
                 Click <b>Choose layout or ZIP</b> and open
@@ -737,9 +961,15 @@
           <div>
             <h2>Only using Studio?</h2>
             <p>
-              Create the Item shop sample in the Studio plugin, then choose <b>Try second import</b>. Skip the
-              price and apply the other changes. Choose <b>Review again</b> to apply the change from 400 to
-              325. Daily quests is a separate project. These samples demonstrate UI only.
+              In a blank place, create the Item shop sample in the Studio plugin, then choose
+              <b>Try second import</b>. Skip the price and apply the other changes. Choose
+              <b>Review again</b> to apply the change from 400 to 325. Daily quests is a separate project.
+              These samples demonstrate UI only.
+            </p>
+            <p class="note">
+              You can also open <b>Item shop</b>, <b>Daily quests</b> or <b>Level up</b> from the
+              <code>Examples</code> folder. All three <code>.rbxl</code> files contain editable UI without
+              scripts.
             </p>
             <p class="note">
               Choose one route for each sample. The built-in Studio shop has a different source ID from a shop
@@ -783,8 +1013,32 @@
           </div>
         </div>
       </section>
-      <section>
+      <section id="help">
         <h2>Troubleshooting</h2>
+        <details id="saved-review">
+          <summary>How do I share a preview without the plugins?</summary>
+          <p>
+            In Figma, choose <b>Review → Save review</b>. Inspect the preview, then <b>Save HTML</b>. Anyone
+            with the file can see the artwork and all visible text. Layer names stay private unless you
+            include them.
+          </p>
+          <p>
+            Open the <a href="Examples/Item shop review.html">sample review</a> to switch between four device
+            estimates or print a view. Test the real controls in Studio.
+          </p>
+        </details>
+        <details id="stop-upload">
+          <summary>Can I stop an export?</summary>
+          <p>
+            Choose <b>Stop export</b> and leave FigRo open while it collects the replies. This keeps the image
+            history for requests already sent. It cannot undo an upload or recall a layout delivered to
+            Studio.
+          </p>
+          <p>
+            Export the same artwork for the same owner to continue. Check Creator Dashboard before trying
+            again if a reply is missing.
+          </p>
+        </details>
         <details id="upload-recovery">
           <summary>How do I resume an image upload?</summary>
           <p>
@@ -792,8 +1046,13 @@
             approval, choose <b>Review export</b>. Test that the image loads in your target experience.
           </p>
           <p>
-            If Roblox denies access, check the owner and use a key with asset read and write access. For
-            rejected artwork, choose <b>Select layer in Figma</b> and replace the image.
+            For a permission error, confirm the owner and the account’s permission to upload for that group.
+            An Open Cloud key needs Assets read and write access. You can also
+            <a href="#artwork">match existing images</a> without a key.
+          </p>
+          <p>
+            For a rejected image, choose <b>Select layer in Figma</b>, replace the artwork and export again.
+            Check the new preview and owner before approving the upload.
           </p>
           <p>
             If you lost the response, check Creator Dashboard. Found the image? Enter its ID and choose
@@ -885,16 +1144,21 @@
         <details>
           <summary>Studio cannot connect</summary>
           <p>
-            Confirm both plugins came from the same download. Check the service, allow the plugin's HTTP
-            prompt, keep the importer open on its home screen and request a new pairing code. You can always
-            open a layout file.
+            Use both plugins from the same download. In Figma, open <b>Settings → Check Connect</b>.
+            <b>Copy for support</b> copies service status and version details. Keep keys and pairing codes
+            private.
+          </p>
+          <p>
+            Follow <a href="#transfer">the connection steps</a>, allow the Studio plugin’s HTTP prompt, and
+            leave the importer on its home screen. Request a new pairing code. You can keep working with a
+            layout file while Connect is offline.
           </p>
         </details>
       </section>
     </main>
     <footer>
-      <small>FigRo {{version}}</small><a href="Privacy.txt">Privacy</a><a href="Updates.txt">Reimport rules</a
-      ><a href="Third-party notices.txt">Licenses</a>
+      <a href="#top">Back to top</a><small>FigRo {{version}}</small><a href="Privacy.txt">Privacy</a
+      ><a href="Updates.txt">Reimport rules</a><a href="Third-party notices.txt">Licenses</a>
     </footer>
   </body>
 </html>

@@ -6,7 +6,7 @@ Design a screen in Figma, import it into Roblox Studio and update the same scree
 
 ## Try it
 
-Open **START HERE.html** from an extracted release. It includes setup instructions, screenshots and guided revisions. The **Examples** folder includes three editable, script-free Studio places, five layouts and a ZIP with sample artwork. You can open the places without installing either plugin.
+Open **START HERE.html** from an extracted release. Choose **Preview the shop** to inspect four device estimates before installing. The guide walks through setup, the first import and the 400 to 325 price update. The **Examples** folder includes three editable, script-free Studio places, five layouts and a ZIP with sample artwork. You can open the places without installing either plugin.
 
 On **Windows x64**, extract the entire Windows ZIP to a folder you plan to keep. Run **Set up FigRo for Studio.cmd**, check the proposed destination, then type **I** and press Enter. Restart Studio and open **Plugins → FigRo**. In Figma desktop, import **Figma/manifest.json** from the same folder through **Plugins → Development**. In the lightweight ZIP, follow the manual steps in **START HERE.html**.
 
@@ -14,7 +14,7 @@ Setup verifies the importer and saves a copy of any previous version in `%LOCALA
 
 | Goal | How to get there |
 | --- | --- |
-| Try an example in Figma | On a blank page, open FigRo and preview **Item shop**, **Daily quests** or **Level up**. Click **Add sample** to create editable layers. The same samples are available in **Help**. |
+| Try an example in Figma | On a blank page, open FigRo and preview **Item shop**, **Daily quests** or **Level up**. Choose **Add sample shop**, **Add sample quests** or **Add sample reward** to create editable layers. The same samples are available in **Help**. |
 | Preview in Studio | Open [Quest badges.figro.zip](samples/layouts/Quest%20badges.figro.zip) using **Choose layout or ZIP**. Click **Preview** before entering any IDs. |
 | Check controls before exporting | Choose **Phone**, **Wide phone**, **Tablet** or **Desktop** below the preview. Click the estimate to inspect a warning and locate the control in Figma. |
 | Import without signing in | Select an image-free frame. Choose **Export → Copy for Studio**, paste in FigRo, then review and create. For larger layouts choose **Download layout**. |

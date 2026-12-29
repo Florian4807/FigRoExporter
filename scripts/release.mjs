@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { sampleReview } from './sample-review.mjs';
+import { guide } from './guide.mjs';
 import { config } from './config.mjs';
 import { archive, read, requirePlugin, runtimeFolder, title } from './archive.mjs';
 if (!config.local) await import('./check-hosted.mjs');
@@ -49,6 +50,7 @@ userFiles['Examples/Quest badges.figro.zip'] = await readFile('samples/layouts/Q
 for (const name of ['shop', 'quests', 'shop-touch', 'updated', 'selected', 'level', 'gold'])
   userFiles['Examples/' + name + '.jpg'] = await readFile('docs/images/studio-' + name + '.jpg');
 for (const name of [
+  'figma-start',
   'figma-panel',
   'figma-level',
   'studio-review',
@@ -59,15 +61,7 @@ for (const name of [
   'studio-kept',
 ])
   userFiles['Examples/' + name + '.png'] = await readFile('docs/images/' + name + '.png');
-userFiles['START HERE.html'] = (await read('docs/start.html'))
-  .replaceAll('{{version}}', config.version)
-  .replaceAll('{{origin}}', config.origin)
-  .replace(
-    '<!-- transfer -->',
-    config.local
-      ? 'Start <b>Connect / Start FigRo.cmd</b> on Windows or <b>Start FigRo.command</b> on macOS. Keep the window open during pairing and uploads. The lightweight package needs Node.js 22.14 or newer. The Windows bundle includes it.'
-      : 'Both plugins are configured for the hosted service at <b>' + config.origin + '</b>.',
-  );
+userFiles['START HERE.html'] = await guide();
 userFiles['Privacy.txt'] = await read('PRIVACY.md');
 userFiles['Updates.txt'] = await read('REIMPORT.md');
 let licenses = '';

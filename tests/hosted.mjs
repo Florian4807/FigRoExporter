@@ -17,6 +17,13 @@ const client = unzipSync(await readFile('dist/' + title + '-hosted.zip'));
 const deployment = unzipSync(await readFile(dir + '.zip'));
 const manifest = JSON.parse(Buffer.from(client['Figma/manifest.json']).toString());
 assert(!Object.keys(client).some((path) => path.startsWith('Connect/')));
+const guide = Buffer.from(client['START HERE.html']).toString();
+assert(guide.includes('hosted service') && guide.includes(config.origin));
+assert(
+  !/Start FigRo\.cmd|Start FigRo\.command|Set up FigRo for Studio|localhost:|<!-- (transfer|studio-setup) -->|\{\{/.test(
+    guide,
+  ),
+);
 assert(manifest.networkAccess.allowedDomains.includes(config.origin));
 assert(!manifest.networkAccess.devAllowedDomains);
 assert(!Object.keys(deployment).some((path) => path.includes('.env')));

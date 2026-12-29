@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { guide } from './guide.mjs';
 import { config } from './config.mjs';
 import { archive, read, requirePlugin, sha256, title } from './archive.mjs';
 const { unzipSync } = requirePlugin('fflate');
@@ -74,13 +75,5 @@ files['Set up FigRo for Studio.cmd'] = [
   'exit /b %status%',
   '',
 ].join('\r\n');
-files['START HERE.html'] = Buffer.from(files['START HERE.html'])
-  .toString('utf8')
-  .replace('<details id="manual-setup" open>', '<details id="manual-setup">')
-  .replace(
-    '<!-- studio-setup -->',
-    '<p>Open <b>Set up FigRo for Studio.cmd</b> in the extracted folder. Check the version and destination. Press <b>I</b>, then Enter to install. Restart Studio and open <b>Plugins → FigRo</b>.</p>' +
-      '<p>To undo an update, open setup again and choose <b>R</b>. To move a matching installation to backups, type <b>REMOVE</b>.</p>' +
-      '<p class="note">Backups stay in <code>%LOCALAPPDATA%\\FigRo\\Studio backups</code>. For manual recovery, close Studio and copy the desired .bak file to the Plugins folder as <code>FigRoImporter.lua</code>. Keep one active copy.</p>',
-  );
+files['START HERE.html'] = await guide({ windows: true });
 await archive(title + '-Windows', files);

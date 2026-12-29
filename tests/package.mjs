@@ -174,7 +174,19 @@ try {
   await page.goto(pathToFileURL(resolve(root, 'START HERE.html')).href);
   assert.equal(await page.locator('#manual-setup').evaluate((el) => el.open), !windows);
   assert.equal((await page.locator('#install').innerText()).includes('Set up FigRo for Studio.cmd'), windows);
-  assert(!/<!-- transfer -->|\{\{/.test(await page.content()));
+  assert(!/<!-- (transfer|studio-setup) -->|\{\{/.test(await page.content()));
+  assert.equal(await page.locator('script').count(), 0);
+  const connections = await page.locator('#transfer').innerText();
+  assert.match(connections, /Connect\/Start FigRo\.cmd/);
+  assert.equal(connections.includes('Start FigRo.command'), !windows);
+  assert.equal(connections.includes('Install Node.js'), !windows);
+  assert.equal(await page.locator('#restore').count(), windows ? 1 : 0);
+  assert.equal(await page.locator('.actions a + a').getAttribute('href'), 'Examples/Item shop review.html');
+  assert.match(await page.locator('#try').innerText(), /Add sample shop[\s\S]*Try sample shop/);
+  assert.match(await page.locator('#try').innerText(), /Preview update[\s\S]*Add original shop/);
+  assert.equal(await page.locator('#welcome').isChecked(), true);
+  assert.equal(await page.locator('#try .welcome img').isVisible(), true);
+  assert.equal(await page.locator('.checkpoint input:checked').count(), 0);
   const references = await page.evaluate(() =>
     [...document.querySelectorAll('img[src],a[href]')].map(
       (n) => n.getAttribute('src') || n.getAttribute('href'),
@@ -200,6 +212,13 @@ try {
   assert.match(await page.locator('#preview').innerText(), /Quest badges.figro.zip[\s\S]*Load Roblox images/);
   for (const width of [1250, 780, 375, 320]) {
     await page.setViewportSize({ width, height: 840 });
+    for (const id of ['figma-ready', 'studio-ready', 'shop-ready', 'update-ready']) {
+      const input = page.locator('#' + id);
+      await input.press('Space');
+      assert(await input.isChecked());
+      await page.locator('.checkpoint').filter({ has: input }).locator('span').click();
+      assert(!(await input.isChecked()));
+    }
     for (const id of ['updated', 'selected', 'original']) {
       await page.locator('label[for="' + id + '"]').click();
       assert.equal(await page.locator('.demo figure:visible').count(), 1);
@@ -210,7 +229,7 @@ try {
     assert(await page.locator('#updated').isChecked());
     if (width === 1250 || width === 375)
       await page.locator('.hero').screenshot({ path: 'test-results/guide-demo-' + width + '.png' });
-    for (const id of ['figma', 'studio']) {
+    for (const id of ['welcome', 'figma', 'studio']) {
       await page.locator('label[for="' + id + '"]').click();
       assert(await page.locator('#' + id).isChecked());
       assert(await page.locator('figure.' + id + ' img').isVisible());
@@ -230,6 +249,27 @@ try {
     assert(await page.locator('#imported').isChecked());
     if (width === 1250 || width === 375)
       await page.locator('#styles').screenshot({ path: 'test-results/guide-styles-' + width + '.png' });
+    for (const id of [
+      'replace-figma',
+      ...(windows ? ['restore'] : []),
+      'saved-review',
+      'stop-upload',
+      'upload-recovery',
+    ]) {
+      const toggle = page.locator('#' + id + ' summary');
+      await toggle.click();
+      assert(
+        await page
+          .locator('#' + id + ' p')
+          .first()
+          .isVisible(),
+      );
+      assert(
+        await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+        id + ' overflow at ' + width,
+      );
+      await toggle.click();
+    }
     await page.locator('#recovery summary').click();
     assert.match(await page.locator('#recovery').innerText(), /Select in Explorer[\s\S]*TextButton/);
     for (const id of ['blocked', 'corrected', 'blocked']) {

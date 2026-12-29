@@ -233,6 +233,10 @@ Sandbox tests hold a ZIP render, pause the first storage write, interrupt a retr
 
 The dock test creates 32 offers and searches by name, property, value, punctuation and reason. A filtered bulk action and an individual skip leave 18 automatic edits selected. Applying them preserves a separately edited caption and a renamed object. A repeat import offers the other 13 changes. A second test matches text whose RichText mode also changed and checks both are shown and deferred together. Search retains the page across Preview, theme and resize. The import summary omits sample identifiers, names and values. These checks use simulated widget events with the compiled importer. Text selection and focus in Studio still need a live pass.
 
+### RC20 installation guide
+
+The Windows, lightweight and hosted instructions are built from the same offline guide. Tests check the available launchers, manual setup state, internal links and four optional checkpoints. They switch between the sample picker, tablet preview and Studio Play at 320, 375, 780 and 1250 px. The sample picker and tablet screenshots come from the compiled panel with a simulated Figma host. Studio captures show earlier live builds. Opening the guide, marking progress and switching screenshots require no script or connection. The hosted check uses a placeholder origin and a test plugin ID.
+
 ## Before public release
 
 Use private development files, an isolated Studio test place and authorized test accounts. Record the exact build and any issues. Keep credentials, pairing codes and design contents out of public test reports.
