@@ -928,7 +928,7 @@ local function makePanel(host, light, active)
         caption(
             action,
             "Instructions",
-            "Paste Roblox image IDs or select uploaded decals in Explorer. No files are uploaded here.",
+            "Paste an ID such as 1234 or 1234&version=3, or select decals in Explorer. No files are uploaded here.",
             13,
             colors.dim
         )

@@ -151,6 +151,34 @@ test('pairing, queued layouts and sessions expire independently', async (t) => {
   await call('link/send', { sender, layout: sample }, 410);
 });
 
+test('direct transfers keep version pins and refuse malformed or ambiguous image references', async (t) => {
+  const { call } = await helper(t);
+  const { code, receiver } = await call('link/start');
+  const { sender } = await call('link/connect', { code });
+  const post = (assetId, status) =>
+    call(
+      'link/send',
+      {
+        sender,
+        layout: { ...sample, root: { ...sample.root, isImage: true, assetId } },
+      },
+      status,
+    );
+  for (const invalid of [
+    '123',
+    'rbxassetid://123?version=1',
+    'rbxassetid://123&version=0',
+    'rbxassetid://123&version=2&version=4',
+    'rbxassetid://123&version=0009',
+    'rbxassetid://123456789012345678901',
+    ['rbxassetid://123'],
+  ])
+    await post(invalid, 400);
+  const ref = 'rbxassetid://99000000000000000001&version=31';
+  await post(ref, 200);
+  assert.equal((await call('link/receive', { receiver })).layout.root.assetId, ref);
+});
+
 test('bad payloads and foreign browser origins are rejected before delivery', async (t) => {
   const { call, origin } = await helper(t);
   const { code } = await call('link/start');

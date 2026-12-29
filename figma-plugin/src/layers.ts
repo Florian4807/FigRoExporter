@@ -46,6 +46,11 @@ const TYPE = 'figroTypeV2',
   ASSET = 'figroAssetId',
   HEADING = 'figroLargeHeading';
 const read = (node: SceneNode, key: string) => node.getPluginData?.(key) || '';
+// Manually linked references are separate from numeric upload receipts.
+function imageReference(value: string) {
+  const match = /^(?:rbxassetid:\/\/)?([1-9]\d{0,19})(?:[?&]version=([1-9]\d{0,19}))?$/.exec(value.trim());
+  return match ? match[1] + (match[2] ? '&version=' + match[2] : '') : '';
+}
 const legacyTokens =
   /_(imagebutton|textbutton|button|btn|image|img|white|textbox|input|scroll|scrollingframe|ignore|vpf|canvas|grid|uilist|list|lock)$/i;
 export function applyMetadata(node: SceneNode, field: string, value: string) {
@@ -57,8 +62,8 @@ export function applyMetadata(node: SceneNode, field: string, value: string) {
       throw new Error('Choose a shorter Studio name without line breaks.');
     node.setPluginData(NAME, value.trim());
   } else if (field === 'asset') {
-    const id = value.trim().replace(/^rbxassetid:\/\//, '');
-    if (id && !/^[1-9]\d{0,19}$/.test(id)) throw new Error('Enter a numeric Roblox image ID.');
+    const id = imageReference(value);
+    if (value.trim() && !id) throw new Error('Enter a Roblox image ID such as 1234 or 1234&version=3.');
     node.setPluginData(ASSET, id);
   } else if (field === 'heading') {
     if (node.type !== 'TEXT' || describeLayer(node).role !== 'TextLabel')
@@ -154,7 +159,7 @@ export function describeLayer(node: SceneNode) {
   const role = chosen === 'Auto' ? automatic : chosen;
   const heading = node.type === 'TEXT' && role === 'TextLabel' && read(node, HEADING) === '1';
   const image = role === 'ImageLabel' || role === 'ImageButton';
-  const asset = image && /^[1-9]\d{0,19}$/.test(read(node, ASSET)) ? read(node, ASSET) : '';
+  const asset = image ? imageReference(read(node, ASSET)) : '';
   let warning = '';
   if (role === 'Ignored') warning = 'This layer and its children will be skipped.';
   else if (image && 'children' in node && node.children.length)

@@ -189,6 +189,12 @@ other.Texture = "rbxassetid://300"
 other.Parent = folder
 assert(not pcall(match))
 assert(pool[key] == decal.Texture and #folder:GetChildren() == 3)
+other.Texture = "rbxassetid://100&version=2"
+assert(not pcall(match))
+decal.Texture = "https://www.roblox.com/asset/?id=100&version=2"
+assert(match() == 1 and pool[key] == "rbxassetid://100&version=2")
+other.Texture = "rbxassetid://100&version=3"
+assert(not pcall(match) and pool[key] == "rbxassetid://100&version=2")
 print("Matching selected images leaves originals intact and blocks ambiguous matches")
 
 local function legacyHistory(object)

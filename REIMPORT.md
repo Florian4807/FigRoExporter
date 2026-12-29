@@ -29,7 +29,8 @@ Back returns to the original list or review. Editing a match can change the prop
 
 Open the original `.figro.zip` in FigRo for Studio. The importer reads it in memory and leaves the files on disk untouched. Each distinct PNG needs a Roblox image ID. A single match can serve multiple layers. Preview thumbnails come from the Figma export. They cannot confirm whether Roblox will display the asset.
 
-- Paste a numeric image ID or `rbxassetid://` followed by the ID. Choose **Find missing** to focus the next empty or invalid field.
+- Paste an image ID such as `1234` or a version such as `rbxassetid://1234&version=3`. The prefix is optional in the ID field. FigRo keeps the version when saving the match. Changing just the version shows an Image change in review. Choose **Find missing** to focus the next empty or invalid field.
+- To pin an existing image before export, enter its reference under **Existing image ID** in Figma. This skips uploading. Check access to that version in the destination experience. The separate recovery prompt for an interrupted upload requires the numeric asset ID so Connect can verify the upload with Roblox.
 - For new artwork, extract the PNGs and upload them to the intended owner through Roblox. Keep the filename prefixes. Select the corresponding decals or their folder in Explorer and choose **Match selected decals**. A match fills blank fields only. Clear an existing ID first if you want to replace it.
 - Choose **Review layout**. The **Images** button takes you back to the matches. If you change a match after reviewing, check the new review again. Your place changes only when you confirm.
 - The imported screen remembers the PNG fingerprint and the last accepted design ID. Later imports of that same frame reuse the match, even after you reopen Studio. A different PNG needs its own match. Skipping the change retains the original association. You can review local image edits under **Kept** or **Conflicts**.

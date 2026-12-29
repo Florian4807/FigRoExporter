@@ -504,14 +504,11 @@ local function buildUI(node, parentInstance, parentW, parentH, childIndex, bindi
         assert(type(assetId) == "string" and assetId ~= "", "Missing image for " .. node.name)
         if previewRows then
             table.insert(previewRows, { object = obj, key = assetId, width = node.width, height = node.height })
-        elseif assetId:match("^rbxassetid://[1-9]%d*$") then
+        elseif imageId(assetId) == assetId then
             obj.Image = assetId
         else
             local texture = (bindings or pool)[assetId]
-            assert(
-                texture and texture:match("^rbxassetid://[1-9]%d*$"),
-                "Match the image for " .. node.name .. " first."
-            )
+            assert(texture and imageId(texture) == texture, "Match the image for " .. node.name .. " first.")
             obj.Image = texture
         end
         -- Force images to have clear background, prioritize image content

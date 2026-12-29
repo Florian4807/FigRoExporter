@@ -1,15 +1,5 @@
 -- Keep proposals separate from the session's preselected decals.
 -- Several layers can share one rendered PNG. Group only by its export key.
-local function imageId(text)
-    if #text > 96 then
-        return
-    end
-    local id = text:match("^%s*(.-)%s*$"):gsub("^rbxassetid://", "")
-    if #id <= 20 and id:match("^[1-9]%d*$") then
-        return "rbxassetid://" .. id
-    end
-end
-
 -- A local edit to Image must never be mistaken for a new design asset.
 -- Reuse only the previous design's accepted ID for this exact screen.
 local function savedMatch(item)

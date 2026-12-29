@@ -10,6 +10,20 @@ local allowedClasses = {
     ViewportFrame = true,
     ScrollingFrame = true,
 }
+-- Store references losslessly. Only marketplace lookups use the numeric ID.
+local function imageId(text)
+    if type(text) ~= "string" or #text > 96 then
+        return nil
+    end
+    local body = text:match("^%s*(.-)%s*$"):gsub("^rbxassetid://", "")
+    local id, version = body:match("^([1-9]%d*)[?&]version=([1-9]%d*)$")
+    id = id or body:match("^[1-9]%d*$")
+    if not id or #id > 20 or (version and #version > 20) then
+        return nil
+    end
+    return "rbxassetid://" .. id .. (version and "&version=" .. version or "")
+end
+
 local function validateLayout(data)
     assert(type(data) == "table" and type(data.root) == "table", "Choose a complete FigRo layout.")
     assert(data.figmaVersion == nil or data.figmaVersion == "2.0", "Re-export with FigRo 2.")
@@ -49,7 +63,7 @@ local function validateLayout(data)
             assert(
                 type(id) == "string"
                     and #id <= 64
-                    and (id:match("^rbxassetid://[1-9]%d*$") or id:match("^fr%x+$") or id:match("^%d+$")),
+                    and (imageId(id) == id or id:match("^fr%x+$") or id:match("^%d+$")),
                 "Missing image for " .. node.name .. ". Choose a Roblox image ID in Figma or match a ZIP decal."
             )
             if #id == 26 and id:match("^fr%x+$") then

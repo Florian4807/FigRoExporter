@@ -63,6 +63,7 @@ local function open(name)
 end
 assert(normalize("  rbxassetid://12345  ") == "rbxassetid://12345")
 assert(normalize("99999999999999999999") == "rbxassetid://99999999999999999999")
+assert(normalize(" 99000000000000000001?version=3 ") == "rbxassetid://99000000000000000001&version=3")
 for _, bad in
     {
         "",
@@ -75,6 +76,12 @@ for _, bad in
         "rbxtemp://22",
         "https://invalid.test/1",
         "12\n34",
+        "rbxassetid://1&version=0",
+        "123&version=01",
+        "1&version=5&version=4",
+        "23&version=123456789012345678901",
+        "12&version=-1",
+        "1?version=1#",
     }
 do
     assert(not normalize(bad))
@@ -105,15 +112,16 @@ do
     assert(off == vec(0, 15) and rect == vec(40, 10))
     off, rect = crop(1, 800)
     assert(off == vec(19, 0) and rect == vec(1, 40))
-    preview.rows[1].text = "1234"
+    preview.rows[1].text = "1234&version=5"
     local linked = prepare(data, preview)
-    assert(linked.linked == 2 and linked.rows[6].asset == "rbxassetid://1234")
+    assert(linked.linked == 2 and linked.rows[6].asset == "rbxassetid://1234&version=5")
     assert(linked.rows[6].object.Image == "" and linked.rows[1].object.Image == "")
     assert(linked.rows[1].path:find("Quest 1 / Badge", 1, true))
     assert(linked.rows[1].path ~= linked.rows[6].path)
     linked.rows[6].object = { IsLoaded = false }
     linked.rows[1].object = { IsLoaded = true }
     local partial = snapshot(linked, preview, false)
+    assert(partial.rows[1].id == "1234&version=5" and partial.rows[6].id == partial.rows[1].id)
     assert(partial.missing == 4 and partial.linked == 2 and partial.loaded == 1 and partial.unresolved == 1)
     assert(partial.rows[1].index == 6 and partial.rows[6].index == 1)
     assert(partial.rows[1].field == 1 and partial.rows[6].field == 1)
@@ -230,6 +238,20 @@ local _, fresh = open("first")
 local remembered, count = bind(fresh)
 assert(count == 5 and #plan(data, nil, nil, remembered).changes == 0)
 local nextData, revised = open("revised")
+fresh.rows[2].text = "102&version=3"
+local pinned = plan(data, nil, nil, bind(fresh))
+assert(pinned.edited == 1 and pinned.updates[1].field == "Image")
+commit(pinned)
+root = reload()
+second = root["Quest 2"].Badge
+local _, restored = open("first")
+assert(restored.rows[2].text == "102&version=3" and second.Image == "rbxassetid://102&version=3")
+restored.rows[2].text = "102&version=4"
+local repin = plan(data, nil, nil, bind(restored))
+assert(repin.edited == 1 and repin.updates[1].field == "Image")
+commit(repin)
+assert(second.Image == "rbxassetid://102&version=4" and #plan(data, nil, nil, bind(restored)).changes == 0)
+print("Versioned artwork survives preview, import, saved match, repin and repeat")
 local _, reuse, need = bind(revised)
 assert(reuse == 4 and need == 2)
 revised.rows[2].text = "222"
@@ -259,11 +281,11 @@ local _, otherReady = bind(collect(other))
 assert(otherReady == 0, "Saved matches must not leak across screens")
 local node = nextData.root.children[2].children[1]
 local newKey = node.assetId
-node.assetId = "rbxassetid://444"
+node.assetId = "rbxassetid://444&version=2"
 local conflict = plan(nextData, nil, nil, bindings)
 assert(#conflict.conflicts == 1)
 commit(plan(nextData, nil, { [conflict.conflicts[1].key] = "figma" }, bindings))
-assert(second.Image == "rbxassetid://444" and not base().imageKey)
+assert(second.Image == "rbxassetid://444&version=2" and not base().imageKey)
 node.assetId = newKey
 assert(collect(nextData).rows[2].text == "", "A new direct ID must invalidate the old artwork match")
 print("Offline ZIPs, optional thumbnails, malformed archives, scoped matches, saved IDs and art revisions passed")

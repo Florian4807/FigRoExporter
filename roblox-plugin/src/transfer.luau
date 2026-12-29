@@ -149,6 +149,16 @@ local function decalKey(name)
     return clean:match("^(%d+)__")
 end
 
+local function artworkReference(raw)
+    if type(raw) ~= "string" then
+        return nil
+    end
+    local legacy = raw:match("^https?://www%.roblox%.com/asset/?%?id=(.+)$")
+        or raw:match("^https?://roblox%.com/asset/?%?id=(.+)$")
+        or raw:match("^https?://assetdelivery%.roblox%.com/v1/asset/?%?id=(.+)$")
+    return imageId(legacy or raw)
+end
+
 local function matchSelected(wanted)
     local selected = Selection:Get()
     local candidates, seen, found = {}, {}, {}
@@ -170,9 +180,8 @@ local function matchSelected(wanted)
     assert(#candidates > 0, "Select the uploaded decals or their folder in Explorer first.")
     local count = 0
     for _, item in ipairs(candidates) do
-        local raw = item.Texture
-        local image = raw:match("^rbxassetid://([1-9]%d*)$") or raw:match("[?&]id=([1-9]%d*)")
-        if image then
+        local asset = artworkReference(item.Texture)
+        if asset then
             local key = decalKey(item.Name)
             if not key then
                 local old = item:GetAttribute("Id")
@@ -180,16 +189,16 @@ local function matchSelected(wanted)
                     key = decalKey(old .. "__")
                 end
             end
-            if not key then
+            local image = tonumber(asset:match("^rbxassetid://(%d+)"))
+            if not key and image and image <= 9007199254740991 then
                 local ok, info = pcall(function()
-                    return MarketplaceService:GetProductInfoAsync(tonumber(image), Enum.InfoType.Asset)
+                    return MarketplaceService:GetProductInfoAsync(image, Enum.InfoType.Asset)
                 end)
                 if ok and info then
                     key = decalKey(info.Name)
                 end
             end
             if key and (not wanted or wanted[key]) then
-                local asset = "rbxassetid://" .. image
                 assert(
                     not found[key] or found[key] == asset,
                     "Two decals have the same filename prefix. Select the correct one."

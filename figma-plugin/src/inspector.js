@@ -93,9 +93,9 @@ export function showInspection(scroll = false) {
     )
     .join('');
   const advanced = item.image
-    ? '<label>Existing image ID<input id="asset" inputmode="numeric" value="' +
+    ? '<label>Existing image ID<input id="asset" maxlength="96" autocomplete="off" spellcheck="false" value="' +
       esc(item.asset) +
-      '" placeholder="Upload on export"></label><p>Use an existing Roblox image to skip uploading this layer.</p>'
+      '" placeholder="Upload on export"></label><p>Skip uploading with an ID or pinned version such as 1234&amp;version=3.</p>'
     : '';
   $('#details').innerHTML =
     '<div class="pane stack"><div class="row">' +

@@ -82,7 +82,7 @@ local function previewSnapshot(design, art, timedOut)
             path = row.path,
             index = index,
             field = fields[row.key],
-            id = row.asset and row.asset:match("^rbxassetid://(%d+)$"),
+            id = row.asset and row.asset:sub(#"rbxassetid://" + 1),
             ready = ready,
         }
         table.insert(if not row.asset then missing elseif ready then loaded else checking, entry)

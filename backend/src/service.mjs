@@ -112,7 +112,8 @@ function validateLayout(layout, config) {
     );
     if (node.isImage)
       check(
-        /^rbxassetid:\/\/[1-9]\d*$/.test(node.assetId),
+        typeof node.assetId === 'string' &&
+          /^rbxassetid:\/\/[1-9]\d{0,19}(?:&version=[1-9]\d{0,19})?$/.test(node.assetId),
         400,
         'Upload or replace the missing images first.',
       );

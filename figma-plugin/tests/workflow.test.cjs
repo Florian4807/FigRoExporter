@@ -56,6 +56,37 @@ test('image manager shows only flattened leaves and supports manual asset IDs', 
   assert.equal(JSON.parse(msg.json).root.children[0].assetId, 'rbxassetid://4812');
   assert.equal(h.calls.length, 0);
 });
+test('versioned image pins keep all digits across metadata, ZIP and layout export without upload', async () => {
+  const h = harness();
+  await h.open(layer('s', 'Shop', 'FRAME', [imageNode('v', 'Icon', 1)]));
+  const set = (value) => h.message('metadata', { field: 'asset', id: 'v', value });
+  const pin = '99000000000000000002&version=23';
+  await set(' rbxassetid://' + pin.replace('&', '?') + ' ');
+  assert.equal(h.last('screen').hierarchy.children[0].asset, pin);
+  assert.equal(h.last('screen').counts.upload, 0);
+  for (const invalid of [
+    'rbxassetid://',
+    '34&version=2&version=3',
+    '4&version=00',
+    '123&Version=2',
+    '0',
+    '123&version=-1',
+    '3.2',
+    '1&version=123456789012345678901',
+  ]) {
+    await set(invalid);
+    assert.equal(h.last('screen').hierarchy.children[0].asset, pin);
+  }
+  for (const action of ['file', 'zip', 'copy']) {
+    const output = await h.message('export', { action, rootId: 's' });
+    assert.equal(JSON.parse(output.json).root.children[0].assetId, 'rbxassetid://' + pin);
+  }
+  await set('999&version=24');
+  assert.equal(h.last('screen').hierarchy.children[0].asset, '999&version=24');
+  await set('');
+  assert.equal(h.last('screen').counts.upload, 1);
+  assert.equal(h.calls.length, 0);
+});
 test('changed owner and image approval cannot trigger a hidden upload', async () => {
   const h = harness();
   await h.open(layer('s', 'Shop', 'FRAME', [imageNode('v', 'Icon', 1)]));
