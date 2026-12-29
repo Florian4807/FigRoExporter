@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { request } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { once } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
@@ -105,25 +106,59 @@ if (windows && process.platform === 'win32') {
     await rm(profile, { recursive: true, force: true });
   }
 }
-const runtime =
-  entries['Connect/runtime/node.exe'] && process.platform === 'win32'
-    ? resolve(root, 'Connect/runtime/node.exe')
-    : process.execPath;
-const child = spawn(runtime, ['FigRo Connect.cjs'], {
+// Exercise the launch file in the download. A Windows package checked on
+// another OS can only run the service with that machine's own Node runtime.
+const winHost = process.platform === 'win32';
+const command = winHost ? process.env.ComSpec : windows ? process.execPath : '/bin/sh';
+const args = winHost
+  ? ['/d', '/c', 'Start FigRo.cmd']
+  : windows
+    ? ['FigRo Connect.cjs', '--interactive']
+    : ['Start FigRo.command'];
+const options = {
   cwd: resolve(root, 'Connect'),
   windowsHide: true,
-  stdio: ['ignore', 'pipe', 'pipe'],
-  env: process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {},
+  env: {
+    ...(winHost ? { SystemRoot: process.env.SystemRoot } : {}),
+    PATH: dirname(process.execPath) + (winHost ? '' : ':/usr/bin:/bin'),
+    ...(!winHost && windows ? {} : { NODE_OPTIONS: '--figro-invalid-inherited-option' }),
+  },
+};
+const child = spawn(command, args, options);
+let output = '';
+child.stdout.on('data', (bytes) => {
+  output += bytes.toString();
 });
-const exit = once(child, 'exit');
-const stop = setTimeout(() => child.kill(), 15000);
+child.stderr.on('data', (bytes) => {
+  output += bytes.toString();
+});
+const exit = once(child, 'close');
+const stop = setTimeout(() => child.kill(), 45000);
+async function printed(phrase) {
+  while (!output.includes(phrase)) {
+    if (child.exitCode !== null || child.signalCode !== null)
+      throw Error(output || 'Launcher stopped unexpectedly.');
+    await Promise.race([
+      once(child.stdout, 'data'),
+      exit.then(() => {
+        if (!output.includes(phrase)) throw Error(output || 'Could not start Connect.');
+      }),
+    ]);
+  }
+}
+let slow;
 try {
-  await Promise.race([
-    once(child.stdout, 'data'),
-    exit.then(() => {
-      throw Error('Cannot start packaged service. Close other local Connect instances first.');
-    }),
-  ]);
+  await printed('type Q and press Enter');
+  assert.match(output, /Roblox sign-in is not configured/);
+  const duplicate = spawnSync(command, args, {
+    ...options,
+    input: 'Q\r\n',
+    timeout: 20000,
+    encoding: 'utf8',
+  });
+  assert.ifError(duplicate.error);
+  assert.equal(duplicate.status, 1, duplicate.stdout);
+  assert.match(duplicate.stdout + duplicate.stderr, /port is in use.*Check Connect/);
   const send = async (route, payload = {}) => {
     const r = await fetch(config.origin + '/v2/' + route, {
       method: 'POST',
@@ -151,11 +186,43 @@ try {
   await send('link/report', { receiver, receipt, state: 'partial' });
   assert.equal((await send('link/status', { sender, receipt })).state, 'partial');
   await send('link/close', { receiver });
-  console.log(name + ' server passed pairing, layout delivery and disconnect.');
+
+  // Hold a real request open. Quitting must close the listeners and let the
+  // existing response finish. A second invocation must not displace this one.
+  slow = request(config.origin + '/v2/health', {
+    method: 'POST',
+    agent: false,
+    headers: {
+      'X-FigRo-Protocol': '2',
+      'Content-Type': 'application/json',
+      Expect: '100-continue',
+      'Content-Length': 2,
+      Connection: 'close',
+    },
+  });
+  const sent = once(slow, 'continue');
+  slow.flushHeaders();
+  await sent;
+  const response = once(slow, 'response');
+  child.stdin.end('Q\r\n');
+  await printed('Waiting for open requests');
+  slow.end('{}');
+  const [reply] = await response;
+  let data = '';
+  for await (const bytes of reply) data += bytes;
+  assert.equal(reply.statusCode, 200);
+  assert.equal(JSON.parse(data).version, config.version);
+  const [exitCode] = await exit;
+  assert.equal(exitCode, 0, output);
+  assert.match(output, /Connect stopped/);
+  console.log(
+    name + ' launcher passed duplicate start, pairing, layout delivery, disconnect and graceful stop.',
+  );
 } finally {
-  clearTimeout(stop);
-  child.kill();
+  slow?.destroy();
+  if (!child.stdin.destroyed && !child.stdin.writableEnded) child.stdin.end('Q\r\n');
   await exit;
+  clearTimeout(stop);
 }
 
 const browser = await chromium.launch({

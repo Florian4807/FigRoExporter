@@ -30,6 +30,8 @@ FigRo follows the Figma editor theme. On the blank screen, **Preview update** co
 
 **Keyboard shortcuts** work while the panel has focus. Use Ctrl+F or ⌘F to find a layer, arrow keys to browse and expand groups, Enter to inspect and Escape to clear the search. Use Left and Right on the Preview, Images and Review tabs. Focus the resize handle and press an arrow key to resize, or hold Shift for a larger step.
 
+The local launcher shows whether browser sign-in is configured. Leave it open during transfers. After the last transfer, type **Q** and press Enter. Connect waits for open requests and clears the pairing session when it exits.
+
 **Settings → Check Connect** tests whether the service responds, compares versions and shows available image features. **Copy for support** copies only the displayed status and version details. The check sends no design data, keys or pairing codes. Roblox permissions are checked separately when you upload.
 
 ### Share a screen review

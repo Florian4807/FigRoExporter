@@ -424,6 +424,10 @@ async function finishAuth(body, store, env, config, request, now) {
   };
 }
 
+export function oauthConfigured(env) {
+  return /^[1-9]\d{0,63}$/.test(env.ROBLOX_CLIENT_ID || '');
+}
+
 export function createService({
   config,
   env = process.env,
@@ -431,7 +435,7 @@ export function createService({
   request = fetch,
   store = config.local ? memoryStore(now) : redisStore(env),
 }) {
-  const oauth = /^[1-9]\d{0,63}$/.test(env.ROBLOX_CLIENT_ID || '');
+  const oauth = oauthConfigured(env);
   const pngLimit = config.local ? maxPng : 4 * 1024 * 1024;
   const handler = async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');

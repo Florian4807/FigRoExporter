@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { config } from '../scripts/config.mjs';
-import { createService } from './src/service.mjs';
+import { createInterface } from 'node:readline';
+import { createService, oauthConfigured } from './src/service.mjs';
 
 const listeners = [];
 const port = config.local ? config.localPort : Number(process.env.PORT || 3000);
@@ -15,6 +16,37 @@ function listen(app, host) {
       resolve();
     });
   });
+}
+// Only the local double-click launchers accept console commands. Close both
+// loopback listeners before waiting for outstanding requests to finish.
+function interactiveConsole() {
+  const input = createInterface({ input: process.stdin, terminal: false, historySize: 0 });
+  let stopping = false;
+  function stop() {
+    if (stopping) return;
+    stopping = true;
+    input.close();
+    console.log('Stopping Connect. Waiting for open requests to finish.');
+    let pending = listeners.length;
+    for (const server of listeners)
+      server.close(() => {
+        if (--pending === 0) console.log('Connect stopped. Pair again the next time you start it.');
+      });
+  }
+  process.once('SIGINT', stop);
+  input.on('line', (line) => {
+    if (line.trim().toLowerCase() === 'q') stop();
+  });
+  input.on('error', () => {
+    input.close();
+    console.log('Console input unavailable. Press Ctrl+C to stop.');
+  });
+  console.log(
+    oauthConfigured(process.env)
+      ? 'Roblox sign-in is configured. Confirm the owner in Figma before uploading.'
+      : 'Roblox sign-in is not configured. Pairing still works. Use an authorized key or a ZIP for images.',
+  );
+  console.log('When your transfer is complete, type Q and press Enter to stop Connect.');
 }
 async function start() {
   const app = createService({ config });
@@ -32,13 +64,14 @@ async function start() {
   console.log(
     'Open FigRo in Studio and choose Pair with Figma. Enter the code in Figma. Keep this window open.',
   );
-  console.log('Press Ctrl+C to stop.');
+  if (config.local && process.argv.includes('--interactive')) interactiveConsole();
+  else console.log('Press Ctrl+C to stop.');
 }
 start().catch((err) => {
   for (const server of listeners) server.close();
   console.error(
     err.code === 'EADDRINUSE'
-      ? 'The FigRo port is in use. If Connect is already running, use that window.'
+      ? 'The FigRo port is in use. Open Settings > Check Connect in Figma. Use the matching version or stop the earlier copy and try again.'
       : 'Could not start FigRo Connect. Check the service configuration.',
   );
   process.exitCode = 1;

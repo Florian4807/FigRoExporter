@@ -4,7 +4,9 @@ FigRo Connect handles optional pairing, browser sign-in and image uploads. A cop
 
 ## Local edition
 
-The default build uses a loopback HTTP service at `http://localhost:34892`. Run `npm run connect` from the repository or open the Start FigRo launcher in the release. Use the same computer for Figma, Studio and the service. Stop it with Ctrl+C. Stopping the service clears local pairing data. It does not revoke a Roblox credential.
+The default build uses a loopback HTTP service at `http://localhost:34892`. Run `npm run connect` from the repository or open the Start FigRo launcher in the release. Use the same computer for Figma, Studio and the service. The packaged launcher checks for the service file and a compatible runtime. It ignores inherited `NODE_OPTIONS` and `NODE_PATH` settings. The Windows bundle also checks the runtime byte length before launching. Verify the ZIP checksum for integrity.
+
+Finish the transfer first, then type Q and press Enter in the launcher. The service closes the listeners and waits for open requests. Use Ctrl+C for `npm run connect`. Stopping the service clears local pairing data. It does not revoke a Roblox credential.
 
 The Windows x64 package includes the pinned Node distribution executable and license. The portable download needs Node.js 22.14 or newer. On macOS or Linux, you can also run `node "FigRo Connect.cjs"` from the Connect folder. A standalone local service is meant for one designer. Never forward this HTTP port to a public network.
 

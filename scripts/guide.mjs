@@ -17,7 +17,7 @@ export async function guide({ windows = false } = {}) {
     : (windows
         ? 'Open <b>Connect/Start FigRo.cmd</b>. The Windows bundle includes the runtime.'
         : 'Install Node.js 22.14 or newer. Open <b>Connect/Start FigRo.cmd</b> on Windows or <b>Connect/Start FigRo.command</b> on macOS.') +
-      ' Keep the window open on the same computer during pairing and uploads. Press Ctrl+C to stop Connect.';
+      ' Keep the window open on the same computer during pairing and uploads. After the transfer, type Q and press Enter to stop Connect.';
   const template = await read('docs/start.html');
   const setup = '<details id="manual-setup" open>';
   for (const marker of ['<!-- transfer -->', '<!-- studio-setup -->', setup]) {

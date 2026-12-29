@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { windowsConnect } from './launchers.mjs';
 import { guide } from './guide.mjs';
 import { config } from './config.mjs';
 import { archive, read, requirePlugin, sha256, title } from './archive.mjs';
@@ -41,14 +42,8 @@ files['Connect/runtime/LICENSE.txt'] = await get(
   join(dirname(process.execPath), 'LICENSE'),
   licenseHash,
 );
-files['Connect/Start FigRo.cmd'] = [
-  '@echo off',
-  'setlocal',
-  'cd /d "%~dp0"',
-  '".\\runtime\\node.exe" "FigRo Connect.cjs"',
-  'if errorlevel 1 pause',
-  '',
-].join('\r\n');
+const runtimeBytes = files['Connect/runtime/node.exe'].byteLength;
+files['Connect/Start FigRo.cmd'] = windowsConnect({ runtimeBytes });
 delete files['Connect/Start FigRo.command'];
 files['Studio/Setup.mjs'] =
   (await read('scripts/studio-setup.mjs')) +
@@ -57,22 +52,24 @@ files['Studio/Setup.mjs'] =
   "');\n";
 files['Set up FigRo for Studio.cmd'] = [
   '@echo off',
-  'setlocal',
+  'setlocal EnableExtensions DisableDelayedExpansion',
   'pushd "%~dp0" || exit /b 1',
   'set "NODE_OPTIONS="',
   'set "NODE_PATH="',
-  'if not exist "Connect\\runtime\\node.exe" (',
-  '  echo Extract the whole Windows ZIP first. See START HERE.html for manual setup.',
-  '  pause',
-  '  popd',
-  '  exit /b 1',
-  ')',
+  'if not exist "Studio\\Setup.mjs" goto :missing',
+  'if not exist "Connect\\runtime\\node.exe" goto :missing',
+  'for %%R in ("Connect\\runtime\\node.exe") do if not "%%~zR"=="' + runtimeBytes + '" goto :missing',
   '"Connect\\runtime\\node.exe" "Studio\\Setup.mjs"',
   'set "status=%errorlevel%"',
   'echo(',
   'pause',
   'popd',
   'exit /b %status%',
+  ':missing',
+  'echo Extract the whole Windows ZIP first. See START HERE.html for manual setup.',
+  'pause',
+  'popd',
+  'exit /b 1',
   '',
 ].join('\r\n');
 files['START HERE.html'] = await guide({ windows: true });

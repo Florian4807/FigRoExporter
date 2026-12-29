@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { sampleReview } from './sample-review.mjs';
+import { macConnect, windowsConnect } from './launchers.mjs';
 import { guide } from './guide.mjs';
 import { config } from './config.mjs';
 import { archive, read, requirePlugin, runtimeFolder, title } from './archive.mjs';
@@ -87,28 +88,8 @@ userFiles['Third-party notices.txt'] = licenses;
 const server = await service('backend/server.mjs', 'cjs');
 if (config.local) {
   userFiles['Connect/FigRo Connect.cjs'] = server;
-  userFiles['Connect/Start FigRo.cmd'] = [
-    '@echo off',
-    'setlocal',
-    'cd /d "%~dp0"',
-    'where node >nul 2>&1',
-    'if errorlevel 1 (',
-    '  echo Install Node.js 22.14 or newer from nodejs.org, or use the Windows bundle.',
-    '  pause',
-    '  exit /b 1',
-    ')',
-    'node "FigRo Connect.cjs"',
-    'if errorlevel 1 pause',
-    '',
-  ].join('\r\n');
-  userFiles['Connect/Start FigRo.command'] = [
-    '#!/bin/sh',
-    'cd "$(dirname "$0")" || exit 1',
-    'export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"',
-    'command -v node >/dev/null || { echo "Install Node.js 22.14 or newer from nodejs.org."; exit 1; }',
-    'exec node "FigRo Connect.cjs"',
-    '',
-  ].join('\n');
+  userFiles['Connect/Start FigRo.cmd'] = windowsConnect();
+  userFiles['Connect/Start FigRo.command'] = macConnect();
 } else {
   const functions = {
     'api/index.mjs': await service('backend/api/index.mjs', 'esm'),

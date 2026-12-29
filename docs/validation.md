@@ -237,6 +237,10 @@ The dock test creates 32 offers and searches by name, property, value, punctuati
 
 The Windows, lightweight and hosted instructions are built from the same offline guide. Tests check the available launchers, manual setup state, internal links and four optional checkpoints. They switch between the sample picker, tablet preview and Studio Play at 320, 375, 780 and 1250 px. The sample picker and tablet screenshots come from the compiled panel with a simulated Figma host. Studio captures show earlier live builds. Opening the guide, marking progress and switching screenshots require no script or connection. The hosted check uses a placeholder origin and a test plugin ID.
 
+### RC21 Connect launchers
+
+On Windows, the package tests start each edition through its real Start FigRo.cmd, check a second launch on the occupied port, transfer a layout and hold an HTTP request open during shutdown. The response must complete with the same version before the process exits. Setup and Connect compare the packaged runtime's size before starting it. The Windows test covers a missing service, missing and truncated runtimes, error status propagation, a folder with spaces and punctuation and inherited Node options. The shell fixture runs on Linux in CI. Native macOS launch and platform trust prompts are still separate checks.
+
 ## Before public release
 
 Use private development files, an isolated Studio test place and authorized test accounts. Record the exact build and any issues. Keep credentials, pairing codes and design contents out of public test reports.
