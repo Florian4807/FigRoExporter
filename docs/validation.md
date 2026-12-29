@@ -172,6 +172,15 @@ For the private live pass, use [the local OAuth setup](deployment.md#browser-sig
 3. Check pending moderation without resubmitting the PNG. Close and reopen FigRo to test recovery. Test denied access with a restricted test grant. Verify a failed export never reaches Studio. Use fixtures for rejection and rate limits.
 4. For approved images, verify Preview and the actual ImageLabel in Edit and Play on desktop, phone and tablet. Record creation, owner match, moderation and rendering as separate results. Disconnect, stop the local service and restore the prior plugins.
 
+### RC11 sign-in checks on 28 December 2026
+
+- In Figma desktop, RC10 opened the private Roblox app and offered the expected personal and group accounts. Waiting past three minutes returned the plugin to sign-in. The browser gave the same generic advice for a stale link and a cancellation.
+- Repeated the cancellation in RC11 with the packaged Windows Connect service, a client ID and no client secret. The Figma development entry matched all three packaged Figma files. The real Roblox cancellation returned through localhost. Both the browser and plugin reported cancellation, and Figma offered a fresh sign-in.
+- The simulated checks cover expired links, expired approvals, a failed callback write, successful PKCE exchange, late errors after cancellation, switching owners and disconnecting. A browser callback alone cannot establish successful sign-in. Verify the connected owner in Figma before recording a pass.
+- Verified both archive checksums and internal manifests. Tested install, removal and reinstall in an isolated Windows profile. The package tests also covered rollback and recovery.
+
+Live acceptance, asset creation, owner verification and rendering of newly uploaded artwork remain open.
+
 ## Before public release
 
 Use private development files, an isolated Studio test place and authorized test accounts. Record the exact build and any issues. Keep credentials, pairing codes and design contents out of public test reports.

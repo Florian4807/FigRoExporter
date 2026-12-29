@@ -25,12 +25,23 @@ function json(res, status, value) {
   res.end(JSON.stringify(value));
 }
 function loginPage(res, state) {
-  const success = state === 'connected';
-  const title = success ? 'Roblox connected' : 'Could not connect';
-  const message = success
-    ? 'Return to FigRo in Figma to finish signing in. You can close this tab.'
-    : 'Return to FigRo and choose Connect again. Check that you granted permission for the selected account.';
-  res.writeHead(success ? 200 : 400, {
+  // Only the plugin knows whether token exchange and the profile lookup succeeded.
+  const [title, message] = {
+    received: [
+      'Return to Figma',
+      'Roblox sent a response. Check FigRo in Figma to confirm that you are signed in. You can close this tab.',
+    ],
+    expired: [
+      'Sign-in link expired or already used',
+      'Check FigRo in Figma. If you are still signed out, choose Sign in with Roblox to open a new link.',
+    ],
+    denied: ['Sign-in cancelled', 'Return to FigRo in Figma. To try again, choose Sign in with Roblox.'],
+    failed: [
+      'Could not complete sign-in',
+      'Check that FigRo Connect is running, then start a new sign-in from Figma.',
+    ],
+  }[state];
+  res.writeHead(state === 'received' ? 200 : 400, {
     'Content-Type': 'text/html; charset=utf-8',
     'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
   });
@@ -370,7 +381,7 @@ async function callback(res, query, store) {
   const denied = Boolean(query.get('error') || !code || code.length > 4096);
   const value = denied ? { denied } : { code, verifier: session.verifier };
   check(await store.set(session.ready, value, 90), 503, 'Could not save login approval.');
-  return loginPage(res, denied ? 'denied' : 'connected');
+  return loginPage(res, denied ? 'denied' : 'received');
 }
 
 async function finishAuth(body, store, env, config, request, now) {

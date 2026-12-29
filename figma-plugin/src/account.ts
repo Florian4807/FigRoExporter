@@ -105,6 +105,14 @@ export function cancelLogin() {
 }
 export async function signIn() {
   const attempt = ++login;
+  try {
+    await authorize(attempt);
+  } catch (error) {
+    // A late failure from a cancelled login must not close the next browser prompt.
+    if (attempt === login) throw error;
+  }
+}
+async function authorize(attempt: number) {
   const { ticket, url } = await request('auth/start', {});
   if (attempt !== login) return;
   if (!ticket || typeof url !== 'string' || !url.startsWith('https://apis.roblox.com/oauth/v1/authorize?')) {
@@ -132,7 +140,7 @@ export async function signIn() {
     emit('signed-in');
     return;
   }
-  throw new Error('Sign-in timed out. Choose Connect to try again.');
+  throw new Error('Sign-in timed out. Close the old browser tab and choose Sign in with Roblox again.');
 }
 export function changeOwner(kind: Kind, id: string) {
   if (!current?.token) throw new Error('Sign in with Roblox or choose a new key and owner.');

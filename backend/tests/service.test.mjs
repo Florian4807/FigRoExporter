@@ -206,7 +206,10 @@ test('login has separate single-use state and pickup ticket, no identity or toke
   assert((await call('auth/poll', { ticket })).pending);
   const response = await fetch(path);
   assert.equal(response.status, 200);
-  assert.doesNotMatch(await response.text(), /dummy|Tester|one-time/);
+  const html = await response.text();
+  assert.match(html, /Return to Figma/);
+  assert.doesNotMatch(html, /Roblox connected|dummy|Tester|one-time/);
+  assert.equal(seen.length, 0);
   assert.equal((await fetch(path)).status, 400);
   assert((await call('auth/poll', { ticket: state })).pending);
   const identity = await call('auth/poll', { ticket });
@@ -218,14 +221,42 @@ test('login has separate single-use state and pickup ticket, no identity or toke
   assert.deepEqual(logs, []);
 });
 
-test('cancelled authorization, expired approvals and failed writes cannot report success', async (t) => {
+test('expired sign-in links and uncollected approvals cannot be used', async (t) => {
+  let exchanges = 0;
+  const { call, origin, advance } = await helper(t, {
+    env: { ROBLOX_CLIENT_ID: '123' },
+    request: async () => {
+      exchanges++;
+      throw Error('Unexpected exchange');
+    },
+  });
+  const callback = ({ url }) =>
+    fetch(origin + '/oauth/callback?state=' + new URL(url).searchParams.get('state') + '&code=private-code');
+  const stale = await call('auth/start');
+  advance(180000);
+  const expired = await callback(stale);
+  assert.equal(expired.status, 400);
+  const html = await expired.text();
+  assert.match(html, /expired or already used/);
+  assert.doesNotMatch(html, /private-code|cancelled/);
+  assert((await call('auth/poll', { ticket: stale.ticket })).pending);
+  const abandoned = await call('auth/start');
+  assert.equal((await callback(abandoned)).status, 200);
+  advance(90000);
+  assert((await call('auth/poll', { ticket: abandoned.ticket })).pending);
+  assert.equal(exchanges, 0);
+});
+
+test('cancelled authorization and failed writes cannot report success', async (t) => {
   const store = memoryStore();
   const { call, origin } = await helper(t, { store, env: { ROBLOX_CLIENT_ID: '123' } });
   const start = await call('auth/start');
   const state = new URL(start.url).searchParams.get('state');
   const denied = await fetch(origin + '/oauth/callback?state=' + state + '&error=secretValue');
   assert.equal(denied.status, 400);
-  assert.doesNotMatch(await denied.text(), /secretValue/);
+  const cancellation = await denied.text();
+  assert.match(cancellation, /Sign-in cancelled/);
+  assert.doesNotMatch(cancellation, /secretValue/);
   await call('auth/poll', { ticket: start.ticket }, 403);
   const next = await call('auth/start');
   const originalSet = store.set;
@@ -237,7 +268,9 @@ test('cancelled authorization, expired approvals and failed writes cannot report
     origin + '/oauth/callback?code=abc&state=' + new URL(next.url).searchParams.get('state'),
   );
   assert.equal(res.status, 400);
-  assert.doesNotMatch(await res.text(), /Roblox connected|test-storage-error/);
+  const failure = await res.text();
+  assert.match(failure, /Could not complete sign-in/);
+  assert.doesNotMatch(failure, /Return to Figma|test-storage-error/);
 });
 
 test('upload sends the exact selected creator and only the intended Roblox credential', async (t) => {
@@ -356,10 +389,32 @@ test('image verification requires the exact owner, asset type, ID and a recogniz
   id = '813';
   await inspect('user:17', 502);
 });
-test('private OAuth flow requests image read/write and PKCE without a client secret in the browser', async (t) => {
-  const { call } = await helper(t, { env: { ROBLOX_CLIENT_ID: '12345' } });
-  const params = new URL((await call('auth/start')).url).searchParams;
+test('private PKCE login requests image permissions and works without a configured client secret', async (t) => {
+  let exchange;
+  const { call, origin } = await helper(t, {
+    env: { ROBLOX_CLIENT_ID: '12345' },
+    request: async (url, init) => {
+      if (url.endsWith('/token')) {
+        exchange = init.body;
+        return Response.json({ access_token: 'sample-access', expires_in: 900 });
+      }
+      assert(url.endsWith('/userinfo'));
+      assert.equal(init.headers.Authorization, 'Bearer sample-access');
+      return Response.json({ sub: '123', preferred_username: 'Tester' });
+    },
+  });
+  const { url, ticket } = await call('auth/start');
+  const params = new URL(url).searchParams;
   assert.deepEqual(params.get('scope').split(' ').sort(), ['asset:read', 'asset:write', 'openid', 'profile']);
   assert.equal(params.get('code_challenge_method'), 'S256');
   assert.equal(params.get('client_secret'), null);
+  const callback = await fetch(origin + '/oauth/callback?state=' + params.get('state') + '&code=sample');
+  assert.equal(callback.status, 200);
+  const session = await call('auth/poll', { ticket });
+  assert.equal(session.userId, '123');
+  assert.equal(session.name, 'Tester');
+  assert.equal(exchange.get('client_secret'), null);
+  assert.equal(exchange.get('client_id'), '12345');
+  assert.equal(exchange.get('redirect_uri'), params.get('redirect_uri'));
+  assert.equal(exchange.get('code_verifier').length, 43);
 });

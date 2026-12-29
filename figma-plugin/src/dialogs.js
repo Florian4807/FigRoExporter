@@ -288,7 +288,7 @@ function connect(check = true) {
       show(
         'signing',
         'Finish in your browser',
-        '<p>Approve access on Roblox, then return to this window. You can cancel if the browser did not open.</p><progress></progress>' +
+        '<p>You have 3 minutes to approve access on Roblox. Return here to check the result. If the browser did not open, cancel and try again.</p><progress></progress>' +
           button('cancel', 'Cancel', 'soft'),
       );
       $('#cancel').onclick = () => {
