@@ -1,6 +1,9 @@
 -- All buttons in this view act on the same captured selection. Stale
 -- fields never migrate to the next Explorer selection.
 function ToolPages.edit(ui, state)
+    if state.tool == "class" then
+        return ToolPages.convert(ui, state)
+    end
     local body, foot, colors = ui.body, ui.foot, ui.colors
     local button, caption, card, row = ui.button, ui.caption, ui.card, ui.row
     local plan = state.view
@@ -137,14 +140,11 @@ function ToolPages.edit(ui, state)
     )
     local footer = row(foot, "EditActions")
     button(footer, "EditRefresh", "Refresh", refresh, "normal", ui.half)
-    button(
-        footer,
-        "EditCheck",
-        if ui.compact then "Check" else "Check selection",
-        ui.checkSelection,
-        "accent",
-        ui.half
-    )
+    button(footer, "EditClass", if ui.compact then "Class" else "Change class", function()
+        state.tool = "class"
+        ui.report(nil)
+        ui.render()
+    end, "accent", ui.half, total ~= 1 or not allowedClasses[first.ClassName])
     ToolPages.tabs(
         ui,
         body,
@@ -166,12 +166,17 @@ function ToolPages.edit(ui, state)
         end)
         local line = row(box, "Directions")
         local quarter = UDim2.new(0.25, -6, 0, 36)
-        for _, dir in ipairs({ { "Left", "←", -1, 0 }, { "Up", "↑", 0, -1 }, { "Down", "↓", 0, 1 }, {
-            "Right",
-            "→",
-            1,
-            0,
-        } }) do
+        for _, dir in ipairs({
+            { "Left", "←", -1, 0 },
+            { "Up", "↑", 0, -1 },
+            { "Down", "↓", 0, 1 },
+            {
+                "Right",
+                "→",
+                1,
+                0,
+            },
+        }) do
             local b = button(line, "Nudge" .. dir[1], dir[2], function()
                 apply({ action = "nudge", x = dir[3] * state.step, y = dir[4] * state.step })
             end, "accent", quarter)
@@ -312,7 +317,11 @@ function ToolPages.edit(ui, state)
         ToolPages.tabs(
             ui,
             convert,
-            { { "position", if ui.compact then "Pos" else "Position" }, { "sizeOnly", "Size" }, { "both", "Both" } },
+            {
+                { "position", if ui.compact then "Pos" else "Position" },
+                { "sizeOnly", "Size" },
+                { "both", "Both" },
+            },
             state.units,
             function(value)
                 state.units = value
@@ -323,7 +332,11 @@ function ToolPages.edit(ui, state)
         local line = row(convert, "Units")
         for _, id in ipairs({ "scale", "pixels" }) do
             button(line, "Units" .. id, if id == "scale" then "Scale" else "Pixels", function()
-                apply({ action = "units", target = if state.units == "sizeOnly" then "size" else state.units, mode = id })
+                apply({
+                    action = "units",
+                    target = if state.units == "sizeOnly" then "size" else state.units,
+                    mode = id,
+                })
             end, "accent", ui.half)
         end
     end

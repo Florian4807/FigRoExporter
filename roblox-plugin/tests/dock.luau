@@ -153,6 +153,7 @@ local controller = create(host, false, function()
     return true
 end, {
     artRoots = { imports },
+    referenceRoots = { env.StarterGui },
     history = {
         read = function()
             return historyValue
@@ -911,6 +912,76 @@ do
     controller.changeTheme(false)
     click("Tabhome")
     print("Editor callbacks retained numeric drafts on resize and refused a stale selection")
+end
+do
+    local child = {
+        type = "TEXT",
+        name = "Label",
+        id = "label",
+        width = 100,
+        height = 32,
+        robloxClass = "TextLabel",
+        characters = "Test",
+        children = {},
+    }
+    local layout = {
+        documentId = "class",
+        root = { type = "FRAME", id = "menu", name = "Menu", width = 400, height = 200, children = { child } },
+    }
+    local function openDesign()
+        file("menu.figro.json", serde.encode("json", layout))
+    end
+    openDesign()
+    click("Apply")
+    click("NextImport")
+    local n = recordings
+    local live = env.StarterGui.Menu.Menu.Label
+    local scriptObject = roblox.Instance.new("LocalScript")
+    scriptObject.Parent = live
+    child.robloxClass = "TextButton"
+    openDesign()
+    click("ResolveClass")
+    env.Selection.SelectionChanged.fire()
+    assert(selected[1] == live and get("ClassTitle").Text == "Change class")
+    click("Tabreplace")
+    click("PlanConversion")
+    assert(get("Notice").Text:find("LocalScript") and recordings == n)
+    click("Tabcopy")
+    click("PlanConversion")
+    assert(get("Omitted").Text:find("LocalScript"))
+    click("CommitConversion")
+    local duplicate = selected[1]
+    assert(
+        not duplicate.Visible
+            and duplicate.ClassName == "TextButton"
+            and scriptObject.Parent == live
+            and recordings == n + 1
+    )
+    scriptObject:Destroy()
+    selected = { live }
+    env.Selection.SelectionChanged.fire()
+    click("EditClass")
+    click("ToTextButton")
+    click("Tabreplace")
+    click("PlanConversion")
+    assert(get("Identity") and get("Link"))
+    resize(175)
+    click("CommitConversion")
+    env.Selection.SelectionChanged.fire()
+    assert(
+        selected[1].Parent == env.StarterGui.Menu.Menu
+            and selected[1].Name == "Label"
+            and selected[1].ClassName == "TextButton"
+    )
+    assert(not live.Parent and recordings == n + 2)
+    resize(388)
+    click("Tabhome")
+    openDesign()
+    assert(get("Apply").Text == "Done" and recordings == n + 2)
+    click("Back")
+    print(
+        "Class mismatch can enter review, protect scripts, create a hidden copy, convert and reopen with no writes"
+    )
 end
 controller.destroy()
 assert(not env.Selection.SelectionChanged.fire)

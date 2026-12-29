@@ -15,7 +15,7 @@ local function makePanel(host, light, active, services)
     local expanded, detailPage = "updates", 1
     local advanced, order = false, 0
     local panel, body, foot, paste, reviewButton, receiver
-    local render, review, reset, openFile, apply, showGuide, reviewArtwork
+    local render, review, reset, openFile, apply, showGuide, reviewArtwork, openConverter
     local thumbnails = {}
     local function clearThumbnails()
         for _, image in ipairs(thumbnails) do
@@ -130,6 +130,15 @@ local function makePanel(host, light, active, services)
                 location("FigmaObject", "Figma export", problem.requested, problem.incoming)
             end
             caption(box, "Remedy", problem.remedy, 14)
+            if
+                not pending
+                and problem.title == "Class mismatch"
+                and table.find(ClassConversion.classes, problem.requested)
+            then
+                button(box, "ResolveClass", "Review conversion", function()
+                    openConverter(problem)
+                end, "accent")
+            end
             button(box, "Locate", "Select in Explorer", function()
                 if problem ~= issue then
                     return
@@ -1143,6 +1152,7 @@ local function makePanel(host, light, active, services)
         edit.error = if ok then nil else friendly(view)
         edit.data = {}
         edit.feedback = nil
+        edit.tool, edit.conversion, edit.targetClass, edit.replace = nil, nil, nil, false
     end
     local function navigate(section)
         inspection = nil
@@ -1157,6 +1167,20 @@ local function makePanel(host, light, active, services)
         else
             render()
         end
+    end
+    openConverter = function(problem)
+        local item = problem.targets[1]
+        if issue ~= problem or not item:IsDescendantOf(StarterGui) or item.ClassName ~= problem.class then
+            report("The original selection changed. Review the import again.", "amber")
+            render()
+            return
+        end
+        Selection:Set({ item })
+        page = "edit"
+        refreshEdit()
+        edit.tool, edit.targetClass = "class", problem.requested
+        report(nil)
+        render()
     end
     local function toolUI()
         local current = inspection
@@ -1178,6 +1202,16 @@ local function makePanel(host, light, active, services)
             navigate = navigate,
             refreshEdit = refreshEdit,
             geometry = services.editGeometry,
+            referenceRoots = services.referenceRoots,
+            afterEdit = function(result, message)
+                local selected = pcall(function()
+                    Selection:Set({ result })
+                end)
+                refreshEdit()
+                report(nil)
+                edit.feedback = if selected then message else "Change applied. Check Explorer."
+                render()
+            end,
             reloadHistory = function()
                 history = ImportHistory.open(services.history)
                 report(nil)
@@ -2099,6 +2133,11 @@ local function makePanel(host, light, active, services)
     end)
     local function selectionChanged()
         if page == "edit" and not busy and not closed then
+            -- Set() can deliver SelectionChanged after a conversion has
+            -- already selected and captured the very same instance.
+            if edit.view and pcall(StudioEdit.verify, edit.view, Selection:Get()) then
+                return
+            end
             refreshEdit()
             report(nil)
             render()

@@ -154,6 +154,8 @@ Use **Scale** to resize a screen together with its padding, list gaps, grid cell
 
 In Studio, select controls in Explorer and open **Edit**. Move by a set number of pixels, align to a parent or a group, distribute equal gaps, move an anchor or resize in proportion. **Size → Convert units** switches position, size or both between scale and pixels. [See the edit safeguards](REIMPORT.md#edit-in-studio).
 
+**Edit → Change class** can create a hidden visual copy or replace a compatible control after review. Replacement changes its Studio instance. Check scripts and references before proceeding. [See conversion limits](REIMPORT.md#change-a-studio-class).
+
 **History** lists recent Studio imports. Choose **View details → Review layout** to compare a previous input with the current screen. Saving copies between sessions is optional. [See what history remembers](REIMPORT.md#import-history).
 
 Fonts, gradients, rotations, masks, complex layouts and interaction behavior can differ. Review warnings and test device sizes in Studio. The importer creates UI only. It does not generate game logic, scripts or purchase actions.

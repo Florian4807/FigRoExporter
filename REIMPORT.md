@@ -61,6 +61,15 @@ Select one or more GUI objects in Explorer, then open **Edit**. These tools work
 
 FigRo checks the entire selection before writing. Choose up to 150 separate controls. Move a group or distribute gaps among siblings with the same parent. Protected layers and layout-managed children stop the action. Automatic size, constraints or rotated parents can prevent precise edits. Use **Refresh** after changing properties in Studio.
 
+## Change a Studio class
+
+Select one control, choose **Edit → Change class**, pick a target and review the change.
+
+- **Copy** creates a hidden sibling. Supported visual descendants and modifiers are rebuilt. Scripts, tags, attributes, links and object references stay on the original. Review skipped content. Turn on **Visible** in Properties when ready.
+- **Replace** creates a new instance. It retains the name, compatible properties, tags, attributes and the existing children, including linked modifiers. It cannot preserve the identity of the original object. The review checks for scripts under the object, unsupported content, protected layers, incompatible properties, common object and GUI navigation references and large reference scans. Use Copy if it cannot finish.
+
+Outside scripts, runtime connections and references beyond those checks can still depend on the old instance or class. Test the result in Play. If you replace a linked layer, match its class on the original Figma layer before reimporting. Undo reverses the conversion in Studio.
+
 ## Check layout and text
 
 During import, Studio counts potential layout problems in a separate copy of the design. Click **Check layout and text** or the warning count to measure text as well. The check uses the original design dimensions, before review choices or local edits. For a selection update, it can only check the included branches.
@@ -142,7 +151,7 @@ To repeat the exercise from Figma, start in a separate place. In FigRo choose **
 
 If an update stops, **Select in Explorer** finds the affected Studio object or both copies of a duplicated link. Check the Studio and Figma export paths. A path in the export uses the layer's Studio name. You can search for either name in the Figma plugin. Selecting an object leaves your place unchanged.
 
-For a class mismatch, set **Class** on the original Figma layer to the Studio class in the message. For example, a **TextBox** cannot update a linked **TextButton**. **Auto** previews the detected class before you choose it. Export the same frame again. When you want a new type of control, add a separate layer with a distinct Studio name and connect your scripts deliberately.
+For a class mismatch, set **Class** on the original Figma layer to the Studio class in the message. For example, a **TextBox** cannot update a linked **TextButton**. **Auto** previews the detected class before you choose it. Export the same frame again. If the change was intentional, **Review conversion** opens the conversion tool with the requested class selected. A hidden copy leaves the mismatch in place. Only use **Replace** after checking the dependencies above.
 
 For a moved layer, undo the move so the linked parents match in both apps. When two Studio objects share a link, move the extra copy outside the imported screen. For duplicate screens, move the extra copies outside StarterGui.
 
