@@ -99,8 +99,10 @@ async function studio() {
       'preview',
       'review',
       'diagnostics',
+      'editing',
       'widgets',
       'tool-pages',
+      'edit-page',
       'panel',
     ].map((n) => read('roblox-plugin/src/' + n + '.luau')),
   );

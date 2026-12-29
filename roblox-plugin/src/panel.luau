@@ -64,6 +64,7 @@ local function makePanel(host, light, active, services)
         })
     end
     local function button(parent, name, text, action, style, width, disabled)
+        local owningPanel = panel
         local primary = style == "primary"
         local obj = create("TextButton", parent, name, {
             LayoutOrder = nextOrder(),
@@ -92,7 +93,7 @@ local function makePanel(host, light, active, services)
         padding(obj, if compact then 3 else 7, 0)
         if not disabled then
             obj.MouseButton1Click:Connect(function()
-                if not busy then
+                if not busy and owningPanel == panel and owningPanel.Parent then
                     action()
                 end
             end)
@@ -1074,8 +1075,13 @@ local function makePanel(host, light, active, services)
         }
     end
     local function openCheck(from, roots)
-        local check = { from = from, page = 1, filter = "issues", roots = roots, returnScroll = body
-            and body.CanvasPosition }
+        local check = {
+            from = from,
+            page = 1,
+            filter = "issues",
+            roots = roots,
+            returnScroll = body and body.CanvasPosition,
+        }
         if inspection and inspection.from == from then
             check.returnScroll = inspection.returnScroll
         end
@@ -1127,10 +1133,23 @@ local function makePanel(host, light, active, services)
             render()
         end)
     end
+    local edit = { tab = "move", group = false, step = 4, ratio = false, units = "both", data = {} }
+    local function refreshEdit()
+        local ok, view = pcall(function()
+            return StudioEdit.capture(Selection:Get())
+        end)
+        edit.view = if ok then view else StudioEdit.capture({})
+        edit.error = if ok then nil else friendly(view)
+        edit.data = {}
+        edit.feedback = nil
+    end
     local function navigate(section)
         inspection = nil
         page = section
         report(nil)
+        if section == "edit" then
+            refreshEdit()
+        end
         if section == "check" then
             openCheck("home")
         else
@@ -1155,6 +1174,8 @@ local function makePanel(host, light, active, services)
             report = report,
             notice = notice,
             navigate = navigate,
+            refreshEdit = refreshEdit,
+            geometry = services.editGeometry,
             back = function()
                 if not current then
                     return navigate("home")
@@ -1746,11 +1767,16 @@ local function makePanel(host, light, active, services)
             end, "accent", UDim2.fromOffset(if compact then 62 else 70, 30))
             inspect.Position = UDim2.new(1, if compact then -70 else -84, 0, 12)
         end
-        local navigation = page == "home" or (page == "check" and inspection.from == "home")
+        local navigation = page == "home" or page == "edit" or (page == "check" and inspection.from == "home")
         local top = 55
         if navigation then
-            local strip =
-                ToolPages.tabs(toolUI(), panel, { { "home", "Import" }, { "check", "Check" } }, page, navigate)
+            local strip = ToolPages.tabs(
+                toolUI(),
+                panel,
+                { { "home", "Import" }, { "edit", "Edit" }, { "check", "Check" } },
+                page,
+                navigate
+            )
             strip.Position = UDim2.fromOffset(0, 55)
             top += 36
         end
@@ -1789,6 +1815,8 @@ local function makePanel(host, light, active, services)
             guide()
         elseif page == "check" then
             ToolPages.check(toolUI(), inspection)
+        elseif page == "edit" then
+            ToolPages.edit(toolUI(), edit)
         else
             home()
         end
@@ -2023,13 +2051,25 @@ local function makePanel(host, light, active, services)
             render(true)
         end
     end)
+    local function selectionChanged()
+        if page == "edit" and not busy and not closed then
+            refreshEdit()
+            report(nil)
+            render()
+        end
+    end
+    local changed = Selection.SelectionChanged and Selection.SelectionChanged:Connect(selectionChanged)
     return {
+        refreshSelection = selectionChanged,
         changeTheme = function(isLight)
             colors = palette(isLight)
             render(true)
         end,
         destroy = function()
             closed = true
+            if changed then
+                changed:Disconnect()
+            end
             if stopWatching then
                 stopWatching()
             end
@@ -2071,6 +2111,9 @@ toggle.Click:Connect(function()
 end)
 widget:GetPropertyChangedSignal("Enabled"):Connect(function()
     toggle:SetActive(widget.Enabled)
+    if widget.Enabled then
+        panelController.refreshSelection()
+    end
 end)
 toggle:SetActive(widget.Enabled)
 plugin.Unloading:Connect(function()

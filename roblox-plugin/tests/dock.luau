@@ -82,6 +82,7 @@ env.pool = {}
 env.delivery = {}
 local chosen, selected = nil, {}
 env.Selection = {
+    SelectionChanged = signal(),
     Get = function()
         return selected
     end,
@@ -151,6 +152,19 @@ local controller = create(host, false, function()
     return true
 end, {
     artRoots = { imports },
+    editGeometry = function(obj)
+        local w, h = obj.Size.X.Scale * 400 + obj.Size.X.Offset, obj.Size.Y.Scale * 200 + obj.Size.Y.Offset
+        return {
+            w = w,
+            h = h,
+            x = obj.Position.X.Scale * 400 + obj.Position.X.Offset - obj.AnchorPoint.X * w,
+            y = obj.Position.Y.Scale * 200 + obj.Position.Y.Offset - obj.AnchorPoint.Y * h,
+            parentW = 400,
+            parentH = 200,
+            factor = 1,
+            unit = 1,
+        }
+    end,
     diagnosticBox = function(item)
         return {
             x = 0,
@@ -798,6 +812,60 @@ do
     assert(offers["Card 25"].Text == "Not included in this search")
     print("Review search passed 32 rows, paths, values, conflicts, punctuation, safe bulk actions and resume")
 end
+do
+    click("NextImport")
+    selected = {}
+    click("Tabedit")
+    assert(get("EditIntro").Text:find("Explorer"))
+    local screen = roblox.Instance.new("ScreenGui")
+    screen.Name = "Edit test"
+    screen.Parent = env.StarterGui
+    local item = roblox.Instance.new("Frame")
+    item.Name = "Box"
+    item.Size = roblox.UDim2.fromOffset(80, 40)
+    item.Position = roblox.UDim2.fromOffset(0, 0)
+    item.Parent = screen
+    selected = { item }
+    env.Selection.SelectionChanged.fire()
+    local old = recordings
+    click("Tab8")
+    click("NudgeRight")
+    assert(item.Position.X.Offset == 8 and recordings == old + 1)
+    click("Tabalign")
+    click("Anchor11")
+    assert(item.AnchorPoint.X == 0.5 and item.Position.X.Offset == 48)
+    click("AlignRight")
+    assert(item.Position.X.Scale == 1 and item.Position.X.Offset == -40)
+    click("Tabsize")
+    local function typeInto(key, value)
+        local field = get(key)
+        field.Text = value
+        field.events.Text.fire()
+    end
+    typeInto("EditW", "200")
+    resize(176)
+    controller.changeTheme(true)
+    click("Ratio")
+    assert(get("EditW").Text == "200")
+    click("SetSize")
+    assert(item.Size.X.Offset == 200 and item.Size.Y.Offset == 100)
+    click("Unitsscale")
+    assert(item.Size.X.Scale == 0.5 and item.Position.X.Offset == 0)
+    typeInto("EditH", "not a number")
+    click("SetSize")
+    assert(recordings == old + 5 and get("Notice").Text:find("number"))
+    click("Tabmove")
+    selected = {}
+    click("NudgeRight")
+    assert(recordings == old + 5 and get("Notice").Text:find("Selection changed"))
+    env.Selection.SelectionChanged.fire()
+    assert(not host:FindFirstChild("NudgeRight", true))
+    resize(388)
+    controller.changeTheme(false)
+    click("Tabhome")
+    print("Editor callbacks retained numeric drafts on resize and refused a stale selection")
+end
 controller.destroy()
+assert(not env.Selection.SelectionChanged.fire)
 assert(#host.children == 0)
 print("Dock callbacks passed conflict choices, stale edits, paste recovery, resizing, themes and repeat imports")

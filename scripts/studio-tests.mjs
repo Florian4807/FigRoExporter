@@ -55,7 +55,7 @@ function invoke(program, args) {
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status || 1);
 }
-for (const script of ['reimport', 'layouts', 'styles', 'diagnostics', 'dock'])
+for (const script of ['reimport', 'layouts', 'styles', 'diagnostics', 'editing', 'dock'])
   invoke(lune, ['run', 'roblox-plugin/tests/' + script + '.luau']);
 invoke(process.execPath, ['tests/transfer.mjs']);
 invoke(process.execPath, ['tests/artwork.mjs']);

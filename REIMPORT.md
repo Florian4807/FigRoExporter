@@ -43,6 +43,16 @@ In Scale, the scroll area uses the visible children's bounds at export, includin
 
 When a parent changes size, padding or scrolling area, review the full screen before updating a single child. If a different layout already controls the parent, Studio stops the update. Restore the original Figma layout or inspect the old Studio layout and move it outside the screen before applying the change. FigRo keeps local layouts intact.
 
+## Edit in Studio
+
+Select one or more GUI objects in Explorer, then open **Edit**. These tools work on imported and hand-built UI. Each action is one Studio Undo step. Edits to linked layers stay local and follow the same review rules as changes made in Properties.
+
+- **Move** nudges by 1, 4, 8 or 16 logical pixels. Set X or Y to position the top-left corner relative to the parent's inner edge. A group moves together. Leave a coordinate blank to keep it.
+- **Align** snaps to each parent or the edges and center of the selection. With three or more siblings, use equal gaps to distribute the controls. **Anchor** accepts a point in the nine-position grid or X and Y between 0 and 1. Position compensates for the new anchor using the current size.
+- **Size** changes width or height around the current anchor. Turn on proportional resizing and enter one dimension to keep the ratio. **Convert units** uses the current inner parent size. Offsets round to whole pixels. Parent scaling can magnify rounding. Check the result at other screen sizes.
+
+FigRo checks the entire selection before writing. Choose up to 150 separate controls. Move a group or distribute gaps among siblings with the same parent. Protected layers and layout-managed children stop the action. Automatic size, constraints or rotated parents can prevent precise edits. Use **Refresh** after changing properties in Studio.
+
 ## Check layout and text
 
 During import, Studio counts potential layout problems in a separate copy of the design. Click **Check layout and text** or the warning count to measure text as well. The check uses the original design dimensions, before review choices or local edits. For a selection update, it can only check the included branches.
