@@ -1072,6 +1072,16 @@ local function makePanel(host, light, active)
         end
         local action = if plan.target then "Update in StarterGui" else "Create in StarterGui"
         caption(box, "Path", pending.from .. "  /  " .. action, 13, colors.dim)
+        if plan.scope then
+            caption(box, "Scope", "Selection only · " .. short(plan.scope.label, 90), 14, colors.mint, true)
+            caption(
+                box,
+                "ScopeNote",
+                "Only these layers and their contents are reviewed. Preview hides other layers.",
+                13,
+                colors.dim
+            )
+        end
         if total == 0 and plan.historyOnly > 0 and plan.added == 0 and remembered == 0 then
             caption(
                 box,
@@ -1364,7 +1374,10 @@ local function makePanel(host, light, active)
             label.Size = UDim2.new(1, -2 * inset, 0, 20)
             return label
         end
-        local heading = if compact then "Incoming design" else "Incoming design  ·  " .. design.root.Name
+        local heading = if pending.data.selection
+            then "Selection only"
+            elseif compact then "Incoming design"
+            else "Incoming design  ·  " .. design.root.Name
         local name = line("Incoming", 6, heading, 15, colors.text, true)
         local size = line("Dimensions", 26, "", 12, colors.dim)
         local status = line("Sources", 0, "", 12, colors.dim)

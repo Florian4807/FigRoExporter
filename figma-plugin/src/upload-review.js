@@ -1,4 +1,4 @@
-import { $, esc, icon, owner, ownerLabel, send, state, top } from './panel-state';
+import { $, esc, icon, owner, ownerLabel, send, state, top, exportCounts } from './panel-state';
 
 const stateLabel = { new: 'New', reuse: 'Reuse', check: 'Verify', resolve: 'Check Roblox' };
 const plural = (n, text) => n + ' ' + text + (n === 1 ? '' : 's');
@@ -88,7 +88,8 @@ export function uploadDialogs({ show, button, privacy, chooseExport, run, procee
       action,
       owner: owner(),
       rootId: state.root.id,
-      approvedImages: state.counts.upload,
+      approvedImages: exportCounts().upload,
+      selection: state.scope?.ids,
       positionMode: state.positionMode,
       applyAspectRatio: state.applyAspectRatio,
     });

@@ -97,7 +97,16 @@ end, function(layout, update)
             print("ARTWORK")
         elseif count == 3 then
             assert(art.Image == "rbxassetid://101" and review.edited == 2)
+            assert(review.scope and review.scope.count == 1 and #review.conflicts == 1 and review.added == 0)
+            assert(review.conflicts[1].field == "Position" and review.conflicts[1].path:find("Icon", 1, true))
+            assert(#layout.root.children == 1 and #layout.root.children[1].children == 1)
+            local frame = starter["Item shop"]["Item shop"]
+            local outside = frame.Caption:GetAttribute("FigRoBase")
+            for _, note in ipairs(review.notes) do
+                assert(note.reason ~= "Absent in Figma" and not note.path:find("Caption", 1, true))
+            end
             apply(review)
+            assert(frame.Caption.Text == "Studio copy" and frame.Caption:GetAttribute("FigRoBase") == outside)
             assert(button.Icon == art and art.Image == "rbxassetid://102" and art.Position == localPosition)
             assert(button.Price.Text == "300" and attached.Parent == button and button.Name == "LocalButton")
             print("INVENTORY")

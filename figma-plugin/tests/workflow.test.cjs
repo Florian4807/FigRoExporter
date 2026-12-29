@@ -87,6 +87,44 @@ test('versioned image pins keep all digits across metadata, ZIP and layout expor
   assert.equal(h.last('screen').counts.upload, 1);
   assert.equal(h.calls.length, 0);
 });
+test('multiple selected branches export only their own images and retain sibling order and screen identity', async () => {
+  const h = harness();
+  const a = imageNode('a', 'Button icon', 5);
+  const b = layer('b', 'Status', 'TEXT');
+  const card = layer('c', 'Card', 'FRAME', [layer('p', 'omitted'), a]);
+  const root = layer('root', 'Store', 'FRAME', [imageNode('bad', 'should not render', null), card, b]);
+  await h.open(root);
+  h.select(b, a);
+  assert.deepEqual([...h.last('selection').selectedIds], ['b', 'a']);
+  const send = (selection) => h.message('export', { rootId: root.id, selection, action: 'zip' });
+  const result = await send(['b', 'a']);
+  assert.equal(Object.keys(result.images).length, 1);
+  assert.equal(result.totalCount, 1);
+  const patch = JSON.parse(result.json);
+  assert.deepEqual(patch.selection, ['a', 'b']);
+  assert.deepEqual(
+    patch.root.children.map((n) => n.sourceOrder),
+    [2, 3],
+  );
+  assert.equal(patch.root.children[0].children[0].sourceOrder, 2);
+  assert(!/omitted|should not render/.test(result.json));
+  assert.equal(patch.documentId, JSON.parse((await send(['b'])).json).documentId);
+  for (const invalid of [[], null, 'a', ['a', 'a'], ['a', 'c'], ['missing'], ['root']]) {
+    assert.equal((await send(invalid)).type, 'export-error');
+  }
+  assert.equal(h.calls.length, 0);
+});
+test('an upload approval for one selection cannot be reused on another', async () => {
+  const h = harness();
+  await h.open(layer('s', 'Shop', 'FRAME', [imageNode('a', 'A', 4), imageNode('b', 'B', 4)]));
+  await h.message('use-key', { kind: 'user', id: '12', key: 'fixture' });
+  const options = { action: 'file', rootId: 's', owner: 'user:12', selection: ['a'], approvedImages: 1 };
+  const review = await h.message('review-upload', options);
+  assert.equal(review.type, 'upload-review');
+  const stale = await h.message('export', { ...options, selection: ['b'], reviewId: review.reviewId });
+  assert.equal(stale.type, 'export-error');
+  assert.equal(h.uploads.length, 0);
+});
 test('changed owner and image approval cannot trigger a hidden upload', async () => {
   const h = harness();
   await h.open(layer('s', 'Shop', 'FRAME', [imageNode('v', 'Icon', 1)]));

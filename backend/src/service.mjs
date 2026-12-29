@@ -89,14 +89,29 @@ async function readBody(req, limit, png) {
 function validateLayout(layout, config) {
   check(
     layout &&
-      layout.figmaVersion === '2.0' &&
+      (layout.figmaVersion === '2.0' || layout.figmaVersion === '2.1-selection') &&
       typeof layout.documentId === 'string' &&
       /^[\w-]{1,160}$/.test(layout.documentId),
     400,
     'Export the frame with FigRo 2.',
   );
   const ids = new Set();
-  function visit(node, depth) {
+  const partial = layout.figmaVersion === '2.1-selection';
+  const selected = new Set();
+  if (partial) {
+    check(
+      Array.isArray(layout.selection) &&
+        layout.selection.length > 0 &&
+        layout.selection.length <= config.maxNodes,
+      400,
+      'Select layers to update.',
+    );
+    for (const id of layout.selection) {
+      check(typeof id === 'string' && id.length && !selected.has(id), 400, 'Invalid selection.');
+      selected.add(id);
+    }
+  } else check(layout.selection === undefined, 400, 'Unrecognized selection format.');
+  function visit(node, depth, inside = false) {
     check(depth <= 100 && ids.size < config.maxNodes, 413, 'Split this layout into smaller screens.');
     check(
       node &&
@@ -110,6 +125,13 @@ function validateLayout(layout, config) {
       400,
       'Invalid or duplicate layer.',
     );
+    if (selected.has(node.id)) {
+      check(depth > 0 && !inside, 400, 'Select non-overlapping layers within the screen.');
+      selected.delete(node.id);
+      inside = true;
+    }
+    if (partial && !inside)
+      check(node.children.length > 0 && !node.isImage, 400, 'Unexpected layer outside selection.');
     if (node.isImage)
       check(
         typeof node.assetId === 'string' &&
@@ -118,9 +140,23 @@ function validateLayout(layout, config) {
         'Upload or replace the missing images first.',
       );
     ids.add(node.id);
-    for (const child of node.children) visit(child, depth + 1);
+    let previous = 0;
+    for (const child of node.children) {
+      if (partial && !inside) {
+        check(
+          Number.isInteger(child?.sourceOrder) &&
+            child.sourceOrder > previous &&
+            child.sourceOrder <= config.maxNodes,
+          400,
+          'Missing selection order.',
+        );
+        previous = child.sourceOrder;
+      } else check(child?.sourceOrder === undefined, 400, 'Unexpected selection order.');
+      visit(child, depth + 1, inside);
+    }
   }
   visit(layout.root, 0);
+  check(!selected.size, 400, 'Selected layer missing.');
   const raw = JSON.stringify(layout);
   check(
     !/"(?:apiKey|access_token|refresh_token|password|authorization|client_secret|scriptSource)"\s*:/i.test(

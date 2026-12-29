@@ -735,7 +735,7 @@ local function buildUI(node, parentInstance, parentW, parentH, childIndex, bindi
     -- Recurse children
     if node.children then
         for i, child in ipairs(node.children) do
-            buildUI(child, obj, node.width, node.height, i, bindings, previewRows)
+            buildUI(child, obj, node.width, node.height, child.sourceOrder or i, bindings, previewRows)
         end
     end
 
@@ -892,7 +892,7 @@ local function upgradeBaseline(base, live, design, current, incoming)
 end
 
 local function stage(data, bindings, previewRows)
-    local _, imageKeys = validateLayout(data)
+    local _, imageKeys, scope = validateLayout(data)
     local root = data.root
     assert(type(root) == "table" and type(root.id) == "string", "Re-export the frame with FigRo.")
     local w, h = data.rootWidth or root.width, data.rootHeight or root.height
@@ -914,7 +914,7 @@ local function stage(data, bindings, previewRows)
     arc.AspectType = Enum.AspectType.FitWithinMaxSize
     arc.DominantAxis = Enum.DominantAxis.Width
     arc.Parent = frame
-    return screen, imageKeys
+    return screen, imageKeys, scope
 end
 
 local function objectPath(obj)
@@ -1175,11 +1175,16 @@ end
 -- Decisions are supplied only by the Studio review, never by the layout.
 -- Leaving a conflict undecided keeps both the local value and its old baseline.
 local function planImport(data, skipped, decisions, bindings, issue)
-    local staged, imageKeys = stage(data, bindings)
+    local staged, imageKeys, scope = stage(data, bindings)
     local incoming, ordered, source = indexTree(staged, true, imageKeys)
     local target = findScreen(staged, issue)
+    assert(
+        not scope or target,
+        "Selection update needs the linked screen. Import the whole screen in this place first."
+    )
     local plan = {
         staged = staged,
+        scope = scope,
         target = target,
         source = source,
         studio = {},
@@ -1220,12 +1225,57 @@ local function planImport(data, skipped, decisions, bindings, issue)
             styleDefaults(live, history[live])
         end
     end
-    reviewRemovedStyles(previous, history, incoming, ordered, source)
+    local scopedPrevious = previous
+    local function included(id)
+        return not scope or scope.included[id:match("^[^/]+")]
+    end
+    if scope then
+        -- The path is only for routing. Never migrate, restyle or write any
+        -- ancestor, and never treat an omitted sibling as a deleted layer.
+        local names = {}
+        for _, id in ipairs(data.selection) do
+            local key = "layer:" .. id
+            assert(
+                existing[key],
+                "Selected layer " .. incoming[key].Name .. " is missing in Studio. Review the whole screen first."
+            )
+            table.insert(names, existing[key].Name)
+        end
+        scope.label = if #names == 1 then names[1] else tostring(#names) .. " selected layers"
+        scopedPrevious = {}
+        local function collectBranch(obj)
+            if history[obj] then
+                table.insert(scopedPrevious, obj)
+            end
+            for _, child in ipairs(obj:GetChildren()) do
+                collectBranch(child)
+            end
+        end
+        for _, id in ipairs(data.selection) do
+            collectBranch(existing["layer:" .. id])
+        end
+        local rootId = "layer:" .. data.root.id
+        local baseline = history[existing[rootId]]
+        assert(
+            baseline and baseline.format == 2 and baseline.Size == source[rootId].fields.Size,
+            "Screen sizing differs. Use the original sizing mode or review the whole screen first."
+        )
+    end
+    reviewRemovedStyles(scopedPrevious, history, incoming, ordered, source)
     local omitted, reserved, conflicts = {}, {}, {}
     for _, design in ipairs(ordered) do
         local id = design:GetAttribute("FigRoId")
         local live = existing[id]
         local parent = design ~= staged and existing[design.Parent:GetAttribute("FigRoId")] or nil
+        if not included(id) then
+            if design:IsA("GuiObject") then
+                assert(
+                    live and live.Parent == parent and live.ClassName == design.ClassName,
+                    "The path to " .. design.Name .. " changed. Review the whole screen first."
+                )
+            end
+            continue
+        end
         if removedFrom[id] and removedFrom[id] ~= parent then
             blockImport(
                 issue,
@@ -1430,7 +1480,7 @@ local function planImport(data, skipped, decisions, bindings, issue)
     end
     -- Never delete an object in response to a missing layer. It may carry a
     -- local script, another developer's work or an external reference.
-    for _, live in ipairs(previous) do
+    for _, live in ipairs(scopedPrevious) do
         local parent = live.Parent and source[live.Parent:GetAttribute("FigRoId")]
         if
             not incoming[live:GetAttribute("FigRoId")]
@@ -1499,7 +1549,10 @@ end
 -- Selections can change the write count. Compare the inputs, including the
 -- actual linked objects, before allowing any subset of the reviewed writes.
 local function sameReview(a, b)
-    return a.target == b.target and sameTree(a.source, b.source) and sameTree(a.studio, b.studio)
+    return (a.scope and a.scope.key) == (b.scope and b.scope.key)
+        and a.target == b.target
+        and sameTree(a.source, b.source)
+        and sameTree(a.studio, b.studio)
 end
 
 local function commitChanges(plan)

@@ -100,7 +100,17 @@ try {
       art.marker = 2;
       art.x = 40;
       find(buy, 'Price').characters = '300';
-      result = await send(shop, 1);
+      // A sibling that cannot render must not block a selected update.
+      shop.appendChild(fake.imageNode('does-not-render', 'Unrelated', null));
+      result = await h.confirmedExport({
+        action: 'send',
+        rootId: shop.id,
+        approvedImages: 1,
+        owner: 'user:11',
+        selection: [buy.id],
+      });
+      assert.equal(result.selectionCount, 1, result.message);
+      assert.equal(result.totalCount, 1);
     } else if (line === 'INVENTORY') {
       h.page.appendChild(inventory);
       h.select(inventory);

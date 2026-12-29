@@ -10,6 +10,14 @@ Start with a copy of your place. Use both plugins from the same build. Stop Play
 
 The source is the Figma document ID and root layer ID. Each generated object has a stable FigRoId and a baseline called FigRoBase. Keep these attributes. The importer builds UI and never imports executable code from the design.
 
+## Updating selected layers
+
+Import the whole screen once. Keep the same frame pinned and select one or more existing layers in Figma. Choose **Export → Selection only** and check the selected name or count. The same option works with clipboard, paired transfer, JSON and ZIP. Closing the dialog resets the next export to **Whole screen**.
+
+Use the same sizing mode as the original import. Only the selected branches and the path needed to locate them are sent. The preview isolates these branches, so the live screen can look different around them. Review changes, conflicts and new descendants in Studio as usual. Missing siblings outside the selection stay untouched.
+
+New selected roots, a missing target, a changed parent or a mismatched screen size require a full review. To add a new child, select its existing parent. A selection cannot create a new screen. Both plugins and Connect must support selection updates.
+
 ## Previewing a layout
 
 Choose **Preview** from image matching or review. The dock shows a separate, read-only copy of the incoming design at the original frame size. Use **100%** to scroll around it or **Fit** to see the whole frame. Local changes, skipped edits and protected properties appear in the review. **Back** keeps your choices and image IDs.

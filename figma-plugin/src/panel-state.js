@@ -13,6 +13,8 @@ export const role = (name, size = 15) =>
 export const state = {
   root: null,
   focused: '',
+  selectedIds: [],
+  scope: null,
   layers: [],
   counts: {},
   rev: 0,
@@ -37,6 +39,7 @@ export const state = {
   intent: '',
 };
 export const paired = () => state.pairedUntil > Date.now();
+export const exportCounts = () => state.scope?.counts || state.counts;
 export const owner = () => (state.account ? state.account.kind + ':' + state.account.id : '');
 export const ownerLabel = () =>
   state.account

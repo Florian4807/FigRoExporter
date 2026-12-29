@@ -11,6 +11,7 @@ export interface NodeSchema {
   width: number;
   height: number;
   children: NodeSchema[];
+  sourceOrder?: number;
   opacity?: number;
   visible?: boolean;
   rotation?: number;
@@ -242,4 +243,60 @@ export function serialize(source: SceneNode, settings: Settings) {
   const root = visit(source);
   if (!root) throw new Error('This screen is ignored. Choose a Studio class to include it.');
   return { root, renders };
+}
+
+// Keep a path to the original screen without shipping unrelated text or art.
+// The original sibling index matters for ZIndex and auto layout in Studio.
+export function selectedLayout(source: SceneNode, settings: Settings, selection?: string[]) {
+  const { root, renders } = serialize(source, settings);
+  if (selection === undefined) return { root, renders, selection, images: undefined };
+  const invalid = new Error(
+    'Choose separate layers inside the pinned screen. Check for ignored or flattened parents.',
+  );
+  if (
+    !Array.isArray(selection) ||
+    !selection.length ||
+    selection.length > 5000 ||
+    selection.some((id) => typeof id !== 'string' || id === root.id)
+  )
+    throw invalid;
+  const ids = new Set(selection);
+  if (ids.size !== selection.length) throw invalid;
+  const found: string[] = [];
+  const art = new Set<string>();
+  function keep(node: NodeSchema, inside: boolean): boolean {
+    const selected = ids.has(node.id);
+    if (selected) {
+      if (inside) throw invalid;
+      found.push(node.id);
+    }
+    if (selected || inside) {
+      if (node.isImage) art.add(node.id);
+      node.children.forEach((child) => keep(child, true));
+      return true;
+    }
+    node.children = node.children.filter((child, index) => {
+      if (!keep(child, false)) return false;
+      child.sourceOrder = index + 1;
+      return true;
+    });
+    if (!node.children.length) return false;
+    // A route-only ancestor is drawn transparently in the isolated preview.
+    delete node.characters;
+    delete node.richText;
+    delete node.textColor;
+    delete node.fills;
+    delete node.strokes;
+    delete node.autoLayout;
+    delete node.tags;
+    node.type = 'GROUP';
+    return true;
+  }
+  if (!keep(root, false) || found.length !== ids.size) throw invalid;
+  return {
+    root,
+    renders: renders.filter((item) => art.has(item.base.id)),
+    selection: found,
+    images: art.size,
+  };
 }

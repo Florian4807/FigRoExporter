@@ -3,7 +3,21 @@ import { diagnosticDialog } from './diagnostics';
 import { makePackage } from './package.mjs';
 import { recoveryDialogs } from './recovery';
 import { uploadDialogs } from './upload-review';
-import { $, all, esc, icon, state, send, error, paired, ownerLabel, note, toast, top } from './panel-state';
+import {
+  $,
+  all,
+  esc,
+  icon,
+  state,
+  send,
+  error,
+  paired,
+  ownerLabel,
+  note,
+  toast,
+  top,
+  exportCounts,
+} from './panel-state';
 import { changeTab } from './inspector';
 
 const dialog = $('#dialog');
@@ -161,6 +175,7 @@ function close() {
   if (state.screen === 'signing') send('cancel-login');
   if (['review-file', 'review-saved'].includes(state.screen)) $('#modal').replaceChildren();
   state.screen = null;
+  state.scope = null;
   $('#review-footer')?.remove();
   state.intent = '';
   dialog.close();
@@ -416,19 +431,70 @@ export function startSample(key) {
   send('sample', { key });
 }
 
+function selectionScope() {
+  const ids = new Set(state.selectedIds);
+  const selected = state.layers.filter((item) => ids.has(item.id));
+  if (
+    !selected.length ||
+    selected.length !== ids.size ||
+    selected.some((item) => item === state.root || item.role === 'Ignored')
+  )
+    return null;
+  const counts = { editable: 0, images: 0, skipped: 0, upload: 0 };
+  const roots = selected.filter((item) => {
+    for (let parent = item.parent; parent; parent = parent.parent) if (ids.has(parent.id)) return false;
+    return true;
+  });
+  function count(item) {
+    if (item.role === 'Ignored') counts.skipped++;
+    else if (item.image) {
+      counts.images++;
+      if (!item.asset) counts.upload++;
+    } else counts.editable++;
+    item.children.forEach(count);
+  }
+  roots.forEach(count);
+  return {
+    ids: roots.map((item) => item.id),
+    counts,
+    rootId: state.root.id,
+    name: roots.length === 1 ? '“' + roots[0].output + '”' : roots.length + ' selected layers',
+  };
+}
 function chooseExport() {
   if (!state.root) return close();
   state.intent = '';
-  const count = state.counts.upload;
+  const available = state.scope || selectionScope();
+  const scoped = !!state.scope;
+  const counts = exportCounts();
+  const count = counts.upload;
   show(
     'export',
-    'Export ' + state.root.output,
-    '<p>' +
-      state.counts.editable +
+    (scoped ? 'Update ' : 'Export ') + state.root.output,
+    (available
+      ? '<div class="segments export-scope" role="group" aria-label="Export scope">' +
+        '<button id="whole-screen" aria-pressed="' +
+        !scoped +
+        '" class="' +
+        (!scoped ? 'on' : '') +
+        '">Whole screen</button>' +
+        '<button id="only-selection" aria-pressed="' +
+        scoped +
+        '" class="' +
+        (scoped ? 'on' : '') +
+        '">Selection only</button></div>'
+      : '') +
+      (scoped
+        ? '<div class="hint">Update <b>' +
+          esc(state.scope.name) +
+          '</b> on the linked Studio screen. Includes child layers. Everything else stays in place.</div>'
+        : '') +
+      '<p>' +
+      counts.editable +
       ' editable layers · ' +
-      state.counts.images +
-      (state.counts.images === 1 ? ' image · ' : ' images · ') +
-      state.counts.skipped +
+      counts.images +
+      (counts.images === 1 ? ' image · ' : ' images · ') +
+      counts.skipped +
       ' skipped</p>' +
       (count
         ? '<div class="hint">Check the owner for <b>' +
@@ -439,7 +505,7 @@ function chooseExport() {
       choice(
         'send',
         'send',
-        'Send to Studio',
+        scoped ? 'Send selection' : 'Send to Studio',
         paired() ? 'Paired · Review on arrival' : 'Pair once with your Studio window',
         paired(),
       ) +
@@ -447,6 +513,15 @@ function chooseExport() {
       choice('file', 'file', 'Download layout', 'Save a .figro.json file for Studio') +
       choice('zip', 'zip', 'Download package', 'Layout and PNGs · No uploads or sign-in'),
   );
+  if (available) {
+    const switchScope = (scope, id) => {
+      state.scope = scope;
+      chooseExport();
+      $(id)?.focus();
+    };
+    $('#whole-screen').onclick = () => switchScope(null, '#whole-screen');
+    $('#only-selection').onclick = () => switchScope(available, '#only-selection');
+  }
   for (const action of ['copy', 'send', 'file', 'zip']) $('#' + action).onclick = () => proceed(action);
 }
 const uploads = uploadDialogs({ show, button, privacy, chooseExport, run, proceed, connect });
@@ -457,7 +532,11 @@ function proceed(action) {
   }
   state.intent = action;
   if (action === 'send' && !paired()) return pairDialog();
-  const count = state.counts.upload;
+  if (state.scope && state.scope.rootId !== state.root.id) {
+    close();
+    return toast('Screen changed. Select the layers again.');
+  }
+  const count = exportCounts().upload;
   if (action !== 'zip' && count) {
     if (!state.account) return connect();
     return uploads.begin(action);
@@ -467,7 +546,7 @@ function proceed(action) {
 let nextRun = 0;
 function run(action, approved) {
   const runId = ++nextRun;
-  const stoppable = state.counts.upload > 0;
+  const stoppable = exportCounts().upload > 0;
   state.busy = true;
   state.assets.clear();
   top();
@@ -499,6 +578,7 @@ function run(action, approved) {
     runId,
     action,
     ...approved,
+    selection: state.scope?.ids,
     positionMode: state.positionMode,
     applyAspectRatio: state.applyAspectRatio,
   });
@@ -586,7 +666,10 @@ async function complete(msg) {
           (Object.keys(images).length
             ? 'Choose <b>Preview</b> to check the design. Paste existing Roblox image IDs or match selected decals. For new artwork, extract the PNGs and upload them to Roblox with the filename prefixes intact.'
             : 'Review the layout before you apply it.') +
-          '</p><small>For older importers, extract the ZIP and open the .figro.json file.</small>' +
+          '</p>' +
+          (msg.selectionCount
+            ? ''
+            : '<small>For older importers, extract the ZIP and open the .figro.json file.</small>') +
           button('again', 'Download again', 'soft') +
           button('done', 'Done'),
       );
@@ -648,6 +731,11 @@ async function complete(msg) {
       if (copying) copy();
       else $('#raw').open = false;
     }
+    if (msg.selectionCount)
+      $('#modal .stack').insertAdjacentHTML(
+        'afterbegin',
+        '<div class="hint">Selection only · Review this update on the linked screen in Studio.</div>',
+      );
     if (msg.revisionRoot && msg.revisionRoot === state.root?.id) {
       $('#done').insertAdjacentHTML('beforebegin', button('try-revision', 'Try second import', 'soft'));
       $('#try-revision').onclick = () => confirmRevision(msg.revisionRoot, msg.revisionSample);
@@ -836,7 +924,10 @@ export function initDialogs() {
   };
   $('#pair').onclick = pairDialog;
   $('#account').onclick = () => connect();
-  $('#export').onclick = chooseExport;
+  $('#export').onclick = () => {
+    state.scope = null;
+    chooseExport();
+  };
   $('#settings').onclick = settings;
   $('#first-import').onclick = $('#help').onclick = help;
   all('[data-sample]').forEach((el) => (el.onclick = () => startSample(el.dataset.sample)));

@@ -40,6 +40,9 @@ function selectionChanged() {
   if (node && nodes.has(node.id)) inspected = node.id;
   emit('selection', {
     inspected,
+    selectedIds: page.selection.every((node) => nodes.has(node.id) && node !== pinned)
+      ? page.selection.map((node) => node.id)
+      : [],
     candidate: validRoot(node) && node.id !== pinned?.id ? { id: node.id, name: node.name } : null,
   });
 }

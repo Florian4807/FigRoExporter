@@ -6,7 +6,7 @@ import { deleteHistory, imageHistory } from './history';
 import { sourceDocumentId } from './identity';
 import { checkSize } from './limits';
 import { fileStem, tree } from './layers';
-import { serialize, type Render, type Settings } from './serialize';
+import { serialize, selectedLayout, type Render, type Settings } from './serialize';
 import { offerRevision } from './sample-revision';
 
 const PNG_BUDGET = 128 * 1024 * 1024;
@@ -16,6 +16,7 @@ type Options = Settings & {
   action: Destination;
   owner?: string;
   approvedImages?: number;
+  selection?: string[];
   rootId: string;
   reviewId?: number;
   runId?: number;
@@ -406,7 +407,13 @@ async function prepareExport(source: SceneNode, options: Options, reviewing: boo
     positionMode: options.positionMode === 'offset' ? 'offset' : 'scale',
     applyAspectRatio: !!options.applyAspectRatio,
   };
-  const { root, renders } = serialize(source, settings);
+  const {
+    root,
+    renders,
+    selection,
+    images: scopedImages,
+  } = selectedLayout(source, settings, options.selection);
+  const imageCount = scopedImages ?? counts.images;
   const zip = action === 'zip';
   const account = renders.length && !zip ? uploader(run) : undefined;
   if (account && (owner !== account.owner || approvedImages !== renders.length)) {
@@ -422,7 +429,8 @@ async function prepareExport(source: SceneNode, options: Options, reviewing: boo
     throw stale;
   const savedDocumentId = figma.root.getPluginData('figroDocumentId');
   const layout = {
-    figmaVersion: '2.0',
+    figmaVersion: selection ? '2.1-selection' : '2.0',
+    selection,
     documentId: savedDocumentId && /^[\w-]{1,160}$/.test(savedDocumentId) ? savedDocumentId : 'd'.repeat(160),
     rootWidth: root.width,
     rootHeight: root.height,
@@ -459,7 +467,7 @@ async function prepareExport(source: SceneNode, options: Options, reviewing: boo
         approvedImages,
         rows,
         name: root.name,
-        linked: counts.images - renders.length,
+        linked: imageCount - renders.length,
       });
     }
     if (
@@ -487,7 +495,7 @@ async function prepareExport(source: SceneNode, options: Options, reviewing: boo
     emit('progress', { text: 'Sending to Studio', current: 1, total: 1, delivering: true });
     tracking = await sendLayout(layout);
   }
-  const revisionSample = action !== 'zip' ? offerRevision(source) : undefined;
+  const revisionSample = !selection && action !== 'zip' ? offerRevision(source) : undefined;
   emit('export-complete', {
     action,
     tracking,
@@ -496,9 +504,10 @@ async function prepareExport(source: SceneNode, options: Options, reviewing: boo
     rootName: root.name,
     revisionRoot: revisionSample ? source.id : undefined,
     revisionSample,
-    fileName: fileStem(root.name) + '.figro',
+    selectionCount: selection?.length,
+    fileName: fileStem(root.name) + (selection ? ' - selection' : '') + '.figro',
     successCount: renders.length,
-    totalCount: counts.images,
+    totalCount: imageCount,
     skippedCount: zip ? 0 : renders.length - uploaded,
     uploaded,
   });

@@ -27,6 +27,7 @@ window.addEventListener('message', (event) => {
       renderScreen(msg);
       break;
     case 'selection':
+      state.selectedIds = msg.selectedIds || [];
       selection(msg.candidate);
       if (msg.inspected !== state.focused) {
         state.focused = msg.inspected;

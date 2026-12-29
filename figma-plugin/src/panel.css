@@ -847,6 +847,10 @@ nav small {
   color: var(--dim);
   border-radius: 5px;
 }
+.segments.export-scope button {
+  min-height: 32px;
+  font-size: 12px;
+}
 .segments button.on,
 .segments button.on:hover:not(:disabled) {
   color: var(--selected-text);

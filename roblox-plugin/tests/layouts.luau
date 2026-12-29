@@ -244,3 +244,93 @@ assert(
 )
 assert(#plan(layout).changes == 0)
 print("Native list layout alignment and spacing passed")
+
+do
+    local function box(id, children)
+        return { name = id, id = id, type = "FRAME", width = 160, height = 100, children = children or {} }
+    end
+    local item = box("Selected", { box("Inside") })
+    local route = box("Route", { box("Left"), item, box("Right") })
+    local entire = { documentId = "slice", root = box("Shelf", { box("Sibling"), route }) }
+    route.cornerRadius = 15
+    commit(plan(entire))
+    local shelf = starter.Shelf.Shelf
+    local selected = shelf.Route.Selected
+    local base = shelf.Route:GetAttribute("FigRoBase")
+    local scope = serde.decode("json", serde.encode("json", entire))
+    scope.figmaVersion = "2.1-selection"
+    scope.selection = { "Selected" }
+    local branch = scope.root.children[2]
+    branch.sourceOrder = 2
+    branch.cornerRadius = nil
+    branch.x = 90
+    scope.root.children = { branch }
+    local node = branch.children[2]
+    branch.children = { node }
+    node.sourceOrder = 2
+    node.x = 55
+    node.children[1].width = 107
+    table.insert(node.children, box("NewChild"))
+    local update = plan(scope)
+    assert(update.edited == 2 and update.added == 1 and #update.notes == 0 and update.scope.label == "Selected")
+    assert(same(update, plan(scope)))
+    selected:SetAttribute("FigRoLocked", true)
+    assert(not same(update, plan(scope)) and plan(scope).edited == 1)
+    selected:SetAttribute("FigRoLocked", nil)
+    local function rejects(edit)
+        local bad = serde.decode("json", serde.encode("json", scope))
+        edit(bad)
+        assert(not pcall(plan, bad))
+        assert(shelf.Route.Selected == selected and not selected:FindFirstChild("NewChild"))
+    end
+    rejects(function(d)
+        d.documentId = "different"
+        d.root.name = "Different"
+    end)
+    rejects(function(d)
+        d.positionMode = "offset"
+    end)
+    rejects(function(d)
+        d.selection = {}
+    end)
+    rejects(function(d)
+        d.selection = { "Selected", "Selected" }
+    end)
+    rejects(function(d)
+        d.selection = { "Selected", "Inside" }
+    end)
+    rejects(function(d)
+        d.selection = { "Missing" }
+    end)
+    rejects(function(d)
+        d.figmaVersion = "2.0"
+    end)
+    rejects(function(d)
+        d.root.children[1].id = "Other"
+    end)
+    rejects(function(d)
+        d.root.children[1].sourceOrder = nil
+    end)
+    rejects(function(d)
+        d.root.children[1].children[1].id = "New"
+        d.selection = { "New" }
+    end)
+    rejects(function(d)
+        table.insert(d.root.children, box("Unrelated"))
+    end)
+    selected.Parent = shelf
+    assert(not pcall(plan, scope))
+    selected.Parent = shelf.Route
+    commit(plan(scope))
+    assert(selected.LayoutOrder == 2 and selected.NewChild and shelf.Route:GetAttribute("FigRoBase") == base)
+    assert(
+        shelf.Route.Left and shelf.Route.Right and shelf.Sibling and shelf.Route.UICorner.CornerRadius.Scale > 0
+    )
+    assert(#plan(scope).changes == 0)
+    selected.Parent = nil
+    assert(not pcall(plan, scope))
+    selected.Parent = shelf.Route
+    print(
+        "Selection scope preserves ancestor styles, history and siblings, rejects missing targets and stale links"
+    )
+end

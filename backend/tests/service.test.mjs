@@ -179,6 +179,25 @@ test('direct transfers keep version pins and refuse malformed or ambiguous image
   assert.equal((await call('link/receive', { receiver })).layout.root.assetId, ref);
 });
 
+test('selection transfers require complete paths, unique roots and explicit versioning', async (t) => {
+  const { call } = await helper(t);
+  const { code, receiver } = await call('link/start');
+  const { sender } = await call('link/connect', { code });
+  const root = { ...sample.root, children: [{ ...sample.root, id: 'child', children: [], sourceOrder: 2 }] };
+  const good = { ...sample, root, selection: ['child'], figmaVersion: '2.1-selection' };
+  for (const layout of [
+    { ...good, figmaVersion: '2.0' },
+    { ...good, selection: [] },
+    { ...good, selection: ['child', 'child'] },
+    { ...good, selection: ['child', 'missing'] },
+    { ...good, selection: [root.id] },
+    { ...good, root: { ...root, children: [{ ...root.children[0], sourceOrder: 0 }] } },
+  ]) {
+    await call('link/send', { sender, layout }, 400);
+  }
+  await call('link/send', { sender, layout: good });
+  assert.deepEqual((await call('link/receive', { receiver })).layout, good);
+});
 test('bad payloads and foreign browser origins are rejected before delivery', async (t) => {
   const { call, origin } = await helper(t);
   const { code } = await call('link/start');

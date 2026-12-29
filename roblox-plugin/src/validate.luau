@@ -26,7 +26,33 @@ end
 
 local function validateLayout(data)
     assert(type(data) == "table" and type(data.root) == "table", "Choose a complete FigRo layout.")
-    assert(data.figmaVersion == nil or data.figmaVersion == "2.0", "Re-export with FigRo 2.")
+    local scope
+    if data.figmaVersion == "2.1-selection" then
+        local ids = data.selection
+        assert(type(ids) == "table" and #ids > 0 and #ids <= MAX_NODES, "Select layers to update.")
+        scope = { roots = {}, included = {}, count = 0, key = "" }
+        for i, id in pairs(ids) do
+            assert(
+                type(i) == "number"
+                    and i % 1 == 0
+                    and i >= 1
+                    and i <= #ids
+                    and type(id) == "string"
+                    and #id <= 512
+                    and not scope.roots["layer:" .. id],
+                "Invalid selection."
+            )
+            scope.roots["layer:" .. id] = true
+            scope.count += 1
+        end
+        assert(scope.count == #ids, "Incomplete selection.")
+        scope.key = HttpService:JSONEncode(ids)
+    else
+        assert(
+            (data.figmaVersion == nil or data.figmaVersion == "2.0") and data.selection == nil,
+            "Re-export with the matching version of FigRo."
+        )
+    end
     assert(
         data.positionMode == nil or data.positionMode == "scale" or data.positionMode == "offset",
         "Unknown size setting."
@@ -35,7 +61,7 @@ local function validateLayout(data)
         return type(n) == "number" and math.abs(n) <= 10000000
     end
     local count, ids, imageKeys = 0, {}, {}
-    local function visit(node, depth)
+    local function visit(node, depth, inside)
         count += 1
         assert(count <= MAX_NODES and depth <= 100, "Choose a smaller screen in Figma.")
         assert(
@@ -50,6 +76,16 @@ local function validateLayout(data)
         )
         assert(not ids[node.id], "Duplicate FigRo layer ID. Re-export this screen.")
         ids[node.id] = true
+        if scope then
+            local key = "layer:" .. node.id
+            if scope.roots[key] then
+                assert(depth > 0 and not inside, "Select separate layers within the screen.")
+                inside = true
+            end
+            if inside then
+                scope.included[key] = true
+            end
+        end
         local class = node.robloxClass
         assert(class == nil or allowedClasses[class], "Unsupported Studio class on " .. node.name)
         if class then
@@ -109,18 +145,42 @@ local function validateLayout(data)
             "Invalid stroke alignment on " .. node.name
         )
         assert(type(node.children) == "table", "Incomplete child list on " .. node.name)
+        if scope and not inside then
+            assert(not node.isImage and #node.children > 0, "Unexpected layer outside the selection.")
+        end
+        local childCount = 0
         for key, child in pairs(node.children) do
             assert(
                 type(key) == "number" and key % 1 == 0 and key >= 1 and key <= #node.children,
                 "Invalid child list."
             )
-            visit(child, depth + 1)
+            childCount += 1
+            visit(child, depth + 1, inside)
+        end
+        assert(childCount == #node.children, "Incomplete child list.")
+        local last = 0
+        for _, child in ipairs(node.children) do
+            if scope and not inside then
+                local order = child.sourceOrder
+                assert(
+                    number(order) and order % 1 == 0 and order > last and order <= MAX_NODES,
+                    "Invalid selection order."
+                )
+                last = order
+            else
+                assert(child.sourceOrder == nil, "Unexpected selection order.")
+            end
         end
     end
     visit(data.root, 0)
+    if scope then
+        for id in pairs(scope.roots) do
+            assert(scope.included[id], "Selected layer missing. Select it again in Figma.")
+        end
+    end
     assert(
         type(data.documentId) == "string" and #data.documentId <= 160 and data.documentId:match("^[%w%-%_]+$"),
         "Missing document ID. Re-export with the updated Figma plugin."
     )
-    return count, imageKeys
+    return count, imageKeys, scope
 end

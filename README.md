@@ -88,6 +88,10 @@ Names and locked properties stay protected. A saved Studio choice travels with t
 
 If a linked button changes class, the [Studio warning](docs/images/studio-class.png) shows both paths and the class to restore. Choose **Select in Explorer** to find the original object. Set that class on the original Figma layer, export again and check the [corrected review](docs/images/studio-kept.png). See [how to resolve a blocked update](REIMPORT.md#resolving-a-conflicting-revision).
 
+### Update a selection
+
+After importing a screen, keep it pinned in FigRo and select the controls to change. Choose **Export → Selection only** and send, copy or download. The importer checks the original screen link and shows just the selected branches. It never creates a screen from a selection. [See the selection rules](REIMPORT.md#updating-selected-layers).
+
 ### Preview the incoming design
 
 Choose **Preview** during image matching or import review. Switch between **Fit** and **100%** to check text, spacing and artwork. **Back** returns to your review with your choices intact. This view shows the incoming design before local edits and skipped changes. Previewing leaves StarterGui unchanged.
