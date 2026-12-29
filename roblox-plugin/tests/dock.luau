@@ -19,7 +19,8 @@ local function signal()
 end
 
 local function widget(class)
-    local obj = { ClassName = class, children = {}, events = {}, MouseButton1Click = signal() }
+    local obj =
+        { ClassName = class, children = {}, events = {}, MouseButton1Click = signal(), FocusLost = signal() }
     obj.AbsolutePosition = roblox.Vector2.new()
     obj.AbsoluteSize = roblox.Vector2.new(100, 36)
     obj.AbsoluteWindowSize = roblox.Vector2.new(388, 509)
@@ -481,6 +482,145 @@ do
     click("Apply")
     assert(recordings == 8)
     print("Dock displayed mixed corners and nested gradient conflicts across resize, apply and repeat")
+end
+do
+    local function search(text, useEnter)
+        local field = get("SearchTerm")
+        field.Text = text
+        field.events.Text.fire()
+        if useEnter then
+            field.FocusLost.fire(true)
+        else
+            click("FindRows")
+        end
+        return get("SearchSummary").Text
+    end
+    local catalog = serde.decode("json", env.SAMPLE_LAYOUTS)["Item shop"]
+    catalog.documentId = "review-search"
+    catalog.root.name = "Offers"
+    local title
+    for _, node in catalog.root.children do
+        if node.name == "Title" then
+            title = node
+        end
+    end
+    assert(title and title.type == "TEXT")
+    catalog.root.children = {}
+    for i = 1, 32 do
+        local entry = table.clone(title)
+        entry.id = "entry" .. i
+        entry.name = (if i <= 12 then "Item [sale]% " else "Card ") .. i
+        entry.characters = "Price " .. i
+        entry.y = i * 8
+        table.insert(catalog.root.children, entry)
+    end
+    local function openCatalog()
+        click("NextImport")
+        resize(388)
+        file("offers.figro.json", serde.encode("json", catalog))
+    end
+    openCatalog()
+    click("Next")
+    local formerPage = get("Index").Text
+    click("Find")
+    assert(get("SearchTerm").focused and not host:FindFirstChild("Apply", true))
+    assert(search("  [SALE]%  ", true):find("12 of", 1, true))
+    assert(get("Detail1").Text:find("Item [sale]%", 1, true))
+    assert(not host:FindFirstChild("ToggleAll", true))
+    assert(search("(", false):find("results", 1, true)) -- Match literal class parentheses.
+    assert(search("[", true):find("12 of", 1, true))
+    assert(search("[does-not-exist", true):find("No results", 1, true))
+    assert(search(string.rep("X", 513), false):find("shorter"))
+    click("ShowAll")
+    assert(get("Index").Text == formerPage and recordings == 8)
+    click("Apply")
+    assert(recordings == 9)
+    local offers = env.StarterGui.Offers.Offers
+    offers["Card 32"].Text = "Studio promotion"
+    offers["Card 31"].Name = "Local name"
+    for i, entry in catalog.root.children do
+        entry.characters = "Updated " .. i
+    end
+    openCatalog()
+    click("Find")
+    assert(search("studio promo", true):find("1 of 1", 1, true))
+    click("KeepStudio1")
+    assert(get("Decision").Text:find("save this choice", 1, true))
+    click("ShowAll")
+    click("notes")
+    click("Find")
+    assert(search("studio NAME", false):find("1 of 1", 1, true))
+    click("updates")
+    assert(not host:FindFirstChild("SearchTerm", true))
+    click("Find")
+    assert(search("  updated 23  ", true):find("1 of 31", 1, true))
+    assert(get("SearchTerm").Text == "updated 23")
+    click("Toggle1")
+    assert(get("Count").Text == "0 of 1 selected")
+    assert(search("Item [sale]%", false):find("18 selected outside", 1, true))
+    assert(get("ToggleAll").Text == "Skip matches")
+    click("Next")
+    assert(get("Index").Text == "2 / 2")
+    click("Preview")
+    click("Back")
+    assert(get("Index").Text == "2 / 2" and get("SearchTerm").Text == "Item [sale]%")
+    resize(176)
+    assert(get("ToggleAll").Size.X.Scale == 1 and get("FindRows").Size.X.Scale == 1)
+    resize(160)
+    resize(388)
+    controller.changeTheme(true)
+    assert(not host:FindFirstChild("Apply", true))
+    click("ToggleAll")
+    assert(get("ToggleAll").Text == "Select matches")
+    assert(get("Count").Text == "0 of 12 selected")
+    local input = get("SearchTerm")
+    input.Text = "Price 24"
+    input.events.Text.fire()
+    input.FocusLost.fire(false)
+    assert(get("Count").Text == "0 of 12 selected")
+    click("ToggleAll") -- Changed query must run first, never toggle the stale list.
+    assert(get("Count").Text == "1 of 1 selected")
+    assert(search("Text", true):find("31 of 31"))
+    assert(get("Count").Text == "18 of 31 selected")
+    click("ShowAll")
+    assert(get("Apply").Text == "Apply 18  ·  Save 1 choice")
+    click("Apply")
+    assert(recordings == 10)
+    click("Details")
+    local receipt = get("ImportSummary")
+    assert(not receipt.TextEditable and not receipt.RichText)
+    assert(receipt.Text:find("Text  ×  18", 1, true) and receipt.Text:find("Text  ×  13", 1, true))
+    assert(receipt.Text:find("Studio name  ×  1", 1, true) and receipt.Text:find("Keep Studio  ×  1", 1, true))
+    for _, private in
+        { "Offers", "Item [sale]%", "Card 23", "Local name", "promotion", "Updated", "entry", "review-search" }
+    do
+        assert(not receipt.Text:find(private, 1, true))
+    end
+    resize(176)
+    assert(get("ImportSummary").Text == receipt.Text)
+    click("Details")
+    assert(not host:FindFirstChild("ImportSummary", true) and recordings == 10)
+    assert(offers["Card 32"].Text == "Studio promotion" and offers["Local name"].Text == "Updated 31")
+    assert(offers["Item [sale]% 7"].Text == "Price 7" and offers["Card 23"].Text == "Price 23")
+    assert(offers["Card 24"].Text == "Updated 24")
+    openCatalog()
+    assert(get("Apply").Text == "Apply 13 changes")
+    click("Apply")
+    assert(recordings == 11 and offers["Card 23"].Text == "Updated 23")
+    catalog.root.children[24].richText = "<b>Sale valid today</b>"
+    catalog.root.children[25].characters = "Not included in this search"
+    openCatalog()
+    click("Find")
+    local linked = search("valid today", true)
+    assert(linked:find("2 of 3") and linked:find("stay together"))
+    click("ToggleAll")
+    assert(get("Count").Text == "0 of 2 selected")
+    click("ShowAll")
+    assert(get("Apply").Text == "Apply 1 change")
+    click("Apply")
+    assert(recordings == 12 and not offers["Card 24"].RichText and offers["Card 24"].Text == "Updated 24")
+    assert(offers["Card 25"].Text == "Not included in this search")
+    print("Review search passed 32 rows, paths, values, conflicts, punctuation, safe bulk actions and resume")
 end
 controller.destroy()
 assert(#host.children == 0)

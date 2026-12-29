@@ -575,25 +575,127 @@ local function makePanel(host, light, active)
         end
     end
 
-    local function choices(plan, selected)
-        local line = frame(body, "Selection", 30)
-        local label = if compact
-            then selected .. " / " .. #plan.updates
-            else selected .. " of " .. #plan.updates .. " selected"
-        local width = if compact then 68 else 96
-        local count = caption(line, "Count", label, 14, colors.text, true, 30)
-        count.Size = UDim2.new(1, -width - 8, 0, 30)
-        local all = selected == #plan.updates
-        local toggleAll = button(line, "ToggleAll", if all then "Skip all" else "Select all", function()
-            table.clear(pending.skipped)
-            if all then
-                for _, item in ipairs(plan.updates) do
-                    pending.skipped[item.key] = true
+    local function openSearch()
+        pending.search = { draft = "", query = "", page = detailPage, list = {} }
+        detailPage = 1
+        render()
+        local field = body and body:FindFirstChild("SearchTerm", true)
+        if field then
+            task.defer(function()
+                if field.Parent then
+                    field:CaptureFocus()
                 end
+            end)
+        end
+    end
+
+    local function closeSearch()
+        detailPage = pending.search.page
+        pending.search = nil
+        render()
+    end
+
+    local function submitSearch(search)
+        if not pending or search ~= pending.search or page ~= "review" or busy then
+            return
+        end
+        search.invalid = #search.draft > 512
+        search.query = if search.invalid then "" else search.draft:match("^%s*(.-)%s*$")
+        search.draft = if search.invalid then search.draft else search.query
+        if search.query ~= "" then
+            search.list, search.coupled = reviewMatches(pending.plan[expanded], search.query)
+        else
+            search.list, search.coupled = {}, false
+        end
+        detailPage = 1
+        render()
+    end
+
+    local function searchRows(list, selected)
+        local search = pending.search
+        if not search then
+            return list
+        end
+        local line = if compact then body else row(body, "SearchBar")
+        local field = create("TextBox", line, "SearchTerm", {
+            LayoutOrder = nextOrder(),
+            Size = UDim2.new(1, if compact then 0 else -72, 0, 36),
+            Text = search.draft,
+            PlaceholderText = if compact then "Find in list" else "Layer, property or value",
+            PlaceholderColor3 = colors.dim,
+            TextColor3 = colors.text,
+            BackgroundColor3 = colors.field,
+            Font = Enum.Font.BuilderSans,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextSize = 14,
+            ClearTextOnFocus = false,
+            MultiLine = false,
+            ClipsDescendants = true,
+            BorderSizePixel = 0,
+            RichText = false,
+        })
+        corners(field, 7)
+        padding(field, 9, 0)
+        local function submit()
+            search.draft = field.Text
+            submitSearch(search)
+        end
+        field:GetPropertyChangedSignal("Text"):Connect(function()
+            search.draft = field.Text
+        end)
+        field.FocusLost:Connect(function(enterPressed)
+            if enterPressed and field.Parent then
+                submit()
+            end
+        end)
+        button(line, "FindRows", "Find", submit, "accent", if compact then nil else UDim2.fromOffset(64, 36))
+        local count = #search.list
+        local label
+        if search.invalid then
+            label = "Try a shorter search."
+        elseif search.query == "" then
+            label = if expanded == "additions"
+                then "Search new objects by name or class."
+                else "Search this list by layer, property or value."
+        else
+            label = if count == 0 then "No results" else count .. " of " .. #list .. " results"
+            label ..= " for “" .. short(search.query, 36) .. "”"
+            if search.coupled then
+                label ..= "  ·  Text and RichText stay together"
+            end
+            if expanded == "updates" then
+                local here = selectedCount({ updates = search.list }, pending.skipped)
+                label ..= "  ·  " .. (selected - here) .. " selected outside this search"
+            end
+        end
+        caption(body, "SearchSummary", label, 13, if search.invalid then colors.amber else colors.dim)
+        return search.list
+    end
+
+    local function choices(list, selected)
+        local searching = pending.search
+        local number = if searching then selectedCount({ updates = list }, pending.skipped) else selected
+        local line = frame(body, "Selection", if compact and searching then 62 else 30)
+        local label = if compact then number .. " / " .. #list else number .. " of " .. #list .. " selected"
+        local width = if searching then 115 elseif compact then 68 else 96
+        local count = caption(line, "Count", label, 14, colors.text, true, 30)
+        local stacked = compact and searching
+        if not stacked then
+            count.Size = UDim2.new(1, -width - 8, 0, 30)
+        end
+        local all = number == #list
+        local action = if all then "Skip " else "Select "
+        local toggleAll = button(line, "ToggleAll", action .. (if searching then "matches" else "all"), function()
+            if searching and searching.draft ~= searching.query then
+                submitSearch(searching)
+                return
+            end
+            for _, item in list do
+                pending.skipped[item.key] = if all then true else nil
             end
             render(true)
-        end, "accent", UDim2.fromOffset(width, 30))
-        toggleAll.Position = UDim2.new(1, -width, 0, 0)
+        end, "accent", if stacked then UDim2.new(1, 0, 0, 30) else UDim2.fromOffset(width, 30))
+        toggleAll.Position = if stacked then UDim2.fromOffset(0, 32) else UDim2.new(1, -width, 0, 0)
     end
 
     local function conflictRow(parent, item, index)
@@ -670,6 +772,7 @@ local function makePanel(host, light, active)
                 name = "Edits"
             end
             button(counts, key, name .. (if compact then "\n" else " ") .. #plan[key], function()
+                pending.search = nil
                 expanded = key
                 detailPage = 1
                 render()
@@ -683,6 +786,7 @@ local function makePanel(host, light, active)
                     then "All decided"
                     else undecided .. " undecided")
             button(body, "conflicts", title, function()
+                pending.search = nil
                 expanded = "conflicts"
                 detailPage = 1
                 render()
@@ -698,7 +802,10 @@ local function makePanel(host, light, active)
                 )
             end
         end
-        local list = plan[expanded]
+        local list = searchRows(plan[expanded], selected)
+        if pending.search and #list == 0 then
+            return
+        end
         if #list == 0 then
             local empty = {
                 additions = "No new objects.",
@@ -709,7 +816,7 @@ local function makePanel(host, light, active)
             return
         end
         if expanded == "updates" then
-            choices(plan, selected)
+            choices(list, selected)
         elseif expanded == "conflicts" then
             caption(
                 body,
@@ -947,7 +1054,16 @@ local function makePanel(host, light, active)
         local total = selected + overrides
         local box = frame(body, "Destination")
         flow(box, 4)
-        caption(box, "Screen", name, 21, colors.text, true)
+        if #plan[expanded] > 0 and not pending.search then
+            local top = frame(box, "ReviewTitle")
+            local width = if compact then 46 else 66
+            local title = caption(top, "Screen", name, 21, colors.text, true)
+            title.Size = UDim2.new(1, -width - 8, 0, 30)
+            local find = button(top, "Find", "Find", openSearch, "accent", UDim2.fromOffset(width, 30))
+            find.Position = UDim2.new(1, -width, 0, 0)
+        else
+            caption(box, "Screen", name, 21, colors.text, true)
+        end
         local action = if plan.target then "Update in StarterGui" else "Create in StarterGui"
         caption(box, "Path", pending.from .. "  /  " .. action, 13, colors.dim)
         if total == 0 and plan.historyOnly > 0 and plan.added == 0 and remembered == 0 then
@@ -960,6 +1076,16 @@ local function makePanel(host, light, active)
             )
         end
         details(plan, selected, remembered, accepted)
+        if pending.search then
+            button(
+                foot,
+                "ShowAll",
+                if compact then "Back to list" else "Back to full review",
+                closeSearch,
+                "primary"
+            )
+            return
+        end
         local line = row(foot, "Actions")
         local width = if compact then (if pending.art then 56 else 46) else 76
         local label = confirmationLabel(plan, total, remembered)
@@ -1032,6 +1158,40 @@ local function makePanel(host, light, active)
                 "accent"
             )
         end
+        button(body, "Details", if applied.open then "Hide import details" else "View import details", function()
+            applied.open = not applied.open
+            render(true)
+        end, "quiet")
+        if applied.open then
+            local receipt = card(body, "ImportDetails")
+            caption(
+                receipt,
+                "HowToCopy",
+                "Select and copy this summary to share. It omits layer names, IDs and values.",
+                13,
+                colors.dim
+            )
+            local field = create("TextBox", receipt, "ImportSummary", {
+                LayoutOrder = nextOrder(),
+                BackgroundColor3 = colors.field,
+                TextColor3 = colors.text,
+                Font = Enum.Font.BuilderSans,
+                TextSize = 14,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                TextYAlignment = Enum.TextYAlignment.Top,
+                TextEditable = false,
+                ClearTextOnFocus = false,
+                MultiLine = true,
+                TextWrapped = true,
+                RichText = false,
+                BorderSizePixel = 0,
+                Size = UDim2.new(1, 0, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                Text = applied.receipt,
+            })
+            corners(field, 7)
+            padding(field, 10, 9)
+        end
         button(foot, "NextImport", "Import another screen", reset, "primary")
     end
 
@@ -1069,7 +1229,7 @@ local function makePanel(host, light, active)
         caption(
             box,
             "Step4",
-            "4   Send the same frame again. Skip any property you want to revisit later. Text and its markup mode stay together. Local edits under Kept stay in Studio.",
+            "4   Send the same frame again. Use Find to locate a layer or value. Skip a property to revisit it later. Text and its markup mode stay together. Local edits under Kept stay in Studio.",
             14,
             colors.dim
         )
@@ -1375,6 +1535,7 @@ local function makePanel(host, light, active)
         render()
     end
     local function firstSection(plan)
+        pending.search = nil
         expanded = if #plan.conflicts > 0
             then "conflicts"
             elseif #plan.updates > 0 then "updates"
@@ -1483,7 +1644,7 @@ local function makePanel(host, light, active)
         end
     end
     apply = function()
-        if not pending or busy then
+        if not pending or pending.search or busy then
             return
         end
         if RunService:IsRunning() then
@@ -1512,6 +1673,7 @@ local function makePanel(host, light, active)
                 )
                 return
             end
+            local receipt = importReceipt(fresh, pending.skipped, pending.decisions)
             applyImport(fresh)
             local changed = #fresh.changes > 0
             local target = fresh.target or fresh.staged
@@ -1533,6 +1695,7 @@ local function makePanel(host, light, active)
                 changed = changed,
                 skipped = fresh.skipped + fresh.deferred,
                 summary = importSummary(fresh),
+                receipt = receipt,
             }
             if pending.from == "Clipboard" then
                 draft = ""

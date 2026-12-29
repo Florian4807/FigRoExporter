@@ -36,7 +36,11 @@ Edit the original frame and export it again. Check the destination, then review 
 - **Kept** shows Studio edits, protected properties and removed layers. These entries are read-only.
 - **Conflicts** appears when the same property has changed in both places or an incoming change would hide an edited effect. Review the current Studio value and the incoming Figma value together. For text, one choice covers the content and its rich-text mode.
 
+Choose **Find** beside the screen name to search the current list. Enter a layer, property, value or reason and press Enter or click **Find**. Search treats punctuation literally. Text and RichText stay together even if only one row matches. **Skip matches** and **Select matches** cover all matching pages and preserve the other selections. Check the count outside the search. **Back to full review** returns to the original page. Changing sections also closes search. Applying is available only in the full review.
+
 Apply the selected changes. Skipping a property leaves its previous import history intact. It will be offered again if the same change is still applicable next time. **Sync import history** can appear when values already match or older history needs upgrading. This only refreshes the link metadata.
+
+Choose **View import details** in the result. Select and copy the summary before starting another import. It lists counts by property, kept edits and deferred decisions. It omits layer names, source IDs and property values. It describes the import at that time. Undo and later edits do not update it.
 
 FigRo checks the linked objects, values and locks again just before applying. If the place changed, it clears conflict choices, refreshes the review and waits for you to confirm again. Studio Undo covers a completed import and its saved choices in one recording.
 

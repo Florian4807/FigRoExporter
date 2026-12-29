@@ -1,6 +1,6 @@
 {
   "name": "figro-figma",
-  "version": "2.1.0-rc.18",
+  "version": "2.1.0-rc.19",
   "description": "Editable Roblox UI from Figma",
   "main": "code.js",
   "scripts": {

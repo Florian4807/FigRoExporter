@@ -229,6 +229,10 @@ The file opens with JavaScript disabled and external network requests blocked. T
 
 Sandbox tests hold a ZIP render, pause the first storage write, interrupt a retry delay and stop a seven-image batch with three requests in flight. Four receipts are retained and the next export sends three new images. Tests also cover a reopened session, a changed page, a removed source, a delayed stop intended for a different job and an unresponsive response body. An uncertain creation remains blocked for manual review. The panel test holds a simulated Roblox reply while the user stops an export, then reuses the receipt for pending and approved moderation. The private live checks above cover earlier builds.
 
+### RC19 Studio review
+
+The dock test creates 32 offers and searches by name, property, value, punctuation and reason. A filtered bulk action and an individual skip leave 18 automatic edits selected. Applying them preserves a separately edited caption and a renamed object. A repeat import offers the other 13 changes. A second test matches text whose RichText mode also changed and checks both are shown and deferred together. Search retains the page across Preview, theme and resize. The import summary omits sample identifiers, names and values. These checks use simulated widget events with the compiled importer. Text selection and focus in Studio still need a live pass.
+
 ## Before public release
 
 Use private development files, an isolated Studio test place and authorized test accounts. Record the exact build and any issues. Keep credentials, pairing codes and design contents out of public test reports.

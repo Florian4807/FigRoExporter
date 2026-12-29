@@ -80,6 +80,8 @@ Open a blank place and choose **Item shop** in the FigRo dock. Create the shop, 
 | --- | --- |
 | ![FigRo review showing a price and color changes before applying them](docs/images/studio-review.png) | ![FigRo conflict review keeping the local caption for this version](docs/images/studio-conflict.png) |
 
+**Find** searches the active Studio list across pages. For example, look for `325` to locate the price. **Skip matches** leaves selections outside the search unchanged. Return to the full list before applying. **View import details** shows a copyable summary with counts and property names.
+
 Names and locked properties stay protected. A saved Studio choice travels with the place. The same revision then shows that property under **Kept**. A later design change brings it back for review. If the place changes during review, FigRo clears conflict choices and asks you to check the new values before applying anything.
 
 If a linked button changes class, the [Studio warning](docs/images/studio-class.png) shows both paths and the class to restore. Choose **Select in Explorer** to find the original object. Set that class on the original Figma layer, export again and check the [corrected review](docs/images/studio-kept.png). See [how to resolve a blocked update](REIMPORT.md#resolving-a-conflicting-revision).

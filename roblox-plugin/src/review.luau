@@ -51,6 +51,66 @@ local function reviewValue(value, precise)
     return text
 end
 
+-- Search the labels and values the reviewer can see, never source IDs or
+-- serialized metadata. Use plain substring matching even for patterns in names.
+local function reviewMatches(items, query)
+    local needle = string.lower(query)
+    local function has(value)
+        return type(value) == "string" and string.find(string.lower(value), needle, 1, true) ~= nil
+    end
+    local function property(row)
+        if has(row.field) or has(row.reason) then
+            return true
+        end
+        if row.before == nil and row.after == nil then
+            return false
+        end
+        local before, after = reviewValue(row.before), reviewValue(row.after)
+        if before == after then
+            before, after = reviewValue(row.before, true), reviewValue(row.after, true)
+        end
+        return has(before) or has(after)
+    end
+    local function matches(entry)
+        if type(entry) == "string" then
+            return has(entry)
+        end
+        if has(entry.path) or has(entry.hint) or property(entry) then
+            return true
+        end
+        if entry.values then
+            for _, value in entry.values do
+                if property(value) then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+    -- Keep a single decision visible in full. Text and RichText share the
+    -- same key, even when just the new text matches a search.
+    local hits, keys = {}, {}
+    for _, entry in items do
+        if matches(entry) then
+            hits[entry] = true
+            if type(entry) == "table" and entry.key then
+                keys[entry.key] = true
+            end
+        end
+    end
+    local list = {}
+    local coupled = false
+    for _, entry in items do
+        if hits[entry] then
+            table.insert(list, entry)
+        elseif type(entry) == "table" and keys[entry.key] then
+            coupled = true
+            table.insert(list, entry)
+        end
+    end
+    return list, coupled
+end
+
 local function selectedCount(plan, skipped)
     local count = 0
     for _, item in ipairs(plan.updates) do
@@ -124,4 +184,57 @@ local function importSummary(plan)
         table.insert(parts, "Import history synced")
     end
     return if #parts > 0 then table.concat(parts, "  ·  ") else "No changes needed."
+end
+
+-- Keep the result portable. Only property names defined by the importer,
+-- fixed decision labels and totals belong here, never names, paths or values.
+local function importReceipt(plan, skipped, decisions)
+    local lines = {
+        "FigRo " .. VERSION .. "  /  Studio import",
+        importSummary(plan),
+    }
+    local changed, held, later = {}, {}, {}
+    local function increment(group, name)
+        group[name] = (group[name] or 0) + 1
+    end
+    for _, row in plan.updates do
+        increment(if skipped[row.key] then later else changed, row.field)
+    end
+    for _, row in plan.notes do
+        increment(held, row.reason)
+    end
+    for _, group in plan.conflicts do
+        if decisions[group.key] == "figma" then
+            for _, row in group.values do
+                increment(changed, row.field)
+            end
+        elseif decisions[group.key] == "studio" then
+            increment(held, "Keep Studio")
+        else
+            increment(later, "Undecided conflict")
+        end
+    end
+    local function section(label, counts)
+        local keys = {}
+        for key in counts do
+            table.insert(keys, key)
+        end
+        if #keys == 0 then
+            return
+        end
+        table.sort(keys)
+        table.insert(lines, "")
+        table.insert(lines, label)
+        for _, key in keys do
+            table.insert(lines, key .. "  ×  " .. counts[key])
+        end
+    end
+    section("Properties applied", changed)
+    section("Kept in Studio", held)
+    section("For later review", later)
+    if plan.replaced > 0 then
+        table.insert(lines, "")
+        table.insert(lines, "Conflicts resolved with Figma  ·  " .. plan.replaced)
+    end
+    return table.concat(lines, "\n")
 end
