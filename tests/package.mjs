@@ -7,6 +7,7 @@ import { once } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
 import { requirePlugin, sha256, title } from '../scripts/archive.mjs';
 import { config } from '../scripts/config.mjs';
+import { openReview } from './handoff.mjs';
 import { freshInstall } from './fresh.mjs';
 const { unzipSync } = requirePlugin('fflate');
 const { chromium } = requirePlugin('playwright-core');
@@ -19,6 +20,7 @@ const windows = process.argv.includes('--windows');
 assert.equal(!!entries['Set up FigRo for Studio.cmd'], windows);
 assert.equal(!!entries['Studio/Setup.mjs'], windows);
 for (const file of [
+  'Item shop review.html',
   'Level up.rbxl',
   'Level up.figro.json',
   'Level up v2.figro.json',
@@ -96,7 +98,9 @@ if (windows && process.platform === 'win32') {
     assert.deepEqual(await readdir(plugins), []);
     assert.match(run('R'), /Restored .*verified/);
     assert.equal(sha256(await readFile(dest)), sha256(entries['Studio/FigRoImporter.lua']));
-    console.log('Packaged Windows launcher passed fresh install, cancel, update, rollback, removal and recovery.');
+    console.log(
+      'Packaged Windows launcher passed fresh install, cancel, update, rollback, removal and recovery.',
+    );
   } finally {
     await rm(profile, { recursive: true, force: true });
   }
@@ -160,6 +164,7 @@ const browser = await chromium.launch({
 });
 try {
   await freshInstall(browser, entries, name);
+  await openReview(browser, resolve(root, 'Examples/Item shop review.html'));
   const page = await browser.newPage({ viewport: { width: 1250, height: 900 } });
   const network = [];
   await page.route(/^https?:/, (route) => {

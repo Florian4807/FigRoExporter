@@ -219,6 +219,12 @@ The compiled panel previews all three samples and two revisions without changing
 
 The connection check is on demand. Tests cover matching and mismatched versions, missing capabilities, offline and refused requests, a late reply after cancellation and switching sign-in on and off. The simulated service receives an empty health request. Support output is checked for sample account details, service addresses, artwork names and unexpected server strings.
 
+### RC17 offline screen review
+
+The browser checks create and reopen named and anonymous HTML reviews, opt in to names, cancel, refresh the frame during confirmation and save again. The sample review shipped in both archives uses the same renderer and a 1440 × 864 capture of the bundled Item shop fixture. A separate test compares its markup with the file saved by the compiled panel, excluding image encoding.
+
+The file opens with JavaScript disabled and external network requests blocked. Test widths run from 320 to 1360 px. The test checks the five views, keyboard operation, touch zones, target numbers and one-page Letter and A4 output for the sample. Tests also cover untrusted names, hidden and skipped controls, invalid dimensions, 1,000 controls, clipping, and the full device counts when rows have been limited.
+
 ## Before public release
 
 Use private development files, an isolated Studio test place and authorized test accounts. Record the exact build and any issues. Keep credentials, pairing codes and design contents out of public test reports.

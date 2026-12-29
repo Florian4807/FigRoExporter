@@ -4,6 +4,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
+import { saveReview } from './handoff.mjs';
 import { checkText, diagnostics, keyboard, theme, welcome } from './appearance.mjs';
 
 const require = createRequire(new URL('../figma-plugin/package.json', import.meta.url));
@@ -120,12 +121,14 @@ try {
     image.src =
       'data:image/svg+xml;charset=utf-8,' +
       encodeURIComponent(
-        document.querySelector('#illustration').innerHTML.replace('width="100%"', 'width="760" height="456"'),
+        document
+          .querySelector('#illustration')
+          .innerHTML.replace('width="100%"', 'width="1440" height="864"'),
       );
     await image.decode();
     const canvas = document.createElement('canvas');
-    canvas.width = 760;
-    canvas.height = 456;
+    canvas.width = 1440;
+    canvas.height = 864;
     canvas.getContext('2d').drawImage(image, 0, 0);
     return canvas.toDataURL().split(',')[1];
   });
@@ -142,6 +145,7 @@ try {
   await theme(page, true);
   await screenshot('figma-workspace-light');
   await keyboard(page, h);
+  await saveReview(page, h, browser, screenshot);
   await checkText(page, 'body');
   await theme(page, false);
   assert.equal(await page.locator('#image-count').textContent(), '0');

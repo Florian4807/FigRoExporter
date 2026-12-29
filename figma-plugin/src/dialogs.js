@@ -1,3 +1,4 @@
+import { reviewDialog } from './save-review';
 import { diagnosticDialog } from './diagnostics';
 import { makePackage } from './package.mjs';
 import { recoveryDialogs } from './recovery';
@@ -8,6 +9,7 @@ import { changeTab } from './inspector';
 const dialog = $('#dialog');
 const button = (id, text, style = 'primary') =>
   '<button class="' + style + ' wide" id="' + id + '">' + esc(text) + '</button>';
+const prepareReview = reviewDialog({ show, close, button, download });
 const diagnostics = diagnosticDialog({ show, settings, button, clipboard });
 const recovery = recoveryDialogs({ show, close, button, chooseExport, proceed, connect });
 const choice = (id, glyph, title, text, active = false) =>
@@ -157,6 +159,7 @@ function close() {
   if (state.screen === 'upload') send('discard-review');
   stopTracking();
   if (state.screen === 'signing') send('cancel-login');
+  if (['review-file', 'review-saved'].includes(state.screen)) $('#modal').replaceChildren();
   state.screen = null;
   $('#review-footer')?.remove();
   state.intent = '';
@@ -767,6 +770,9 @@ export function handle(msg) {
   }
 }
 export function initDialogs() {
+  $('#review').addEventListener('click', (event) => {
+    if (event.target.closest('#save-review')) prepareReview();
+  });
   $('#close').onclick = close;
   dialog.oncancel = (e) => {
     e.preventDefault();

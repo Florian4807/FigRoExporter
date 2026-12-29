@@ -160,6 +160,7 @@ export function preview(bytes) {
   url = source;
   const picture = new Image();
   picture.id = 'picture';
+  picture.dataset.rev = String(state.rev);
   picture.alt = 'Figma selection';
   picture.draggable = false;
   picture.onload = () => {

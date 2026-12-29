@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { sampleReview } from './sample-review.mjs';
 import { config } from './config.mjs';
 import { archive, read, requirePlugin, runtimeFolder, title } from './archive.mjs';
 if (!config.local) await import('./check-hosted.mjs');
@@ -43,6 +44,7 @@ for (const name of ['Item shop', 'Item shop v2', 'Daily quests', 'Level up', 'Le
 }
 for (const name of ['Item shop', 'Daily quests', 'Level up'])
   userFiles['Examples/' + name + '.rbxl'] = await readFile('dist/generated/' + name + '.rbxl');
+userFiles['Examples/Item shop review.html'] = await sampleReview();
 userFiles['Examples/Quest badges.figro.zip'] = await readFile('samples/layouts/Quest badges.figro.zip');
 for (const name of ['shop', 'quests', 'shop-touch', 'updated', 'selected', 'level', 'gold'])
   userFiles['Examples/' + name + '.jpg'] = await readFile('docs/images/studio-' + name + '.jpg');

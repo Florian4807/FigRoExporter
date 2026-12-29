@@ -326,7 +326,13 @@ function review() {
   if (state.deviceIssues)
     notes.push(state.deviceIssues + (state.deviceIssues === 1 ? ' device warning' : ' device warnings'));
   $('#review').innerHTML =
-    '<div class="stack"><div><h3>Before you export</h3><p>Check any differences between your design and Studio.</p></div>' +
+    '<div class="stack"><div><div class="review-head"><h3>Before you export</h3>' +
+    (state.root.role === 'Ignored' || state.root.visible === false
+      ? ''
+      : '<button class="soft" id="save-review" title="Save artwork and device estimates in one offline file">' +
+        icon('file', 15) +
+        'Save review</button>') +
+    '</div><p>Check any differences between your design and Studio.</p></div>' +
     '<div class="hint ' +
     (notes.length ? 'warning' : 'good') +
     '">' +

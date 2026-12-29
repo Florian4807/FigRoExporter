@@ -32,6 +32,14 @@ FigRo follows the Figma editor theme. On the blank screen, **Preview update** co
 
 **Settings → Check Connect** tests whether the service responds, compares versions and shows available image features. **Copy for support** copies only the displayed status and version details. The check sends no design data, keys or pairing codes. Roblox permissions are checked separately when you upload.
 
+### Share a screen review
+
+Open **Examples/Item shop review.html** in the extracted folder to try the standalone review. Select a device, turn on **Mark controls** and match the numbers to the listed buttons. Print the current view or save it as a PDF from your browser.
+
+To make your own, choose **Review → Save review** in FigRo for Figma. Check the artwork before saving. The file includes a preview of the Figma frame, even if you plan to skip some layers in Studio. Names are off by default. Turning them on includes the screen, visible controls and their parent names. Each view lists up to 80 controls with warnings first. The counts cover all visible controls.
+
+The review uses estimates. Verify the imported screen in Studio. No sign-in, service, scripts or editable layout file are needed to read it.
+
 ### Track a direct transfer
 
 Leave the result open in Figma after **Send to Studio**. **Waiting for Studio** means the layout is queued. In Edit mode, open FigRo, finish any prior review and choose **Import another screen**. If you have a draft in the paste field, review it or clear it first.

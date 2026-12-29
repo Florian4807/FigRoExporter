@@ -7,6 +7,8 @@ Check Settings in the Figma plugin for the exact FigRo Connect address. The loca
 - Previewing, inspecting, assigning classes, creating samples and preparing offline ZIPs run within the Figma plugin. There is no external ZIP library download or automatic sign-in request.
 - On export, FigRo stores a non-secret document identifier in Figma plugin data. Class, Studio name, image overrides and the Fit large headings setting are stored on their layers. These values travel with the design according to Figma's own save and sharing behavior.
 - Copy and file exports that have no new uploads need no service. They include layer names, text, geometry, styles, source IDs, settings and image references. ZIP packages can contain PNG images and small thumbnails in the ZIP metadata. Consider these files and your clipboard private design material.
+- **Save review** creates an offline HTML file with a PNG of the selected Figma frame, dimensions, control positions, counts and device estimates. Visible artwork and text can include content skipped on import. Control numbers are used by default. You can choose to include the Studio names of the screen, visible controls and their parent layers. Check the file before sharing it. FigRo does not send it to a service.
+- **Check Connect** sends an empty health request to the configured service. It does not send your keys, owner IDs or artwork. **Copy for support** copies the status and version details shown in that dialog.
 - FigRo does not collect analytics. Recent activity is a short list in the panel for the current session.
 
 ## Optional pairing
