@@ -119,8 +119,10 @@ function harness(options = {}) {
           : route === 'link/connect'
             ? { sender: 'one-time', expiresIn: 1800 }
             : route === 'link/send'
-              ? { sent: true }
-              : {};
+              ? { sent: true, ...(service.track && { receipt: 'r'.repeat(43), expiresIn: 300 }) }
+              : route === 'link/status'
+                ? { state: service.status || 'review' }
+                : {};
     if (service.fail) return { ok: false, status: 403, json: async () => ({ error: 'Upload denied.' }) };
     return { ok: true, json: async () => answer };
   };

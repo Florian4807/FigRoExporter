@@ -114,6 +114,18 @@ Tested the extracted Windows x64 package of 2.1.0-rc.6 with the supplied runtime
 
 With Studio closed, the launcher recognized an existing unversioned importer and saved its exact bytes outside the Plugins folder. Opened a local copy of the packaged Item shop. The **Plugins → FigRo** toolbar button launched 2.1.0-rc.6. Reviewing the original shop offered zero changes and **Preview** displayed the incoming design. The importer SHA-256 was `2a411ac7fb3fbc7db338a203106e06ae6eb23761e1e1547e7a9f50c48280b93e`. **R** restored the previous importer on disk with its original hash. The launcher now omits instructions for the latest preview when restoring an older build.
 
+### Paired review status on 28 December 2026
+
+Ran the bundled 2.1.0-rc.7 Connect service on loopback with Figma desktop and a blank local Studio place. The importer SHA-256 was `eff00dd903f0e4fb6c62c975f67517aefb803a42039abcfa59c6b1f77e222ec2`. Figma reported a sync warning. The canvas and saved place were tested locally.
+
+1. With the Studio guide open, sending the new sample shop showed **Waiting for Studio**. Returning home showed **In review** with 218 objects. Previewing and leaving the review changed the Figma result to **Review closed**. StarterGui remained empty.
+2. Sent the same frame again and chose **Create**. Figma reported **Applied in Studio**. Renamed Buy to SelectTonic in Studio and attached a test script, an attribute and an object reference.
+3. Changed the original sample through the Figma revision exercise. The next transfer waited while the first result was open. **Import another screen** received a four-change review. Skipped the caption, previewed the incoming design and applied the other three changes. Figma reported **Selected changes applied**.
+4. The next transfer offered only the caption. Skipping all produced **Changes skipped**. Applying it on the following pass produced **Applied in Studio**. An identical transfer reported **No changes needed**. Disconnecting with one more layout waiting produced **Pairing ended**.
+5. Saved the place locally. The [updated shop](images/studio-updated.jpg) had one screen, the original renamed button, the reference, the script and the custom attribute. In Play, [clicking the button](images/studio-selected.jpg) displayed “Selected for 325”. Stopped Play and Connect. No uploads or purchases were made.
+
+Automated checks also cover legacy sends, temporary connection loss, out-of-order acknowledgements, cross-session isolation, expiration, stopping status checks, rejection of arbitrary status values and a failure to record collection. The host test runs locally against a simulated shared store.
+
 ## Before public release
 
 Use private development files, an isolated Studio test place and authorized test accounts. Record the exact build and any issues. Keep credentials, pairing codes and design contents out of public test reports.

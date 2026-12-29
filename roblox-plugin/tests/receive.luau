@@ -66,9 +66,11 @@ receiver = make(function(state, text)
     if state == "error" then
         failure = text
     end
-end, function(layout)
+end, function(layout, update)
     local ok, err = pcall(function()
         blocked = true
+        assert(update, "Missing transfer status callback")
+        update("review")
         local review = plan(layout)
         count += 1
         if count == 1 then
@@ -81,6 +83,7 @@ end, function(layout)
             attached = roblox.Instance.new("LocalScript")
             attached.Parent = button
             frame.Caption.Text = "Studio copy"
+            update("applied")
             print("REVISION")
         elseif count == 2 then
             assert(button.Price.Text == "400" and review.edited > 0)

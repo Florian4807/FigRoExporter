@@ -58,4 +58,5 @@ All API calls below use POST with the header X-FigRo-Protocol set to 2. The body
 | /v2/assets/upload and /v2/assets/status | Upload one PNG and check its operation. Use a bearer token or an Open Cloud key and a user or group owner. |
 | /v2/link/start and /v2/link/connect | Issue a Studio receiver and let a single Figma sender claim the code. |
 | /v2/link/send and /v2/link/receive | Queue one reviewed layout and consume it on pickup. A second unread send is rejected. |
+| /v2/link/status and /v2/link/report | A sender can check a tracked transfer. Only the paired receiver can report a review or its outcome. No place details are returned. Status expires within five minutes of sending. |
 | /v2/link/close and /v2/link/leave | End a session from Studio or Figma and clear unread data. |

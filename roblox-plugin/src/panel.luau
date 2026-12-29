@@ -239,7 +239,13 @@ local function makePanel(host, light, active)
                 LayoutOrder = nextOrder(),
             })
             corners(code, 7)
-            caption(box, "Expires", "Use within five minutes. Keep this code private.", 13, colors.dim)
+            caption(
+                box,
+                "Expires",
+                "Use within five minutes. Keep this code private. Figma sees transfer and review status.",
+                13,
+                colors.dim
+            )
             button(box, "CancelPair", "Cancel pairing", receiver.stop)
         else
             local connected = pairMode == "paired"
@@ -252,7 +258,7 @@ local function makePanel(host, light, active)
                 box,
                 "Waiting",
                 if connected
-                    then "Send a screen from Figma. Nothing changes until you apply it."
+                    then "Figma sees review status. Nothing changes until you apply."
                     else "Allow FigRo to contact " .. CONNECT,
                 13,
                 colors.dim
@@ -339,7 +345,7 @@ local function makePanel(host, light, active)
             button(body, "Incoming", "Review waiting transfer", function()
                 local data = queued
                 queued = nil
-                review(data, "Figma")
+                review(data.layout, "Figma", nil, data.update)
             end, "primary")
         end
         showPairing()
@@ -1308,6 +1314,9 @@ local function makePanel(host, light, active)
         render()
     end
     reset = function()
+        if pending and pending.update then
+            pending.update("dismissed")
+        end
         page, pending, applied = "home", nil, nil
         report(nil)
         render()
@@ -1352,7 +1361,7 @@ local function makePanel(host, light, active)
         pending.bindings = bindings
         showPlan(plan, changed)
     end
-    review = function(input, from, archive)
+    review = function(input, from, archive, update)
         if busy then
             return
         end
@@ -1377,6 +1386,7 @@ local function makePanel(host, light, active)
             return {
                 data = data,
                 art = art,
+                update = update,
                 bindings = bindings,
                 plan = if missing then nil else planImport(data, nil, nil, bindings),
                 from = from,
@@ -1387,11 +1397,17 @@ local function makePanel(host, light, active)
         end)
         busy = false
         if not ok then
+            if update then
+                update("rejected")
+            end
             report(friendly(result), "danger", from)
             render()
             return
         end
         pending = result
+        if update then
+            update("review")
+        end
         if pending.plan then
             showPlan(pending.plan)
         else
@@ -1465,6 +1481,14 @@ local function makePanel(host, light, active)
             if pending.from == "Clipboard" then
                 draft = ""
             end
+            if pending.update then
+                pending.update(
+                    if changed
+                        then (if applied.skipped > 0 then "partial" else "applied")
+                        elseif applied.skipped > 0 then "skipped"
+                        else "unchanged"
+                )
+            end
             pending, page = nil, "done"
             report(nil)
         end)
@@ -1480,11 +1504,11 @@ local function makePanel(host, light, active)
         if page == "home" then
             render(true)
         end
-    end, function(layout)
+    end, function(layout, update)
         if page == "home" and draft == "" and not busy and active() then
-            review(layout, "Figma")
+            review(layout, "Figma", nil, update)
         else
-            queued = layout
+            queued = { layout = layout, update = update }
             if page == "home" then
                 render(true)
             end

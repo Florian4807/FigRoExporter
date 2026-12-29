@@ -93,8 +93,12 @@ try {
   const { receiver, code } = await post('link/start');
   const { sender } = await post('link/connect', { code }, 200, true);
   const layout = JSON.parse(Buffer.from(client['Examples/Daily quests.figro.json']).toString());
-  await post('link/send', { sender, layout });
+  const { receipt } = await post('link/send', { sender, layout, track: true });
+  assert.equal((await post('link/status', { sender, receipt })).state, 'waiting');
   assert.deepEqual((await post('link/receive', { receiver })).layout, layout);
+  await post('link/report', { receiver, receipt, state: 'dismissed' });
+  await post('link/report', { receiver, receipt, state: 'review' });
+  assert.equal((await post('link/status', { sender, receipt })).state, 'dismissed');
   await post('link/close', { receiver });
   console.log(
     'Hosted artifacts passed configuration, raw and parsed body handling, OAuth denial, rewriting and shared-store delivery.',

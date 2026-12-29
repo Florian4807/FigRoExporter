@@ -43,11 +43,111 @@ const privacy = () =>
   '<p>Preview, class settings, file preparation and ZIP packaging run in Figma. FigRo writes an ID on your document and any Studio overrides on the layers. Your original names stay intact.</p>' +
   '<p>FigRo Connect at <b>' +
   service() +
-  '</b> handles optional pairing and sign-in. When you send a layout, its layer names, text, geometry, styles, IDs and image references are held until collected or for up to five minutes. Pairing lasts up to 30 minutes.</p>' +
+  '</b> handles optional pairing and sign-in. When you send a layout, its layer names, text, geometry, styles, IDs and image references are held until collected or for up to five minutes. Studio can send back a review status for up to five minutes. Pairing lasts up to 30 minutes.</p>' +
   '<p>For uploads, Connect receives image names, PNGs, the owner ID and your API key or sign-in token, and forwards the upload to Roblox. Sign-in uses a browser redirect and short-lived authorization data. The application does not log credentials.</p>' +
   '<p>Access tokens stay in the session. A key is stored in Figma client storage only if you choose Remember. Upload history stores owner IDs, image fingerprints and asset IDs. Forget keys and clear image history separately in Settings. Roblox retains uploaded assets.</p></details>';
 
+const stages = {
+  waiting: [
+    'Waiting for Studio',
+    'Open FigRo in Edit mode. If the last result is still open, choose Import another screen. Finish any review or clear the paste field to receive this layout.',
+    1,
+  ],
+  collected: [
+    'Studio requested the layout',
+    'Check the paired FigRo window. If you see Review waiting transfer, choose it to continue.',
+    1,
+  ],
+  review: [
+    'In review',
+    'Check the incoming design in Studio. Choose Create or Apply there to make changes, or Back to leave the place as it is.',
+    2,
+  ],
+  applied: ['Applied in Studio', 'Studio confirmed the import. Save your place to keep the changes.', 3],
+  partial: [
+    'Selected changes applied',
+    'Studio applied the selection. Some changes were left for a later review.',
+    3,
+  ],
+  unchanged: ['No changes needed', 'Studio finished the review without changing the place.', 3],
+  skipped: [
+    'Changes skipped',
+    'Studio kept the current values. You can send the design again later.',
+    3,
+    true,
+  ],
+  dismissed: [
+    'Review closed',
+    'The review ended without applying this layout. Send it again when you are ready.',
+    2,
+    true,
+  ],
+  rejected: [
+    'Studio could not open the layout',
+    'Check the message in the Studio importer, then correct the screen and export again.',
+    2,
+    true,
+  ],
+  expired: [
+    'Status expired',
+    'Check Studio before sending again. Uncollected layouts expire after five minutes.',
+    0,
+    true,
+  ],
+  ended: ['Pairing ended', 'Check the place in Studio. Pair again to send another layout.', 0, true],
+  unavailable: [
+    'Checking the connection',
+    'Check your connection to FigRo Connect and look in Studio before sending again.',
+    0,
+    true,
+  ],
+};
+let watching, timer;
+function stopTracking() {
+  clearTimeout(timer);
+  watching = undefined;
+}
+function deliveryStatus({ id, status }) {
+  if (watching?.id !== id || !dialog.open || !$('#delivery')) return;
+  clearTimeout(timer);
+  if (!Object.prototype.hasOwnProperty.call(stages, status)) status = 'unavailable';
+  const pending = ['waiting', 'collected', 'review', 'unavailable'].includes(status);
+  const live = pending && Date.now() < watching.until;
+  if (pending && !live) status = 'expired';
+  const [title, body, step, attention] = stages[status];
+  if (watching.status !== status) {
+    watching.status = status;
+    $('#dialog-title').textContent = title;
+    $('#delivery').textContent = body;
+    $('#delivery').dataset.status = status;
+    const steps = $('#delivery-steps');
+    steps.hidden = !step;
+    steps.classList.toggle('attention', !!attention);
+    [...steps.children].forEach((el, i) => {
+      el.classList.toggle('completed', i + 1 < step);
+      el.classList.toggle('current', i + 1 === step);
+    });
+    $('#delivery-note').textContent = live
+      ? 'Only status returns to Figma. Close to stop checking. Uncollected layouts expire in five minutes.'
+      : 'Status from this transfer only. Later edits and Undo are separate.';
+    const next = $('#try-revision');
+    if (next) next.hidden = !['applied', 'partial', 'unchanged'].includes(status);
+    if (!live) note(title);
+  }
+  if (live) {
+    timer = setTimeout(
+      () => {
+        if (watching?.id !== id) return;
+        if (Date.now() >= watching.until) deliveryStatus({ id, status: 'expired' });
+        else send('check-delivery', { id });
+      },
+      Math.max(0, Math.min(watching.until - Date.now(), status === 'unavailable' ? 5000 : 1750)),
+    );
+  } else stopTracking();
+}
+
 function show(screen, title, html) {
+  stopTracking();
   state.screen = screen;
   $('#dialog-title').textContent = title;
   $('#feedback').hidden = true;
@@ -58,6 +158,7 @@ function show(screen, title, html) {
 }
 function close() {
   if (state.busy) return;
+  stopTracking();
   if (state.screen === 'signing') send('cancel-login');
   state.screen = null;
   state.intent = '';
@@ -474,10 +575,23 @@ async function complete(msg) {
           button('done', 'Done'),
       );
       $('#again').onclick = save;
+    } else if (action === 'send' && msg.tracking) {
+      show(
+        'done',
+        'Waiting for Studio',
+        '<div class="transfer-name">' +
+          icon('send', 17) +
+          '<b>' +
+          esc(rootName) +
+          '</b></div>' +
+          '<div id="delivery-steps" aria-hidden="true"><span>Queued</span><span>Review</span><span>Result</span></div>' +
+          '<p id="delivery" role="status"></p><small id="delivery-note"></small>' +
+          button('done', 'Done'),
+      );
     } else if (action === 'send') {
       show(
         'done',
-        'Sent to Studio',
+        'Queued for Studio',
         '<p>Open the paired FigRo window in Studio. Review <b>' +
           esc(rootName) +
           '</b> and choose Create or Apply.</p>' +
@@ -523,6 +637,10 @@ async function complete(msg) {
       $('#try-revision').onclick = () => confirmRevision(msg.revisionRoot);
     }
     $('#done').onclick = close;
+    if (action === 'send' && msg.tracking) {
+      watching = msg.tracking;
+      deliveryStatus({ id: watching.id, status: 'waiting' });
+    }
   } catch {
     show(
       'failed',
@@ -534,6 +652,8 @@ async function complete(msg) {
 }
 export function handle(msg) {
   switch (msg.type) {
+    case 'delivery':
+      return deliveryStatus(msg);
     case 'export-complete':
       return complete(msg);
     case 'progress':

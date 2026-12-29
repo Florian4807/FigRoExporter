@@ -105,7 +105,22 @@ local function makeReceiver(showState, onLayout, canReceive)
                         end
                         paired = true
                         if reply.layout then
-                            onLayout(reply.layout)
+                            local receipt = reply.receipt
+                            local update
+                            if type(receipt) == "string" and #receipt == 43 then
+                                local current = token
+                                update = function(state)
+                                    if run == generation and not disposed then
+                                        -- Status is optional. Never block an edit or include place data.
+                                        task.spawn(
+                                            postLink,
+                                            "report",
+                                            { receiver = current, receipt = receipt, state = state }
+                                        )
+                                    end
+                                end
+                            end
+                            onLayout(reply.layout, update)
                         end
                     elseif os.time() >= expires then
                         receiver.stop()

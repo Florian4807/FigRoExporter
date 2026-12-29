@@ -79,6 +79,63 @@ test('pair once, send, protect unread screen, receive exactly once and disconnec
   await call('link/send', { sender, layout: sample }, 410);
 });
 
+test('delivery receipts are private to one pair, do not consume layouts and expire without extending a session', async (t) => {
+  const { call, advance } = await helper(t);
+  const { receiver, code } = await call('link/start');
+  const { sender } = await call('link/connect', { code });
+  const other = await call('link/start');
+  const peer = await call('link/connect', { code: other.code });
+  const { receipt, expiresIn } = await call('link/send', { sender, layout: sample, track: true });
+  const read = () => call('link/status', { sender, receipt });
+  const report = (state, expected = 200) => call('link/report', { receiver, receipt, state }, expected);
+  assert.equal(expiresIn, 300);
+  assert.deepEqual(await read(), { state: 'waiting' });
+  await call('link/send', { sender, layout: sample, track: true }, 409);
+  await call('link/status', { sender: peer.sender, receipt }, 404);
+  await call('link/report', { receiver: other.receiver, receipt, state: 'applied' }, 404);
+  await call('link/status', { sender: receiver, receipt }, 410);
+  await call('link/report', { receiver: sender, receipt, state: 'applied' }, 410);
+  await call('link/status', { sender, receipt: 'bad' }, 400);
+  const first = await call('link/receive', { receiver });
+  assert.equal(first.receipt, receipt);
+  assert.deepEqual(first.layout, sample);
+  assert.deepEqual(await read(), { state: 'collected' });
+  await report('review');
+  assert.deepEqual(await read(), { state: 'review' });
+  await report('place name or arbitrary text', 400);
+  const second = await call('link/send', { sender, track: true, layout: sample });
+  assert.notEqual(second.receipt, receipt);
+  await report('applied');
+  await report('review');
+  await report('dismissed');
+  assert.deepEqual(await read(), { state: 'applied' });
+  assert.deepEqual(await call('link/status', { sender, receipt: second.receipt }), { state: 'waiting' });
+  advance(301000);
+  await call('link/status', { sender, receipt }, 404);
+  await report('review', 404);
+  assert.deepEqual(await call('link/receive', { receiver }), { paired: true, layout: null });
+  await call('link/leave', { sender });
+  await call('link/status', { sender, receipt: second.receipt }, 410);
+});
+
+test('reporting is optional and a failure to record collection never drops a transfer', async (t) => {
+  const store = memoryStore();
+  const set = store.set;
+  store.set = (...args) => {
+    if (args[1]?.state === 'collected') throw Error('simulated receipt service outage');
+    return set(...args);
+  };
+  const { call } = await helper(t, { store });
+  const { receiver, code } = await call('link/start');
+  const { sender } = await call('link/connect', { code });
+  const { receipt } = await call('link/send', { sender, layout: sample, track: true });
+  assert.deepEqual((await call('link/receive', { receiver })).layout, sample);
+  await call('link/report', { receiver, receipt, state: 'dismissed' });
+  assert.deepEqual(await call('link/status', { sender, receipt }), { state: 'dismissed' });
+  await call('link/close', { receiver });
+  await call('link/status', { sender, receipt }, 410);
+});
+
 test('pairing, queued layouts and sessions expire independently', async (t) => {
   const { call, advance } = await helper(t);
   const first = await call('link/start');

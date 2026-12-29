@@ -174,12 +174,14 @@ export async function exportScreen(source: SceneNode, options: Options) {
     imageOrder: Object.keys(images),
     root,
   };
+  let tracking;
   if (action === 'send') {
     emit('progress', { text: 'Sending to Studio', current: 1, total: 1 });
-    await sendLayout(layout);
+    tracking = await sendLayout(layout);
   }
   emit('export-complete', {
     action,
+    tracking,
     json: action === 'send' ? undefined : JSON.stringify(layout),
     images: zip ? images : undefined,
     rootName: root.name,

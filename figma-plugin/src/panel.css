@@ -978,6 +978,41 @@ dialog::backdrop {
   padding: 17px 17px 12px 22px;
   gap: 6px;
 }
+.transfer-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+}
+.transfer-name b {
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#delivery-steps:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  font-size: 12px;
+  color: var(--dim);
+}
+#delivery-steps span {
+  border-top: 3px solid var(--border);
+  padding-top: 6px;
+}
+#delivery-steps .completed,
+#delivery-steps .current:last-child {
+  color: var(--mint);
+  border-color: currentColor;
+}
+#delivery-steps .current {
+  color: var(--accent);
+  border-color: currentColor;
+}
+#delivery-steps.attention .current {
+  color: var(--warn);
+}
 #modal {
   padding: 2px 22px 22px;
   user-select: text;

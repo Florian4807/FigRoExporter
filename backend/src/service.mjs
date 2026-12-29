@@ -121,6 +121,27 @@ function validateLayout(layout, config) {
   return raw;
 }
 
+// A receipt belongs to one paired session and one layout. Status never
+// includes Studio data. A terminal decision wins over a delayed review.
+const decisions = new Set(['applied', 'partial', 'unchanged', 'skipped', 'dismissed', 'rejected']);
+const receiptKey = (room, receipt) => slot('delivery', room.id + '/' + receipt);
+async function delivery(route, body, room, store, now) {
+  check(isCapability(body.receipt), 400, 'Invalid transfer receipt.');
+  const key = receiptKey(room, body.receipt);
+  const record = await store.get(key);
+  check(record && record.until > now(), 404, 'Transfer status expired.');
+  const final = key + ':result';
+  if (route === 'status') return { state: (await store.get(final)) || record.state };
+  const ttl = Math.max(1, Math.ceil((record.until - now()) / 1000));
+  if (body.state === 'review') {
+    await store.set(key, { state: 'review', until: record.until }, ttl);
+  } else {
+    check(decisions.has(body.state), 400, 'Invalid review outcome.');
+    await store.set(final, body.state, ttl, true);
+  }
+  return { received: true };
+}
+
 // Studio owns the receiver token. A short code can be claimed by one sender
 // only. A sender cannot read, list, apply or overwrite queued transfers.
 async function link(route, body, store, config, now) {
@@ -153,14 +174,19 @@ async function link(route, body, store, config, now) {
     await store.set(slot('room', room.id), { paired: true }, ttl);
     return { sender, expiresIn: ttl };
   }
-  check(['send', 'receive', 'close', 'leave'].includes(route), 404, 'Unknown transfer route.');
-  const sending = route === 'send' || route === 'leave';
+  check(
+    ['send', 'receive', 'close', 'leave', 'status', 'report'].includes(route),
+    404,
+    'Unknown transfer route.',
+  );
+  const sending = route === 'send' || route === 'leave' || route === 'status';
   const role = sending ? 'sender' : 'receiver';
   check(isCapability(body[role]), 401, 'Pair with Studio first.');
   const key = slot(role, body[role]);
   const room = await store.get(key);
   const session = room && (await store.get(slot('room', room.id)));
   check(session && room.expires > now(), 410, 'Session ended. Pair again in Studio.');
+  if (route === 'status' || route === 'report') return delivery(route, body, room, store, now);
   const pending = slot('pending', room.id);
   if (route === 'close' || route === 'leave') {
     await Promise.all([key, pending, room.codeKey, slot('room', room.id)].map((k) => store.remove(k)));
@@ -169,15 +195,29 @@ async function link(route, body, store, config, now) {
   if (sending) {
     const raw = validateLayout(body.layout, config);
     const ttl = Math.min(300, Math.ceil((room.expires - now()) / 1000));
-    check(
-      await store.set(pending, raw, ttl, true),
-      409,
-      'A screen is waiting in Studio. Open the FigRo panel there first.',
-    );
-    return { sent: true, expiresIn: ttl };
+    const receipt = body.track === true ? token() : undefined;
+    const until = Math.min(room.expires, now() + ttl * 1000);
+    if (receipt) await store.set(receiptKey(room, receipt), { state: 'waiting', until }, ttl);
+    const queued = await store.set(pending, receipt ? { raw, receipt, until } : raw, ttl, true);
+    if (!queued && receipt) await store.remove(receiptKey(room, receipt));
+    check(queued, 409, 'A screen is waiting. Return to the FigRo home panel in Studio to receive it.');
+    return { sent: true, expiresIn: ttl, receipt };
   }
-  const raw = session.paired && (await store.take(pending));
-  return { paired: session.paired, layout: raw ? JSON.parse(raw) : null };
+  const item = session.paired && (await store.take(pending));
+  if (item && item.receipt) {
+    const { raw, receipt, until } = item;
+    try {
+      await store.set(
+        receiptKey(room, receipt),
+        { state: 'collected', until },
+        Math.max(1, Math.ceil((until - now()) / 1000)),
+      );
+    } catch {
+      // An optional receipt must never prevent delivery of a claimed layout.
+    }
+    return { paired: true, layout: JSON.parse(raw), receipt };
+  }
+  return { paired: session.paired, layout: item ? JSON.parse(item) : null };
 }
 
 function credentials(headers) {
@@ -387,7 +427,7 @@ export function createService({
         'Use the latest FigRo plugin.',
       );
       check(
-        /^\/v2\/(health|auth\/(start|poll)|link\/(start|send|receive|connect|close|leave)|assets\/(upload|status))$/.test(
+        /^\/v2\/(health|auth\/(start|poll)|link\/(start|send|receive|connect|close|leave|status|report)|assets\/(upload|status))$/.test(
           path,
         ),
         404,

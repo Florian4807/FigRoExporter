@@ -80,8 +80,22 @@ export async function request(
 
 let sender = '',
   pairedUntil = 0;
+let sequence = 0;
+let tracking: { id: number; receipt: string; until: number } | undefined;
+const deliveryStates = new Set([
+  'waiting',
+  'collected',
+  'review',
+  'applied',
+  'partial',
+  'unchanged',
+  'skipped',
+  'dismissed',
+  'rejected',
+]);
 export function linkStatus() {
   if (pairedUntil <= Date.now()) sender = '';
+  if (!sender) tracking = undefined;
   emit('link', { pairedUntil: sender ? pairedUntil : 0 });
 }
 export async function pair(code: string) {
@@ -106,14 +120,55 @@ export function requirePair() {
 }
 export async function sendLayout(layout: unknown) {
   requirePair();
+  const key = sender;
+  const started = Date.now();
   try {
-    const result = await request('link/send', { sender, layout });
+    const result = await request('link/send', { sender, layout, track: true });
     if (!result.sent) throw new Error('Could not send this layout. Try downloading a file.');
+    tracking = undefined;
+    if (
+      key === sender &&
+      typeof result.receipt === 'string' &&
+      /^[a-zA-Z0-9_-]{43}$/.test(result.receipt) &&
+      Number.isFinite(result.expiresIn)
+    ) {
+      const id = ++sequence;
+      const until = Math.min(pairedUntil, started + 1000 * Math.min(300, result.expiresIn));
+      tracking = { id, until, receipt: result.receipt };
+      return { id, until };
+    }
   } catch (err) {
-    if (err instanceof ServiceError && err.status === 410) {
+    if (key === sender && err instanceof ServiceError && err.status === 410) {
       sender = '';
       linkStatus();
     }
     throw err;
+  }
+}
+
+// Only a local sequence number crosses the iframe boundary. The actual
+// receipt and the paired sender stay inside this sandbox.
+export async function checkDelivery(id: number) {
+  const current = tracking;
+  if (!current || !sender) return emit('delivery', { id, status: 'ended' });
+  if (current.id !== id) return;
+  if (Date.now() >= current.until) {
+    emit('delivery', { id, status: 'expired' });
+    tracking = undefined;
+    return;
+  }
+  try {
+    const reply = await request('link/status', { sender, receipt: current.receipt });
+    if (tracking === current)
+      emit('delivery', { id, status: deliveryStates.has(reply.state) ? reply.state : 'unavailable' });
+  } catch (err) {
+    if (tracking !== current) return;
+    const ended = err instanceof ServiceError && err.status === 410;
+    const expired = err instanceof ServiceError && err.status === 404;
+    emit('delivery', { id, status: ended ? 'ended' : expired ? 'expired' : 'unavailable' });
+    if (ended) {
+      sender = '';
+      linkStatus();
+    }
   }
 }

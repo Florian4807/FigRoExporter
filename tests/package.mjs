@@ -107,9 +107,15 @@ try {
   const { code, receiver } = await send('link/start', { client: 'studio' });
   const { sender } = await send('link/connect', { code });
   const layout = JSON.parse(Buffer.from(entries['Examples/Item shop.figro.json']).toString('utf8'));
-  await send('link/send', { sender, layout });
+  const { receipt } = await send('link/send', { sender, layout, track: true });
+  assert.equal((await send('link/status', { sender, receipt })).state, 'waiting');
   const received = await send('link/receive', { receiver });
   assert.deepEqual(received.layout, layout);
+  assert.equal(received.receipt, receipt);
+  await send('link/report', { receiver, receipt, state: 'review' });
+  assert.equal((await send('link/status', { sender, receipt })).state, 'review');
+  await send('link/report', { receiver, receipt, state: 'partial' });
+  assert.equal((await send('link/status', { sender, receipt })).state, 'partial');
   await send('link/close', { receiver });
   console.log(name + ' server passed pairing, layout delivery and disconnect.');
 } finally {
@@ -157,6 +163,16 @@ try {
   assert.match(await page.locator('#preview').innerText(), /Quest badges.figro.zip[\s\S]*Load Roblox images/);
   for (const width of [1250, 780, 375, 320]) {
     await page.setViewportSize({ width, height: 840 });
+    for (const id of ['updated', 'selected', 'original']) {
+      await page.locator('label[for="' + id + '"]').click();
+      assert.equal(await page.locator('.demo figure:visible').count(), 1);
+      assert(await page.locator('.demo figure.' + id + ' img').isVisible());
+      assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+    }
+    await page.locator('#original').press('ArrowRight');
+    assert(await page.locator('#updated').isChecked());
+    if (width === 1250 || width === 375)
+      await page.locator('.hero').screenshot({ path: 'test-results/guide-demo-' + width + '.png' });
     for (const id of ['figma', 'studio']) {
       await page.locator('label[for="' + id + '"]').click();
       assert(await page.locator('#' + id).isChecked());

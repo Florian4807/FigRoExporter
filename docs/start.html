@@ -104,7 +104,7 @@
       }
       .hero {
         display: grid;
-        grid-template-columns: 1fr 1.15fr;
+        grid-template-columns: 1fr 1.28fr;
         align-items: center;
         gap: 42px;
         padding: 50px 0 60px;
@@ -116,7 +116,49 @@
         border-radius: 16px;
       }
       .hero img {
-        box-shadow: 0 20px 50px #09091255;
+        box-shadow: 0 14px 40px #09091246;
+        width: 100%;
+        aspect-ratio: 1650 / 928;
+      }
+      .demo input {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+      }
+      .demo legend {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .demo label {
+        display: inline-block;
+        width: calc(33.333% - 4px);
+        text-align: center;
+        padding: 9px 0;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        margin: 0 0 12px;
+        background: var(--line);
+        cursor: pointer;
+      }
+      .demo label:hover {
+        background: #414251;
+      }
+      .demo input:checked + label {
+        color: #14151b;
+        background: #77ebca;
+      }
+      .demo figure {
+        display: none;
+      }
+      #original:checked ~ .original,
+      #updated:checked ~ .updated,
+      #selected:checked ~ .selected {
+        display: block;
+      }
+      .demo figcaption {
+        min-height: 3em;
       }
       .eyebrow {
         font-size: 12px;
@@ -191,6 +233,7 @@
         color: #161329;
       }
       .compare input:focus-visible + label,
+      .demo input:focus-visible + label,
       a:focus-visible,
       summary:focus-visible {
         outline: 2px solid #77ebca;
@@ -306,14 +349,53 @@
     <main>
       <div class="hero">
         <div>
-          <div class="eyebrow">QUICK START</div>
-          <h1>Bring a Figma frame into Studio.</h1>
+          <div class="eyebrow">FIGMA → ROBLOX STUDIO</div>
+          <h1>Redesign the shop. Keep your scripts.</h1>
           <p>
-            Try an editable shop, change a price, then update the same screen while keeping your Studio edits.
+            Turn a Figma frame into editable Roblox UI. Review the next revision, keep local edits and update
+            the same controls.
           </p>
           <a class="cta" href="#install">Set up FigRo →</a>
         </div>
-        <img src="Examples/shop.jpg" alt="The Item shop sample running in Roblox Studio" />
+        <fieldset class="demo">
+          <legend>Compare three screenshots from Studio</legend>
+          <input type="radio" name="demo" id="original" checked /><label for="original">Before</label>
+          <input type="radio" name="demo" id="updated" /><label for="updated">After</label>
+          <input type="radio" name="demo" id="selected" /><label for="selected">Test click</label>
+          <figure class="original">
+            <a href="Examples/shop.jpg"
+              ><img
+                src="Examples/shop.jpg"
+                alt="The original shop has a mint Speed tonic button priced at 400"
+            /></a>
+            <figcaption>
+              The tonic costs 400. In the test place, we renamed its button and attached a click handler in
+              Studio.
+            </figcaption>
+          </figure>
+          <figure class="updated">
+            <a href="Examples/updated.jpg"
+              ><img
+                src="Examples/updated.jpg"
+                alt="The revised shop has a blue Speed tonic button priced at 325"
+            /></a>
+            <figcaption>
+              Figma changed the price to 325, the caption and two colors. Studio kept the renamed button and
+              its script.
+            </figcaption>
+          </figure>
+          <figure class="selected">
+            <a href="Examples/selected.jpg"
+              ><img
+                src="Examples/selected.jpg"
+                alt="Clicking Speed tonic in Play mode displays Selected for 325"
+            /></a>
+            <figcaption>
+              In Play mode, the existing script displayed “Selected for 325”. The download includes
+              script-free samples.
+            </figcaption>
+          </figure>
+        </fieldset>
       </div>
       <section id="install">
         <p>
@@ -589,7 +671,14 @@
               Choose <b>Pair with Figma</b> in Studio. In Figma choose <b>Pair Studio</b>, enter the code,
               then export with <b>Send to Studio</b>.
             </p>
-            <p>The code is usable once for five minutes. Review incoming layouts before applying them.</p>
+            <p>
+              Keep the result open in Figma to see when the screen reaches review and which action Studio
+              confirms. Only the review status comes back.
+            </p>
+            <p>
+              If you see <b>Waiting for Studio</b>, finish the open review and choose
+              <b>Import another screen</b>. Uncollected transfers expire after five minutes.
+            </p>
           </div>
           <div>
             <h3>Prepare images</h3>

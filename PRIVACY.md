@@ -13,6 +13,8 @@ Check Settings in the Figma plugin for the exact FigRo Connect address. The loca
 
 Studio requests a short-lived receiver session. Figma claims a one-use code within five minutes. Pairing lasts up to 30 minutes. Opening a pairing session sends network requests to the configured service. The service receives the layout when you choose Send to Studio. The transfer contains design data and image IDs. Account credentials and PNG files are handled separately.
 
+For up to five minutes after a tracked send, Connect stores a transfer identifier and status. Studio reports when the review opens and whether changes were applied, partly applied, skipped, unnecessary, dismissed or rejected. Status reports contain no Studio place names, scripts, property values or user IDs. Figma checks for these updates while the result is open. Closing it stops checking. Disconnecting ends access to the status. The result describes the review at that point in time and does not track subsequent edits or Undo.
+
 The service queues one layout until pickup or expiry, up to five minutes. It removes a queued layout when either plugin disconnects successfully. Closing or losing a plugin without disconnecting may leave the session until it expires. Local storage is process memory. The provided hosted deployment uses a shared Redis store. Its operator controls region, backups and infrastructure retention. A rate limit uses a hash of the network address and route for about one minute. Expired local entries are periodically swept. Treat codes and paired windows as private.
 
 ## Optional Roblox access

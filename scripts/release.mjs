@@ -44,7 +44,7 @@ for (const name of ['Item shop', 'Item shop v2', 'Daily quests']) {
 for (const name of ['Item shop', 'Daily quests'])
   userFiles['Examples/' + name + '.rbxl'] = await readFile('dist/generated/' + name + '.rbxl');
 userFiles['Examples/Quest badges.figro.zip'] = await readFile('samples/layouts/Quest badges.figro.zip');
-for (const name of ['shop', 'quests', 'shop-touch'])
+for (const name of ['shop', 'quests', 'shop-touch', 'updated', 'selected'])
   userFiles['Examples/' + name + '.jpg'] = await readFile('docs/images/studio-' + name + '.jpg');
 for (const name of ['figma-panel', 'studio-review', 'studio-conflict', 'studio-images', 'studio-preview'])
   userFiles['Examples/' + name + '.png'] = await readFile('docs/images/' + name + '.png');

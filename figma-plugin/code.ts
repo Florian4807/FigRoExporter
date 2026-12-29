@@ -1,4 +1,4 @@
-import { config, deadline, emit, leave, linkStatus, pair } from './src/connect';
+import { config, deadline, emit, leave, linkStatus, pair, checkDelivery } from './src/connect';
 import * as accounts from './src/account';
 import { applyMetadata, classes, tree, validRoot } from './src/layers';
 import { sourceDocumentId } from './src/identity';
@@ -135,6 +135,7 @@ figma.ui.onmessage = async (msg) => {
       selectionChanged();
       return;
     }
+    if (msg.type === 'check-delivery') return await checkDelivery(msg.id);
     if (busy) throw new Error('Wait for the current operation to finish.');
     if (msg.type === 'export' || msg.type === 'sample' || msg.type === 'revise-sample') {
       busy = true;

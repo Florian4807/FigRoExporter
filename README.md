@@ -26,6 +26,18 @@ Setup verifies the importer and saves a copy of any previous version in `%LOCALA
 
 Selecting or inspecting a child does not move the export root. To change screens, select another frame and choose **Use … as screen**. Class, name and image choices are stored as plugin data. The original Figma layer names remain intact.
 
+### Track a direct transfer
+
+Leave the result open in Figma after **Send to Studio**. **Waiting for Studio** means the layout is queued. In Edit mode, open FigRo, finish any prior review and choose **Import another screen**. If you have a draft in the paste field, review it or clear it first.
+
+**In review** means Studio has opened the layout. The final status tells you whether Studio applied all or part of the selection, skipped the update, found no changes or closed the review. The Studio user makes every decision. Only a status comes back to Figma. **Done** stops checking without canceling the transfer. Status is available for up to five minutes. If a connection fails, check Studio before sending again.
+
+| Original screen | Updated in Studio | Clicked in Play mode |
+| --- | --- | --- |
+| [![Speed tonic at 400](docs/images/studio-shop.jpg)](docs/images/studio-shop.jpg) | [![Blue button at 325](docs/images/studio-updated.jpg)](docs/images/studio-updated.jpg) | [![Existing click handler reading the new price](docs/images/studio-selected.jpg)](docs/images/studio-selected.jpg) |
+
+The [live test](docs/validation.md#paired-review-status-on-28-december-2026) used a separate LocalScript attached to the button. The packaged examples contain no scripts or purchase actions.
+
 ### Try an update from Figma
 
 Create the sample shop in Figma, copy the layout and create it in a blank Studio place. Rename **Buy** under **Speed tonic** in Explorer. Return to the Figma export result and choose **Try second import → Change sample in Figma**. This edits the caption, price and two colors on the original canvas. Copy the same frame again. In Studio, choose **Import another screen**, paste and review four changes and the retained name. Skip the caption, apply the other three and import the revision again. Only the caption should remain.

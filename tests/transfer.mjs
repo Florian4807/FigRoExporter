@@ -63,6 +63,19 @@ try {
       assert(h.last('link').pairedUntil > Date.now());
       result = await send(shop, 0);
     } else if (line === 'REVISION') {
+      const tracking = h.last('export-complete').tracking;
+      assert.deepEqual(Object.keys(tracking).sort(), ['id', 'until']);
+      for (let n = 0; n < 15; n++) {
+        await h.message('check-delivery', { id: tracking.id });
+        if (h.last('delivery')?.status === 'applied') break;
+        await new Promise((resolve) => setTimeout(resolve, 65));
+      }
+      assert.equal(h.last('delivery').status, 'applied');
+      assert(
+        !JSON.stringify(h.messages).includes(
+          JSON.parse(h.calls.find((c) => c.route === 'link/status').body).receipt,
+        ),
+      );
       assert.equal(h.uploads.length, 0);
       await h.message('use-key', { kind: 'user', id: '11', key: 'fake-key' });
       buy.appendChild(art);
