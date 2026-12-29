@@ -1,3 +1,4 @@
+import { diagnosticDialog } from './diagnostics';
 import { makePackage } from './package.mjs';
 import { recoveryDialogs } from './recovery';
 import { uploadDialogs } from './upload-review';
@@ -7,6 +8,7 @@ import { changeTab } from './inspector';
 const dialog = $('#dialog');
 const button = (id, text, style = 'primary') =>
   '<button class="' + style + ' wide" id="' + id + '">' + esc(text) + '</button>';
+const diagnostics = diagnosticDialog({ show, settings, button, clipboard });
 const recovery = recoveryDialogs({ show, close, button, chooseExport, proceed, connect });
 const choice = (id, glyph, title, text, active = false) =>
   '<button id="' +
@@ -205,6 +207,22 @@ const kindSelect = (id) =>
   '"><option value="user">Personal account</option><option value="group">Group</option></select>' +
   icon('down', 14) +
   '</div></label>';
+function bindLogin() {
+  if ($('#login'))
+    $('#login').onclick = () => {
+      show(
+        'signing',
+        'Finish in your browser',
+        '<p>You have 3 minutes to approve access on Roblox. Return here to check the result. If the browser did not open, cancel and try again.</p><progress></progress>' +
+          button('cancel', 'Cancel', 'soft'),
+      );
+      $('#cancel').onclick = () => {
+        send('cancel-login');
+        connect(false);
+      };
+      send('login');
+    };
+}
 function connect(check = true, replace = false) {
   const account = replace ? null : state.account;
   if (account) {
@@ -281,20 +299,7 @@ function connect(check = true, replace = false) {
       privacy(),
   );
   if ($('#offline')) $('#offline').onclick = () => proceed('zip');
-  if ($('#login'))
-    $('#login').onclick = () => {
-      show(
-        'signing',
-        'Finish in your browser',
-        '<p>You have 3 minutes to approve access on Roblox. Return here to check the result. If the browser did not open, cancel and try again.</p><progress></progress>' +
-          button('cancel', 'Cancel', 'soft'),
-      );
-      $('#cancel').onclick = () => {
-        send('cancel-login');
-        connect(false);
-      };
-      send('login');
-    };
+  bindLogin();
   state.profiles.forEach(
     (p, i) => ($('#profile-' + i).onclick = () => send('use-profile', { profile: p.kind + ':' + p.id })),
   );
@@ -345,6 +350,7 @@ function settings() {
       '</p></div>' +
       choice('manage', 'user', 'Upload account', ownerLabel()) +
       choice('pairing', 'link', 'Studio connection', paired() ? 'Paired' : 'Enter a pairing code') +
+      choice('diagnose', 'list', 'Check Connect', 'Test the service and view support details') +
       privacy() +
       '<details><summary>Storage &amp; document links</summary><div class="stack">' +
       button('clear', 'Clear image history', 'soft') +
@@ -357,6 +363,7 @@ function settings() {
   );
   $('#manage').onclick = () => connect();
   $('#pairing').onclick = pairDialog;
+  $('#diagnose').onclick = diagnostics.check;
   $('#clear').onclick = () =>
     confirmAction(
       'Clear image history?',
@@ -684,11 +691,16 @@ export function handle(msg) {
       });
       top();
       break;
+    case 'diagnostics':
+      return diagnostics.display(msg);
     case 'health':
       if (state.screen === 'connect' && !msg.oauth) {
         $('#oauth').innerHTML =
           '<div class="hint">Browser sign-in is off on this service. Use a key below or download a ZIP.</div>';
         $('#advanced').open = true;
+      } else if (state.screen === 'connect' && msg.oauth && !$('#login')) {
+        $('#oauth').innerHTML = button('login', 'Sign in with Roblox');
+        bindLogin();
       }
       break;
     case 'account-updated':
@@ -764,7 +776,7 @@ export function initDialogs() {
   $('#account').onclick = () => connect();
   $('#export').onclick = chooseExport;
   $('#settings').onclick = settings;
-  $('#help').onclick = help;
+  $('#first-import').onclick = $('#help').onclick = help;
   all('[data-sample]').forEach((el) => (el.onclick = () => startSample(el.dataset.sample)));
   setInterval(() => {
     if (

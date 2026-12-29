@@ -1,80 +1,6 @@
 import { $, esc, icon, send, state } from './panel-state';
-import { example } from '../../samples/designs.mjs';
+import { initSamples } from './welcome';
 import { deviceIssueCount, profiles, projectScreen } from './devices.mjs';
-
-export function sampleDrawing(key = 'shop') {
-  const root = example(key).root;
-  const rgb = (color) => 'rgb(' + [color.r, color.g, color.b].map((n) => Math.round(n * 255)).join(',') + ')';
-  let serial = 0,
-    defs = '';
-  function draw(node) {
-    const { x, y, width: w, height: h, cornerRadius: r, fills, textColor } = node;
-    const paint = (fills || textColor)[0];
-    let fill = paint?.color ? rgb(paint.color) : 'none';
-    if (paint?.gradientStops) {
-      const id = 'g' + ++serial;
-      defs +=
-        '<linearGradient id="' +
-        id +
-        '" x1="0" y1="0" x2="0" y2="1">' +
-        paint.gradientStops
-          .map((s) => '<stop offset="' + s.position + '" stop-color="' + rgb(s.color) + '"/>')
-          .join('') +
-        '</linearGradient>';
-      fill = 'url(#' + id + ')';
-    }
-    if (node.type === 'TEXT') {
-      const left = node.textAlignHorizontal === 'LEFT',
-        right = node.textAlignHorizontal === 'RIGHT';
-      return (
-        '<text x="' +
-        (x + (left ? 0 : right ? w : w / 2)) +
-        '" y="' +
-        (y + h / 2 + node.fontSize * 0.35) +
-        '" font-size="' +
-        node.fontSize +
-        '" text-anchor="' +
-        (left ? 'start' : right ? 'end' : 'middle') +
-        '" font-weight="' +
-        (node.fontName.style === 'Bold' ? 700 : 500) +
-        '" fill="' +
-        fill +
-        '">' +
-        esc(node.characters) +
-        '</text>'
-      );
-    }
-    return (
-      '<g transform="translate(' +
-      x +
-      ' ' +
-      y +
-      ')"><rect width="' +
-      w +
-      '" height="' +
-      h +
-      '" rx="' +
-      r +
-      '" fill="' +
-      fill +
-      '"/>' +
-      node.children.map(draw).join('') +
-      '</g>'
-    );
-  }
-  const drawing = draw(root);
-  return (
-    '<svg viewBox="0 0 ' +
-    root.width +
-    ' ' +
-    root.height +
-    '" width="100%" font-family="Inter, Segoe UI, Arial, sans-serif" xmlns="http://www.w3.org/2000/svg"><defs>' +
-    defs +
-    '</defs>' +
-    drawing +
-    '</svg>'
-  );
-}
 
 let zoom = 1,
   dx = 0,
@@ -257,7 +183,7 @@ function change(factor) {
   position();
 }
 export function initCanvas() {
-  $('#illustration').innerHTML = sampleDrawing();
+  initSamples();
   for (const [id, profile] of Object.entries(profiles)) $('#device').add(new Option(profile.label, id));
   $('#device').onchange = (event) => chooseDevice(event.target.value);
   $('#device-result').onclick = () => {

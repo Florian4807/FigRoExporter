@@ -47,24 +47,30 @@
             id="find"
             title="Search layers"
             aria-label="Search layers"
+            aria-expanded="false"
+            aria-controls="searchbox"
           ></button>
         </div>
         <div id="searchbox" hidden>
           <input id="search" placeholder="Find a layer" aria-label="Find a layer" autocomplete="off" />
         </div>
         <div id="switcher" hidden></div>
-        <div id="tree" aria-label="Export tree" class="scroll"></div>
+        <div id="tree" role="group" aria-label="Screen layers" class="scroll"></div>
         <div class="rail-tail" id="pinned" title="Selecting a layer leaves this screen pinned"></div>
       </aside>
       <section id="workspace">
         <nav id="tabs" aria-label="Views">
-          <button id="tab-preview" data-tab="preview"><span data-icon="preview"></span>Preview</button>
-          <button id="tab-images" data-tab="images">
-            <span data-icon="image"></span>Images <small id="image-count">0</small>
-          </button>
-          <button id="tab-review" data-tab="review">
-            <span data-icon="list"></span>Review <small id="issue-count">0</small>
-          </button>
+          <div class="view-tabs" role="tablist" aria-label="Screen views">
+            <button role="tab" id="tab-preview" aria-controls="preview" data-tab="preview">
+              <span data-icon="preview"></span>Preview
+            </button>
+            <button role="tab" id="tab-images" aria-controls="images" data-tab="images">
+              <span data-icon="image"></span>Images <small id="image-count">0</small>
+            </button>
+            <button role="tab" id="tab-review" aria-controls="review" data-tab="review">
+              <span data-icon="list"></span>Review <small id="issue-count">0</small>
+            </button>
+          </div>
           <div class="spacer"></div>
           <button
             class="square"
@@ -74,7 +80,7 @@
             data-icon="reset"
           ></button>
         </nav>
-        <div id="preview" class="dots">
+        <div id="preview" role="tabpanel" aria-labelledby="tab-preview" class="dots">
           <div id="view">
             <div id="art" hidden>
               <div id="dimensions"></div>
@@ -110,36 +116,56 @@
             ></button>
           </div>
         </div>
-        <div id="images" class="scroll surface" hidden></div>
-        <div id="review" class="scroll surface" hidden></div>
+        <div id="images" role="tabpanel" aria-labelledby="tab-images" class="scroll surface" hidden></div>
+        <div id="review" role="tabpanel" aria-labelledby="tab-review" class="scroll surface" hidden></div>
       </section>
       <aside id="right" class="scroll"><div id="details"></div></aside>
     </main>
-    <section id="welcome" class="dots">
+    <section id="welcome" class="dots" aria-label="Get started">
       <div id="intro">
-        <div id="illustration" aria-hidden="true"></div>
-        <div class="intro-text">
-          <h1>From frame to Studio</h1>
-          <p>Select a frame in Figma to preview your screen. Or try an editable sample in this file.</p>
-          <div class="sample-row">
-            <button class="primary" id="sample" data-sample="shop">
-              <span data-icon="sparkle"></span>Try sample shop
-            </button>
-            <button class="soft" data-sample="quests">Daily quests</button>
+        <figure id="sample-preview">
+          <figcaption>
+            <span data-icon="frame"></span><b id="sample-title"></b> <span class="spacer"></span
+            ><span id="sample-layers"></span>
+          </figcaption>
+          <div class="selection-frame" aria-hidden="true">
+            <div id="illustration"></div>
+            <i></i><i></i><i></i><i></i>
           </div>
-          <small>No account needed</small>
+          <div class="sample-toolbar">
+            <span id="sample-variant" aria-live="polite"></span>
+            <button class="soft" id="preview-revision"></button>
+          </div>
+        </figure>
+        <div class="intro-text">
+          <h1>From Figma to<br />Roblox Studio</h1>
+          <p>
+            Select a frame to preview your UI. Import it once, then review updates on the same Studio
+            controls.
+          </p>
+          <span id="sample-heading">Try an editable sample</span>
+          <fieldset class="sample-row" aria-labelledby="sample-heading">
+            <input type="radio" name="sample-key" id="sample-shop" value="shop" checked />
+            <label for="sample-shop">Item shop</label>
+            <input type="radio" name="sample-key" id="sample-quests" value="quests" />
+            <label for="sample-quests">Daily quests</label>
+            <input type="radio" name="sample-key" id="sample-level" value="level" />
+            <label for="sample-level">Level up</label>
+          </fieldset>
+          <button class="primary" id="sample" data-sample="shop">Add sample shop</button>
+          <small>Adds editable layers to this page. No sign-in.</small>
         </div>
       </div>
     </section>
     <footer>
       <div id="summary"></div>
       <div class="spacer"></div>
-      <button id="export" class="primary" disabled>Export screen</button>
+      <button class="quiet" id="first-import"><span data-icon="help"></span>First import guide</button>
+      <button id="export" class="primary" hidden disabled>Export screen</button>
       <button
         id="resize"
-        tabindex="-1"
-        aria-label="Drag to resize"
-        title="Drag to resize"
+        aria-label="Resize with the arrow keys"
+        title="Drag or use the arrow keys to resize"
         data-icon="resize"
       ></button>
     </footer>

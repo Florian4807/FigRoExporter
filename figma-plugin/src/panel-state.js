@@ -89,9 +89,13 @@ export function top() {
     : '<span>' + icon('frame') + 'Select a frame to begin</span>';
   $('#export').innerHTML =
     '<span class="ellipsis">Export ' + esc(state.root?.output || 'screen') + '</span>' + icon('arrow', 17);
+  $('#first-import').hidden = !!state.root;
+  $('#export').hidden = !state.root;
   $('#export').disabled = !state.root || state.root.role === 'Ignored' || state.busy;
   $('#export').title = state.root?.role === 'Ignored' ? 'Change the root class to include this screen' : '';
-  all('[data-sample]').forEach((b) => (b.disabled = state.busy));
+  all('[data-sample], [name="sample-key"], #preview-revision, #first-import').forEach(
+    (b) => (b.disabled = state.busy),
+  );
 }
 export function selection(candidate) {
   $('#switcher').hidden = !candidate;
@@ -109,6 +113,14 @@ export function selection(candidate) {
 export function configureSize() {
   const handle = $('#resize');
   let start;
+  handle.onkeydown = (event) => {
+    const step = event.shiftKey ? 80 : 16;
+    const dx = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+    const dy = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+    if (!dx && !dy) return;
+    event.preventDefault();
+    send('resize', { width: innerWidth + dx * step, height: innerHeight + dy * step });
+  };
   handle.onpointerdown = (e) => {
     handle.setPointerCapture(e.pointerId);
     start = { x: e.screenX, y: e.screenY, width: innerWidth, height: innerHeight };

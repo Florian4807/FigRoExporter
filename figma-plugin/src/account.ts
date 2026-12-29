@@ -74,8 +74,50 @@ export async function loadProfiles() {
   }
   status();
 }
+// Limit support output to capabilities. Never forward a gateway's message, URL,
+// request headers, owner data or raw response into the diagnostics panel.
+export async function diagnose(attempt: number) {
+  if (!Number.isSafeInteger(attempt) || attempt < 1) return;
+  try {
+    const service = await deadline(request('health', {}), 8000, 'No response');
+    const version =
+      typeof service.version === 'string' &&
+      /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-(?:alpha|beta|rc)\.\d{1,4})?$/.test(service.version)
+        ? service.version
+        : '';
+    const pngLimit =
+      Number.isSafeInteger(service.pngLimit) &&
+      service.pngLimit >= 1024 &&
+      service.pngLimit <= 128 * 1024 * 1024
+        ? service.pngLimit
+        : 0;
+    const signin = typeof service.oauth === 'boolean' ? service.oauth : undefined;
+    const verify = service.imageVerification === true;
+    emit('diagnostics', {
+      attempt,
+      version,
+      pngLimit,
+      signin,
+      verify,
+      result:
+        !version || !pngLimit || !verify || signin === undefined
+          ? 'incompatible'
+          : version !== config.version
+            ? 'mismatch'
+            : 'ok',
+    });
+  } catch (error) {
+    emit('diagnostics', { attempt, result: error instanceof ServiceError ? 'refused' : 'offline' });
+  }
+}
+
+let healthAttempt = 0;
 export async function checkService() {
-  const service = await request('health', {});
+  const attempt = ++healthAttempt;
+  const service = await request('health', {}).catch((error) => {
+    if (attempt === healthAttempt) throw error;
+  });
+  if (!service || attempt !== healthAttempt) return;
   if (typeof service.oauth !== 'boolean') throw new Error('Check your FigRo Connect version.');
   oauth = service.oauth;
   status();

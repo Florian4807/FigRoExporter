@@ -20,7 +20,7 @@ Run `npm run check:secrets` after staging changes. It checks the complete Git in
 ## What automated checks cover
 
 - The Figma tests execute the compiled sandbox with simulated document, selection, rendering and storage APIs. They check pinned roots, layer names, manual references, account and owner changes, offline exports, upload failure recovery and image reuse.
-- The browser check drives the compiled HTML and sandbox in Chromium while blocking external requests. It checks replies through a nested Figma desktop bridge and rejects unrelated senders. The host supplies the sample preview and simulated Roblox responses. It exercises three widths, copy, file, image manager, ZIP, pairing and group confirmation.
+- The browser check drives the compiled HTML and sandbox in Chromium while blocking external requests. It checks replies through a nested Figma desktop bridge and rejects unrelated senders. The host supplies the sample preview and simulated Roblox responses. It exercises responsive layouts, keyboard navigation, copy, file, image manager, ZIP, pairing and group confirmation.
 - Service tests use real loopback HTTP with fake upstream responses. They check pairing expiry, one-use tickets, owner routing, denial, error redaction and shared-store operations.
 - The Luau tests compile the distributed plugin and exercise the importer with Roblox datatypes through Lune. They check validation, stable identity, protected edits, history cancellation, legacy metadata migration, matching selected decals and sample reloads.
 - The dock test drives the distributed review callbacks with simulated widget events and real Roblox datatypes. It covers widths of 388, 176 and 160 px, both theme callbacks, stale decisions, paste recovery and repeat imports. It checks control state and labels. Actual font rendering and mouse targeting require Studio.
@@ -212,6 +212,12 @@ The packaged panel tests cover an account change after a denied write, a read-on
 ### RC15 upload review
 
 The two-step confirmation compares the serialized design, settings, PNG fingerprints and history again at approval. Tests change pixels under an existing ID, replace a layer with identical pixels, flip the destination, change keys, adjust the layout, cancel mid-render and replay a used confirmation. The panel test covers pagination, a long name, seven layers using six PNGs, an interrupted response and the switch from direct transfer to a file above the Connect limit. The file-size tests use multibyte names and text. All asset responses in this section are simulated.
+
+### RC16 first use and support
+
+The compiled panel previews all three samples and two revisions without changing the simulated Figma document or calling Connect. Light and dark tests cover the welcome screen at 680 × 480, 800 × 550, 1040 × 684, 1440 × 480 and 1800 × 1200. Browser checks cover keyboard navigation, search, group expansion, focus restoration, the resize handle and visible text contrast on solid backgrounds. These checks exclude artwork and do not establish full accessibility compliance.
+
+The connection check is on demand. Tests cover matching and mismatched versions, missing capabilities, offline and refused requests, a late reply after cancellation and switching sign-in on and off. The simulated service receives an empty health request. Support output is checked for sample account details, service addresses, artwork names and unexpected server strings.
 
 ## Before public release
 

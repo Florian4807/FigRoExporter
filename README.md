@@ -14,7 +14,7 @@ Setup verifies the importer and saves a copy of any previous version in `%LOCALA
 
 | Goal | How to get there |
 | --- | --- |
-| Try an example in Figma | Open FigRo and choose **Help** to create **Item shop**, **Daily quests** or **Level up**. |
+| Try an example in Figma | On a blank page, open FigRo and preview **Item shop**, **Daily quests** or **Level up**. Click **Add sample** to create editable layers. The same samples are available in **Help**. |
 | Preview in Studio | Open [Quest badges.figro.zip](samples/layouts/Quest%20badges.figro.zip) using **Choose layout or ZIP**. Click **Preview** before entering any IDs. |
 | Check controls before exporting | Choose **Phone**, **Wide phone**, **Tablet** or **Desktop** below the preview. Click the estimate to inspect a warning and locate the control in Figma. |
 | Import without signing in | Select an image-free frame. Choose **Export → Copy for Studio**, paste in FigRo, then review and create. For larger layouts choose **Download layout**. |
@@ -25,6 +25,12 @@ Setup verifies the importer and saves a copy of any previous version in `%LOCALA
 | Upload through FigRo | Connect an account with asset read and write access. Confirm which user or group will own the new images. |
 
 Selecting or inspecting a child does not move the export root. To change screens, select another frame and choose **Use … as screen**. Class, name and image choices are stored as plugin data. The original Figma layer names remain intact.
+
+FigRo follows the Figma editor theme. On the blank screen, **Preview update** compares the original sample with its revision. Only **Add** creates layers. Use **Try second import** after exporting the original to apply the sample update.
+
+**Keyboard shortcuts** work while the panel has focus. Use Ctrl+F or ⌘F to find a layer, arrow keys to browse and expand groups, Enter to inspect and Escape to clear the search. Use Left and Right on the Preview, Images and Review tabs. Focus the resize handle and press an arrow key to resize, or hold Shift for a larger step.
+
+**Settings → Check Connect** tests whether the service responds, compares versions and shows available image features. **Copy for support** copies only the displayed status and version details. The check sends no design data, keys or pairing codes. Roblox permissions are checked separately when you upload.
 
 ### Track a direct transfer
 

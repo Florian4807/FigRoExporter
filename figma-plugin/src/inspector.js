@@ -3,6 +3,7 @@ import { chooseDevice, clearArt, position, refreshDevices } from './canvas';
 import { touchTarget } from './devices.mjs';
 
 function renderTree() {
+  const previous = document.activeElement?.closest('#tree [data-layer]')?.dataset.layer;
   let html = '';
   const filter = state.search.toLowerCase();
   function draw(item, depth) {
@@ -20,7 +21,7 @@ function renderTree() {
         (filter ? 0 : Math.min(depth, 5)) +
         '">' +
         (parent
-          ? '<button class="fold" aria-expanded="' +
+          ? '<button class="fold" tabindex="-1" aria-expanded="' +
             isOpen +
             '" aria-label="' +
             (isOpen ? 'Collapse' : 'Expand') +
@@ -30,7 +31,11 @@ function renderTree() {
             icon(isOpen ? 'down' : 'right', 12) +
             '</button>'
           : '<span class="fold"></span>') +
-        '<button class="grow inspect" title="' +
+        '<button class="grow inspect" tabindex="-1" aria-pressed="' +
+        (state.focused === item.id) +
+        '"' +
+        (parent ? ' aria-expanded="' + isOpen + '"' : '') +
+        ' title="' +
         esc(item.name + '  →  ' + item.role) +
         '">' +
         role(item.role) +
@@ -47,6 +52,14 @@ function renderTree() {
   }
   draw(state.root, 0);
   $('#tree').innerHTML = html || '<div class="hint">No layers match this search.</div>';
+  const current =
+    (previous && all('#tree .inspect').find((node) => node.parentElement.dataset.layer === previous)) ||
+    $('#tree .selected .inspect') ||
+    $('#tree .inspect');
+  if (current) {
+    current.tabIndex = 0;
+    if (previous) current.focus({ preventScroll: true });
+  }
 }
 export function showInspection(scroll = false) {
   if (!state.root) return;
@@ -60,7 +73,11 @@ export function showInspection(scroll = false) {
     renderTree();
     $('#tree .selected')?.scrollIntoView({ block: 'nearest' });
   } else {
-    all('.layer').forEach((el) => el.classList.toggle('selected', el.dataset.layer === item.id));
+    all('.layer').forEach((el) => {
+      const selected = el.dataset.layer === item.id;
+      el.classList.toggle('selected', selected);
+      el.querySelector('.inspect').setAttribute('aria-pressed', String(selected));
+    });
   }
   const kind = item.kind[0] + item.kind.slice(1).replaceAll('_', ' ').toLowerCase();
   const options = ['Auto', ...state.classes]
@@ -115,7 +132,7 @@ export function showInspection(scroll = false) {
           : '<p>Use RichText to scale a heading beyond 100 px.</p>')
       : '') +
     (item.warning ? '<div class="hint warning">' + esc(item.warning) + '</div>' : '') +
-    '<p>These settings leave your Figma layer name intact.</p></div>' +
+    '<p>Your Figma layer keeps its name.</p></div>' +
     '<div class="pane stack"><b>Screen sizing</b><div class="segments"><button id="scale" title="Relative positions and sizes">Scale</button><button id="offset" title="Pixel positions and sizes">Pixels</button></div>' +
     '<label class="check"><input id="aspect" type="checkbox" ' +
     (state.applyAspectRatio ? 'checked' : '') +
@@ -345,6 +362,7 @@ export function changeTab(tab) {
   for (const t of ['preview', 'images', 'review']) {
     $('#' + t).hidden = t !== tab;
     $('#tab-' + t).setAttribute('aria-selected', String(t === tab));
+    $('#tab-' + t).tabIndex = t === tab ? 0 : -1;
   }
   if (tab === 'preview') position();
   if (tab === 'images') assets();
@@ -368,6 +386,7 @@ export function renderScreen(msg) {
     state.collapsed.clear();
     state.search = $('#search').value = '';
     $('#searchbox').hidden = true;
+    $('#find').setAttribute('aria-expanded', 'false');
     state.tab = 'preview';
     selection(null);
     clearArt();
@@ -397,7 +416,59 @@ export function renderScreen(msg) {
   showInspection();
   changeTab(state.tab);
 }
+function moveInLayers(event) {
+  const button = event.target.closest('.inspect');
+  if (!button || event.altKey || event.metaKey || event.ctrlKey) return;
+  if (event.key === 'Escape' && !$('#searchbox').hidden) {
+    event.preventDefault();
+    $('#find').click();
+    return;
+  }
+  const row = button.parentElement;
+  const fold = row.querySelector('button.fold');
+  const rows = all('#tree .inspect');
+  const index = rows.indexOf(button);
+  let target;
+  switch (event.key) {
+    case 'Home':
+      target = rows[0];
+      break;
+    case 'End':
+      target = rows.at(-1);
+      break;
+    case 'ArrowDown':
+      target = rows[index + 1];
+      break;
+    case 'ArrowUp':
+      target = rows[index - 1];
+      break;
+    case 'ArrowLeft': {
+      if (fold && !state.collapsed.has(row.dataset.layer)) fold.click();
+      else if (!state.search) {
+        const parent = state.layers.find((n) => n.id === row.dataset.layer)?.parent;
+        if (parent) target = rows.find((n) => n.parentElement.dataset.layer === parent.id);
+      }
+      break;
+    }
+    case 'ArrowRight':
+      if (fold && state.collapsed.has(row.dataset.layer)) fold.click();
+      else if (fold) target = rows[index + 1];
+      break;
+    default:
+      return;
+  }
+  event.preventDefault();
+  target?.focus();
+}
+
 export function initInspector() {
+  $('#tree').addEventListener('focusin', (event) => {
+    if (!event.target.matches('.inspect')) return;
+    const old = $('#tree .inspect[tabindex="0"]');
+    if (old) old.tabIndex = -1;
+    event.target.tabIndex = 0;
+  });
+  $('#tree').onkeydown = moveInLayers;
   $('#tree').onclick = (e) => {
     const row = e.target.closest('[data-layer]');
     if (!row) return;
@@ -410,9 +481,11 @@ export function initInspector() {
   };
   $('#find').onclick = () => {
     $('#searchbox').hidden = !$('#searchbox').hidden;
+    $('#find').setAttribute('aria-expanded', String(!$('#searchbox').hidden));
     if ($('#searchbox').hidden) {
       state.search = $('#search').value = '';
       renderTree();
+      $('#find').focus();
     } else $('#search').focus();
   };
   $('#search').oninput = (e) => {
@@ -420,9 +493,47 @@ export function initInspector() {
     renderTree();
   };
   $('#search').onkeydown = (e) => {
-    if (e.key === 'Escape') $('#find').click();
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      $('#find').click();
+    } else if (e.key === 'Enter' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      $('#tree .inspect')?.focus();
+    }
   };
-  all('[data-tab]').forEach((el) => (el.onclick = () => changeTab(el.dataset.tab)));
+  document.addEventListener('keydown', (event) => {
+    if (
+      event.defaultPrevented ||
+      !state.root ||
+      $('#dialog').open ||
+      !(event.metaKey || event.ctrlKey) ||
+      event.altKey ||
+      event.shiftKey ||
+      event.key.toLowerCase() !== 'f' ||
+      (event.target !== $('#search') && event.target.closest('input,textarea,select,[contenteditable]'))
+    )
+      return;
+    event.preventDefault();
+    if ($('#searchbox').hidden) $('#find').click();
+    $('#search').focus();
+    $('#search').select();
+  });
+  const tabs = all('[data-tab]');
+  tabs.forEach((el, index) => {
+    el.onclick = () => changeTab(el.dataset.tab);
+    el.onkeydown = (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      let target;
+      if (event.key === 'ArrowRight') target = tabs[(index + 1) % tabs.length];
+      if (event.key === 'ArrowLeft') target = tabs[(index + tabs.length - 1) % tabs.length];
+      if (event.key === 'Home') target = tabs[0];
+      if (event.key === 'End') target = tabs.at(-1);
+      if (!target) return;
+      event.preventDefault();
+      target.click();
+      target.focus();
+    };
+  });
   $('#refresh').onclick = () => send('refresh');
   for (const id of ['#images', '#review']) {
     $(id).onclick = (e) => {
@@ -438,8 +549,10 @@ export function initInspector() {
       if (row) send('inspect', { id: row.dataset.inspect });
     };
     $(id).onkeydown = (e) => {
-      if (e.target.closest('button')) return;
-      if (e.key === 'Enter' || e.key === ' ') e.target.click();
+      if (e.target.closest('[data-inspect]') && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        e.target.click();
+      }
     };
   }
 }

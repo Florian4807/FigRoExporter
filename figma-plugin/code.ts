@@ -14,7 +14,7 @@ import {
 import { createSample } from './src/starter';
 import { reviseSample } from './src/sample-revision';
 
-figma.showUI(__html__, { width: 1040, height: 684, title: 'FigRo' });
+figma.showUI(__html__, { width: 1040, height: 684, title: 'FigRo', themeColors: true });
 let page = figma.currentPage;
 let pinned: SceneNode | undefined;
 let inspected = '';
@@ -212,6 +212,11 @@ figma.ui.onmessage = async (msg) => {
       return;
     }
     await accountsReady;
+    if (msg.type === 'diagnostics') {
+      linkStatus();
+      accounts.status();
+      return await accounts.diagnose(msg.attempt);
+    }
     if (msg.type === 'health') return await accounts.checkService();
     if (['login', 'use-key', 'use-profile', 'change-owner', 'logout', 'forget'].includes(msg.type)) {
       discardReview();

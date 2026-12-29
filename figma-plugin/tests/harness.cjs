@@ -81,12 +81,16 @@ function harness(options = {}) {
       messages.push(msg);
       options.receive?.(msg);
     },
-    resize() {},
+    resize(width, height) {
+      ui.size = [width, height];
+    },
   };
   let counter = 100;
   const figma = {
     currentPage: page,
-    showUI() {},
+    showUI(_, options) {
+      ui.options = options;
+    },
     on: (type, cb) => (events[type] = cb),
     ui,
     notify() {},
@@ -111,6 +115,7 @@ function harness(options = {}) {
     calls.push({ route, ...opts });
     if (route === 'assets/upload') uploads.push(opts);
     if (options.fetch) return options.fetch(url, opts);
+    if (route === 'health' && service.check) return service.check();
     if (route === 'assets/upload' && service.loseResponse) throw Error('Simulated connection lost');
     const answer =
       route === 'assets/inspect'
