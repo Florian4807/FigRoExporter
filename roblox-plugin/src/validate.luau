@@ -127,6 +127,32 @@ local function validateLayout(data)
         }) do
             assert(node[field] == nil or number(node[field]), "Invalid " .. field .. " on " .. node.name)
         end
+        if node.autoLayout ~= nil then
+            local flow = node.autoLayout
+            local message = "Invalid auto layout on " .. node.name
+            assert(
+                type(flow) == "table" and (flow.direction == "HORIZONTAL" or flow.direction == "VERTICAL"),
+                message
+            )
+            for _, key in ipairs({
+                "paddingTop",
+                "paddingBottom",
+                "paddingLeft",
+                "paddingRight",
+                "spacing",
+                "crossSpacing",
+            }) do
+                assert(flow[key] == nil or number(flow[key]), message)
+            end
+            local columns = flow.columns
+            assert(
+                columns == nil or (number(columns) and columns > 0 and columns <= MAX_NODES and columns % 1 == 0),
+                message
+            )
+        end
+        if node.tags ~= nil then
+            assert(type(node.tags) == "table" and #node.tags <= 256, "Invalid layout tags.")
+        end
         if node.cornerRadii ~= nil then
             local corners = node.cornerRadii
             assert(

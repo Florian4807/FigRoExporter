@@ -191,6 +191,37 @@ function paintWarning(node: SceneNode): string {
   return '';
 }
 
+// Studio layouts take over every child. Keep free positioning when that
+// would displace a floating control or force uneven cells into a grid.
+export function flowWarning(node: SceneNode) {
+  if (!('layoutMode' in node) || !node.layoutMode || node.layoutMode === 'NONE') return '';
+  const children = node.children.filter((child) => child.visible !== false);
+  if (children.some((child) => 'layoutPositioning' in child && child.layoutPositioning === 'ABSOLUTE'))
+    return 'This layout has floating children. FigRo keeps their positions without a Studio list.';
+  const grid = node.layoutMode === 'GRID';
+  if (!children.length || (!grid && node.layoutWrap !== 'WRAP')) return '';
+  const first = children[0];
+  if (
+    children.some(
+      (child) => Math.abs(child.width - first.width) > 0.5 || Math.abs(child.height - first.height) > 0.5,
+    )
+  )
+    return 'The cells have different sizes. FigRo keeps their positions without a fixed Studio grid.';
+  if (
+    grid &&
+    children.some((child, index) => {
+      const row = Math.floor(index / node.gridColumnCount);
+      const column = index % node.gridColumnCount;
+      return (
+        Math.abs(child.x - node.paddingLeft - column * (first.width + node.gridColumnGap)) > 0.5 ||
+        Math.abs(child.y - node.paddingTop - row * (first.height + node.gridRowGap)) > 0.5
+      );
+    })
+  )
+    return 'This grid has custom placement. FigRo keeps each cell in place without a Studio grid.';
+  return '';
+}
+
 export function describeLayer(node: SceneNode) {
   const stored = read(node, TYPE);
   const chosen: Display = classes.includes(stored as GuiClass) ? (stored as GuiClass) : 'Auto';
@@ -208,7 +239,7 @@ export function describeLayer(node: SceneNode) {
   else if (!image && node.type === 'TEXT' && !['TextButton', 'TextLabel', 'TextBox'].includes(role))
     warning = 'The chosen class does not display text.';
   else if (!image) {
-    warning = paintWarning(node);
+    warning = flowWarning(node) || paintWarning(node);
     if (!warning && node.type === 'TEXT' && node.fontName === figma.mixed)
       warning = 'Mixed fonts use a fallback font in Studio.';
   }

@@ -1,5 +1,5 @@
 import { utf8Length } from './limits';
-import { describeLayer, paintList, position, type GuiClass } from './layers';
+import { describeLayer, flowWarning, paintList, position, type GuiClass } from './layers';
 
 export interface NodeSchema {
   id: string;
@@ -41,6 +41,8 @@ export interface NodeSchema {
   autoLayout?: {
     direction: string;
     spacing: number;
+    crossSpacing?: number;
+    columns?: number;
     paddingTop: number;
     paddingBottom: number;
     paddingLeft: number;
@@ -214,28 +216,44 @@ export function serialize(source: SceneNode, settings: Settings) {
       base.clipsContent = true;
     if ('overflowDirection' in node && node.overflowDirection !== 'NONE')
       base.overflowDirection = node.overflowDirection;
-    if ('layoutMode' in node && (node.layoutMode === 'VERTICAL' || node.layoutMode === 'HORIZONTAL')) {
+    if (
+      'layoutMode' in node &&
+      (node.layoutMode === 'VERTICAL' || node.layoutMode === 'HORIZONTAL' || node.layoutMode === 'GRID') &&
+      !flowWarning(node)
+    ) {
+      const grid = node.layoutMode === 'GRID';
       base.autoLayout = {
-        direction: node.layoutMode,
-        spacing: node.itemSpacing,
+        direction: grid ? 'HORIZONTAL' : node.layoutMode,
+        spacing: grid ? node.gridColumnGap : node.itemSpacing,
+        ...(grid
+          ? { columns: node.gridColumnCount, crossSpacing: node.gridRowGap }
+          : node.layoutWrap === 'WRAP' && node.counterAxisSpacing != null
+            ? { crossSpacing: node.counterAxisSpacing }
+            : {}),
         paddingTop: node.paddingTop,
         paddingBottom: node.paddingBottom,
         paddingLeft: node.paddingLeft,
         paddingRight: node.paddingRight,
-        primaryAxisAlign: node.primaryAxisAlignItems,
-        counterAxisAlign: node.counterAxisAlignItems,
-        wrap: node.layoutWrap,
+        primaryAxisAlign: grid ? 'MIN' : node.primaryAxisAlignItems,
+        counterAxisAlign: grid ? 'MIN' : node.counterAxisAlignItems,
+        wrap: grid ? 'WRAP' : node.layoutWrap,
       };
-      base.primaryAxisSizingMode = node.primaryAxisSizingMode;
+      if (!grid) base.primaryAxisSizingMode = node.primaryAxisSizingMode;
     }
     if ('children' in node)
       for (const item of node.children) {
         const child = visit(item, node);
         if (!child) continue;
         base.children.push(child);
-        if (info.role === 'ScrollingFrame') {
-          base.contentWidth = Math.max(base.contentWidth || 0, child.x + child.width);
-          base.contentHeight = Math.max(base.contentHeight || 0, child.y + child.height);
+        if (info.role === 'ScrollingFrame' && child.visible !== false) {
+          base.contentWidth = Math.max(
+            base.contentWidth || 0,
+            child.x + child.width + (base.autoLayout?.paddingRight || 0),
+          );
+          base.contentHeight = Math.max(
+            base.contentHeight || 0,
+            child.y + child.height + (base.autoLayout?.paddingBottom || 0),
+          );
         }
       }
     return base;
@@ -287,7 +305,8 @@ export function selectedLayout(source: SceneNode, settings: Settings, selection?
     delete node.textColor;
     delete node.fills;
     delete node.strokes;
-    delete node.autoLayout;
+    // Padding and canvas dimensions determine the selected child's scale.
+    // Studio uses these as geometry only. It never restyles the route.
     delete node.tags;
     node.type = 'GROUP';
     return true;

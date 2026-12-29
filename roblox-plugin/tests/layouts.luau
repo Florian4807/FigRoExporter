@@ -246,6 +246,116 @@ assert(#plan(layout).changes == 0)
 print("Native list layout alignment and spacing passed")
 
 do
+    local function near(value, expected)
+        assert(math.abs(value - expected) < 0.00001, tostring(value) .. " differs from " .. tostring(expected))
+    end
+    local function rect(id, x, y, w, h, children)
+        return { name = id, id = id, type = "FRAME", width = w, height = h, x = x, y = y, children = children or {} }
+    end
+    local row = rect("Padded", 0, 0, 400, 120, { rect("A", 20, 10, 170, 100), rect("B", 210, 10, 170, 100) })
+    row.autoLayout = {
+        direction = "HORIZONTAL",
+        paddingTop = 10,
+        paddingBottom = 10,
+        paddingLeft = 20,
+        paddingRight = 20,
+        spacing = 20,
+        counterAxisAlign = "CENTER",
+    }
+    local grid = rect(
+        "Tiles",
+        0,
+        150,
+        400,
+        130,
+        { rect("C", 20, 10, 170, 50), rect("D", 210, 10, 170, 50), rect("E", 20, 70, 170, 50) }
+    )
+    grid.autoLayout = table.clone(row.autoLayout)
+    grid.autoLayout.wrap = "WRAP"
+    grid.autoLayout.columns = 2
+    grid.autoLayout.crossSpacing = 10
+    local scroll = rect("Scroll", 0, 300, 400, 100, { rect("End", 0, 210, 400, 50) })
+    scroll.robloxClass = "ScrollingFrame"
+    scroll.contentHeight = 260
+    local data = { documentId = "responsive", root = rect("Responsive", 0, 0, 500, 400, { row, grid, scroll }) }
+    local fresh = plan(data)
+    commit(fresh)
+    local panel = starter.Responsive.Responsive
+    near(panel.Padded.B.Size.X.Scale, 170 / 360)
+    near(panel.Padded.B.Size.Y.Scale, 1)
+    near(panel.Padded.B.Position.X.Scale, 190 / 360)
+    near(panel.Padded.UIListLayout.Padding.Scale, 20 / 360)
+    near(panel.Padded.UIPadding.PaddingTop.Scale, 10 / 120)
+    local tiles = panel.Tiles.UIGridLayout
+    near(tiles.CellPadding.Y.Scale, 10 / 110)
+    near(tiles.CellSize.X.Scale, 170 / 360)
+    assert(tiles.FillDirectionMaxCells == 2)
+    near(panel.Scroll.CanvasSize.Y.Scale, 260 / 400)
+    assert(panel.Scroll.AutomaticCanvasSize == roblox.Enum.AutomaticSize.None)
+    near(panel.Scroll.End.Position.Y.Scale, 210 / 260)
+    assert(#plan(data).changes == 0)
+    local pixel = serde.decode("json", serde.encode("json", data))
+    pixel.documentId = "pixels"
+    pixel.root.name = "Pixels"
+    pixel.positionMode = "offset"
+    commit(plan(pixel))
+    local fixed = starter.Pixels.Pixels
+    assert(fixed.Padded.UIListLayout.Padding.Offset == 20 and fixed.Padded.B.Position.X.Offset == 190)
+    assert(fixed.Scroll.CanvasSize.Y.Offset == 260 and fixed.Scroll.End.Position.Y.Offset == 210)
+    assert(
+        fixed.Tiles.UIGridLayout.CellSize.X.Offset == 170 and fixed.Tiles.UIGridLayout.CellPadding.Y.Offset == 10
+    )
+    assert(#plan(pixel).changes == 0)
+    local outer = { documentId = "scrollroot", root = scroll }
+    commit(plan(outer))
+    local scroller = starter.Scroll.FigRoViewport.Scroll
+    near(scroller.CanvasSize.Y.Scale, 2.6)
+    assert(#plan(outer).changes == 0)
+    outer.positionMode = "offset"
+    commit(plan(outer))
+    assert(scroller.CanvasSize.Y.Offset == 260 and #plan(outer).changes == 0)
+    local slice = serde.decode("json", serde.encode("json", data))
+    local path = slice.root.children[1]
+    local item = path.children[2]
+    item.sourceOrder = 2
+    path.sourceOrder = 1
+    path.children = { item }
+    slice.root.children = { path }
+    slice.figmaVersion = "2.1-selection"
+    slice.selection = { "B" }
+    assert(#plan(slice).changes == 0)
+    path.autoLayout.paddingRight = 60
+    assert(not pcall(plan, slice))
+    grid.children[1].width = 140
+    local change = plan(data)
+    assert(change.edited >= 2 and #change.conflicts == 0)
+    commit(change)
+    near(tiles.CellSize.X.Scale, 140 / 360)
+    assert(#plan(data).changes == 0)
+    tiles.CellSize = roblox.UDim2.fromOffset(155, 65)
+    grid.children[1].width = 165
+    local conflict = plan(data)
+    assert(#conflict.conflicts == 1 and conflict.conflicts[1].field == "CellSize")
+    assert(tiles.CellSize.X.Offset == 155)
+    row.autoLayout.paddingTop = 0
+    row.autoLayout.paddingBottom = 0
+    row.autoLayout.paddingLeft = 0
+    row.autoLayout.paddingRight = 0
+    commit(plan(data))
+    assert(panel.Padded.UIPadding.PaddingLeft.Scale == 0 and #plan(data).changes == 0)
+    row.autoLayout.spacing = "big"
+    assert(not pcall(plan, data))
+    row.autoLayout.spacing = 10
+    row.autoLayout.wrap = "WRAP"
+    assert(not pcall(plan, data))
+    row.autoLayout = nil
+    assert(not pcall(plan, data))
+    print(
+        "Proportional list, padding, grid, scrolling, selection, safe layout changes and fixed pixel mode passed"
+    )
+end
+
+do
     local function box(id, children)
         return { name = id, id = id, type = "FRAME", width = 160, height = 100, children = children or {} }
     end

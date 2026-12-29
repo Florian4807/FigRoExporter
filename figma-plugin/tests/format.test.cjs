@@ -32,6 +32,55 @@ test('exports visual values without hidden paint data and escapes styled text', 
   assert.equal(item.rotation, -90);
   assert.match(item.richText, /<u><b>.*&lt;Promo&gt;.*<\/b><\/u> &amp; more/);
 });
+test('layout exports preserve parent insets, grid gaps and visible scroll bounds in a partial update', async () => {
+  const h = harness();
+  const slot = (id, x, y) => Object.assign(layer(id, id), { width: 170, height: 50, x, y });
+  const a = slot('a', 20, 10),
+    b = slot('b', 210, 10),
+    c = slot('c', 20, 70);
+  const hidden = Object.assign(slot('hidden', 875, 987), { visible: false });
+  const row = Object.assign(layer('grid', 'Grid', 'FRAME', [a, b, c, hidden]), {
+    layoutMode: 'GRID',
+    width: 400,
+    height: 100,
+    gridColumnCount: 2,
+    gridRowGap: 10,
+    gridColumnGap: 20,
+    paddingLeft: 20,
+    paddingRight: 20,
+    paddingTop: 10,
+    paddingBottom: 10,
+    clipsContent: true,
+    overflowDirection: 'VERTICAL',
+  });
+  await h.open(layer('shop', 'Store', 'FRAME', [row]));
+  const load = async (selection) =>
+    JSON.parse((await h.message('export', { action: 'file', rootId: 'shop', selection })).json).root
+      .children[0];
+  const grid = await load();
+  assert.equal(grid.contentHeight, 130);
+  assert.equal(grid.contentWidth, 400);
+  assert.equal(grid.autoLayout.spacing, 20);
+  assert.equal(grid.autoLayout.crossSpacing, 10);
+  assert.equal(grid.autoLayout.columns, 2);
+  const patch = await load(['b']);
+  assert.deepEqual(patch.autoLayout, grid.autoLayout);
+  assert.equal(patch.children.length, 1);
+  assert.equal(patch.children[0].sourceOrder, 2);
+  c.x = 100;
+  assert.equal((await load()).autoLayout, undefined);
+  row.layoutMode = 'HORIZONTAL';
+  row.layoutWrap = 'WRAP';
+  row.counterAxisSpacing = 28;
+  assert.equal((await load()).autoLayout.crossSpacing, 28);
+  c.width = 100;
+  assert.equal((await load()).autoLayout, undefined);
+  c.width = 170;
+  a.layoutPositioning = 'ABSOLUTE';
+  await h.message('refresh');
+  assert.match(h.last('screen').hierarchy.children[0].warning, /floating/);
+  assert.equal((await load()).autoLayout, undefined);
+});
 test('queue blocks overlapping exports while a render is in flight', async () => {
   const h = harness();
   const v = imageNode('i', 'Icon', 1);

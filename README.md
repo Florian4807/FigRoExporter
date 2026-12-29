@@ -148,7 +148,9 @@ For a large **TextLabel**, switch on **Fit large headings** to let the heading s
 
 Linear gradients can include transparent stops and a shifted or angled color transition. FigRo simplifies gradients with more than 20 stops including endpoints. Review warnings about masks, stacked paints, effects and uneven border widths. To preserve a complex visual as a single image, choose **ImageLabel** and check the result in Studio Preview.
 
-Use **Scale** for relative sizes or **Pixels** for fixed dimensions. The root is centered and preserves its aspect ratio. Fonts, gradients, rotations, masks, complex layouts and interaction behavior can differ. Review warnings and test device sizes in Studio. The importer creates UI only. It does not generate game logic, scripts or purchase actions.
+Use **Scale** to resize a screen together with its padding, list gaps, grid cells and scrolling area. Choose **Pixels** for fixed dimensions. The root is centered and preserves its aspect ratio. FigRo keeps floating controls, uneven cells and custom grid placements at their design positions when a native list or uniform grid would move them. [See how sizing works on reimport](REIMPORT.md#responsive-layouts).
+
+Fonts, gradients, rotations, masks, complex layouts and interaction behavior can differ. Review warnings and test device sizes in Studio. The importer creates UI only. It does not generate game logic, scripts or purchase actions.
 
 The compatibility reader recognizes older trailing tags such as `_button`, `_image`, `_white`, `_ignore`, `_scroll`, `_canvas`, `_vpf`, `_input`, `_list` and `_grid`. New designs can use the Studio properties panel. The two example routes have separate source identities. Use a fresh place to switch from a built-in Studio sample to a Figma-created sample of the same name.
 

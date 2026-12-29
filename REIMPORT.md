@@ -33,6 +33,16 @@ Choose **Image list** (**List** in a narrow dock) for a snapshot of individual l
 
 Back returns to the original list or review. Editing a match can change the proposed import. Review the new total before applying.
 
+## Responsive layouts
+
+**Scale** uses the space left after padding for child sizes and gaps. It preserves the measured size of auto-layout frames as the screen resizes. Equal cells in a regular Figma grid or a wrapped list can use a Studio grid with distinct horizontal and vertical gaps. **Pixels** keeps those measurements in design pixels. A fixed screen can extend past the edges of a smaller device.
+
+If a list contains a floating control, or a grid has uneven sizes or custom placement, check the warning in Figma. FigRo can keep those layers at their design positions. Moving one of them later in Studio will not cause the others to flow around it.
+
+In Scale, the scroll area uses the visible children's bounds at export, including trailing auto-layout padding. If a game adds new children after import, its code should also update the canvas. A new screen whose root scrolls has a fitted **FigRoViewport** around that root. Older screens keep their original hierarchy. Check those older scrolling roots on screens with a different aspect ratio.
+
+When a parent changes size, padding or scrolling area, review the full screen before updating a single child. If a different layout already controls the parent, Studio stops the update. Restore the original Figma layout or inspect the old Studio layout and move it outside the screen before applying the change. FigRo keeps local layouts intact.
+
 ## Matching images
 
 Open the original `.figro.zip` in FigRo for Studio. The importer reads it in memory and leaves the files on disk untouched. Each distinct PNG needs a Roblox image ID. A single match can serve multiple layers. Preview thumbnails come from the Figma export. They cannot confirm whether Roblox will display the asset.
