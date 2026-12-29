@@ -76,6 +76,7 @@ env.IS_LOCAL = true
 env.SAMPLE_LAYOUTS = assert(source:match("local SAMPLE_LAYOUTS = %[%=%=%[(.-)%]%=%=%]"))
 env.StarterGui = roblox.Instance.new("StarterGui")
 env.pool = {}
+env.delivery = {}
 local chosen, selected = nil, {}
 env.Selection = {
     Get = function()
@@ -131,6 +132,7 @@ local create = luau.load(
             design.root = shell
             for _, row in design.rows do
                 row.object = Widgets.new("ImageLabel")
+                row.object.IsLoaded = row.asset ~= nil and delivery[row.asset] == true
             end
             return design
         end
@@ -377,6 +379,46 @@ local function enter(i, text)
     field.Text = text
     field.events.Text.fire()
 end
+-- Linked images from Figma have no matching ZIP field. Never offer to
+-- edit them as if they were local artwork, or apply from the report.
+do
+    local linked = serde.decode("json", serde.encode("json", layout))
+    linked.root.name = "Linked icons"
+    linked.documentId = "linked-check"
+    local imageLayers = linked.root.children
+    for i, node in ipairs(imageLayers) do
+        node.assetId = "rbxassetid://" .. tostring(100 + i)
+        node.imageFileName = nil
+    end
+    imageLayers[5].name = "<b>Same</b>"
+    imageLayers[5].assetId = "rbxassetid://99000000000000000001"
+    for i = 1, 4 do
+        env.delivery[imageLayers[i].assetId] = true
+    end
+    file("Direct.figro.json", serde.encode("json", linked))
+    click("Preview")
+    click("LoadImages")
+    click("ImageList")
+    local first = get("ImageResult1")
+    assert(get("LoadCount").Text == "4 of 5 linked layers loaded")
+    assert(first:FindFirstChild("LayerPath").Text:find("<b>Same</b>", 1, true))
+    assert(not first:FindFirstChild("LayerPath").RichText)
+    assert(first:FindFirstChild("RobloxId").Text == "ID 99000000000000000001")
+    assert(get("DirectImage").Text:find("Figma") and not host:FindFirstChild("FixImage1", true))
+    env.delivery[imageLayers[5].assetId] = true
+    resize(160)
+    resize(388)
+    assert(get("LoadCount").Text == "4 of 5 linked layers loaded")
+    click("RetryImages")
+    click("ImageList")
+    assert(get("LoadCount").Text == "5 of 5 linked layers loaded" and not host:FindFirstChild("LoadHelp", true))
+    click("Back")
+    assert(get("Apply").Text == "Create Linked icons")
+    click("Back")
+    assert(recordings == 4 and not env.StarterGui:FindFirstChild("Linked icons"))
+    table.clear(env.delivery)
+    print("Image list separated unloaded, unlinked and ready layers, retained IDs and reopened the matching field")
+end
 openImages()
 assert(get("ImageCount").Text == "0 / 5 ready" and not env.StarterGui:FindFirstChild("Icons"))
 enter(1, "rbxtemp://101")
@@ -389,6 +431,39 @@ enter(2, "111")
 click("Preview")
 click("LoadImages")
 assert(get("Sources").Text:find("Check IDs"))
+click("ImageList")
+assert(get("LoadCount").Text == "0 of 1 linked layer loaded  ·  4 without a valid ID")
+assert(get("ImageResult1"):FindFirstChild("LayerStatus").Text == "Not loaded  ·  Layer 2")
+assert(get("ImageResult1"):FindFirstChild("RobloxId").Text == "ID 111")
+assert(get("ImageResult2"):FindFirstChild("LayerStatus").Text:find("Needs ID"))
+assert(not get("ImageResult2"):FindFirstChild("RobloxId") and not host:FindFirstChild("Apply", true))
+assert(not host:FindFirstChild("LoadImages", true))
+click("Next")
+resize(176)
+controller.changeTheme(false)
+assert(get("Index").Text == "2 / 2" and get("ImageResult5"):FindFirstChild("LayerPath").Text == "Icons / Badge5")
+click("FixImage5")
+assert(get("ImageId5").focused and get("ImageId5").Text == "")
+click("Previous")
+assert(get("ImageId2").Text == "111" and get("ImageId1").Text == "rbxtemp://101")
+click("Preview")
+assert(not host:FindFirstChild("ImageList", true))
+click("LoadImages")
+assert(get("ImageList").Text == "List")
+click("ImageList")
+env.delivery["rbxassetid://111"] = true
+click("RetryImages")
+assert(get("Sources").Text:find("1 / 1 loaded"))
+click("ImageList")
+assert(get("LoadCount").Text == "1 of 1 linked layer loaded  ·  4 without a valid ID")
+click("Next")
+assert(get("ImageResult5"):FindFirstChild("LayerStatus").Text == "Loaded  ·  Layer 2")
+assert(not host:FindFirstChild("FixImage5", true) and not next(env.pool))
+click("Back")
+assert(get("ImageId2").Text == "111" and recordings == 4)
+resize(388)
+click("Preview")
+click("LoadImages")
 click("LoadImages")
 assert(get("Sources").Text:find("Images hidden"))
 click("Back")
@@ -443,7 +518,19 @@ click("ReviewImages")
 assert(get("Apply").Text == "Apply 1 change")
 click("Toggle1")
 assert(get("Apply").Text == "Skip this update")
+click("Preview")
+click("LoadImages")
+click("ImageList")
+assert(get("LoadCount").Text == "0 of 5 linked layers loaded")
+assert(get("ImageResult2"):FindFirstChild("RobloxId").Text == "ID 202")
+assert(get("Back").Text == "Back to review")
 click("Back")
+assert(get("Apply").Text == "Skip this update" and art.Badge2.Image == "rbxassetid://102")
+click("Preview")
+click("LoadImages")
+click("ImageList")
+click("FixImage2")
+assert(get("ImageId2").focused and get("ImageId2").Text == "202")
 enter(2, "302")
 click("ReviewImages")
 assert(get("Notice").Text:find("changed") and get("Apply").Text == "Apply 1 change")

@@ -881,10 +881,35 @@ local function makePanel(host, light, active)
         number.TextXAlignment = Enum.TextXAlignment.Center
     end
 
+    local artworkPageSize = 4
+    local function focusArtwork(index)
+        page, preview = "artwork", nil
+        pending.art.page = math.ceil(index / artworkPageSize)
+        report(nil)
+        render()
+        local list = body
+        local focus = list and list:FindFirstChild("ImageId" .. index, true)
+        if focus then
+            task.defer(function()
+                -- Wait for wrapping and AutomaticCanvasSize before scrolling.
+                RunService.Heartbeat:Wait()
+                if not list.Parent or not focus.Parent then
+                    return
+                end
+                local bottom = focus.AbsolutePosition.Y + focus.AbsoluteSize.Y + 14
+                local delta = bottom - list.AbsolutePosition.Y - list.AbsoluteWindowSize.Y
+                if delta > 0 then
+                    list.CanvasPosition = Vector2.new(0, list.CanvasPosition.Y + delta)
+                end
+                focus:CaptureFocus()
+            end)
+        end
+    end
+
     local function artworkPage()
         local art = pending.art
         local total = #art.rows
-        local pageSize = 4
+        local pageSize = artworkPageSize
         local top = frame(body, "ImageSummary")
         flow(top, 4)
         local heading = if compact then top else frame(top, "HeadingRow", 24)
@@ -936,26 +961,7 @@ local function makePanel(host, light, active)
         local nextStep = button(line, "ReviewImages", "", function()
             local bindings, _, first = artworkBindings(art)
             if first then
-                art.page = math.ceil(first / pageSize)
-                report(nil)
-                render()
-                local list = body
-                local focus = list and list:FindFirstChild("ImageId" .. first, true)
-                if focus then
-                    task.defer(function()
-                        -- Wait for wrapping and AutomaticCanvasSize before scrolling.
-                        RunService.Heartbeat:Wait()
-                        if not list.Parent or not focus.Parent then
-                            return
-                        end
-                        local bottom = focus.AbsolutePosition.Y + focus.AbsoluteSize.Y + 14
-                        local delta = bottom - list.AbsolutePosition.Y - list.AbsoluteWindowSize.Y
-                        if delta > 0 then
-                            list.CanvasPosition = Vector2.new(0, list.CanvasPosition.Y + delta)
-                        end
-                        focus:CaptureFocus()
-                    end)
-                end
+                focusArtwork(first)
                 return
             end
             reviewArtwork(bindings)
@@ -1215,7 +1221,7 @@ local function makePanel(host, light, active)
         caption(
             box,
             "Artwork",
-            "For a ZIP, choose the original package. Paste Roblox image IDs or match decals in Explorer. Extract the PNGs if you need to upload new images yourself. FigRo never uploads from Studio.",
+            "For a ZIP, paste image IDs or match decals in Explorer. To check them, open Preview, load Roblox images and open the list. Test the final artwork in Play. FigRo never uploads from Studio.",
             14,
             colors.dim
         )
@@ -1261,6 +1267,79 @@ local function makePanel(host, light, active)
         button(foot, "Back", "Back to importer", reset, "primary")
     end
 
+    local function imageListPage()
+        local state = preview
+        local snapshot = state.snapshot
+        local heading = frame(body, "ImageCheck")
+        flow(heading, 5)
+        caption(heading, "Title", "Roblox images", 19, colors.text, true)
+        local summary = snapshot.loaded
+            .. " of "
+            .. snapshot.linked
+            .. (if snapshot.linked == 1 then " linked layer loaded" else " linked layers loaded")
+        if snapshot.missing > 0 then
+            summary ..= "  ·  " .. snapshot.missing .. " without a valid ID"
+        end
+        local complete = snapshot.unresolved == 0 and snapshot.missing == 0
+        caption(heading, "LoadCount", summary, 14, if complete then colors.mint else colors.amber, true)
+        caption(heading, "Scope", "Studio preview only. Test in Play with the intended account.", 13, colors.dim)
+        if snapshot.unresolved > 0 then
+            local hint = if snapshot.timedOut
+                then "Check the ID and Roblox permissions. Slow delivery can also leave an image unloaded."
+                else "Loading was still in progress. Check again and wait for the count to settle."
+            caption(heading, "LoadHelp", hint, 13, colors.dim)
+        end
+        local count = #snapshot.rows
+        local size = 4
+        local pages = math.ceil(count / size)
+        if pages > 1 then
+            pager(snapshot.page, pages, function(n)
+                snapshot.page = n
+                render()
+            end)
+        end
+        local first = (snapshot.page - 1) * size + 1
+        for i = first, math.min(count, first + size - 1) do
+            local entry = snapshot.rows[i]
+            local box = card(body, "ImageResult" .. i, true)
+            local result = if not entry.id
+                then "Needs ID"
+                elseif entry.ready then "Loaded"
+                elseif snapshot.timedOut then "Not loaded"
+                else "Unconfirmed"
+            caption(
+                box,
+                "LayerStatus",
+                result .. "  ·  Layer " .. entry.index,
+                13,
+                if entry.ready then colors.mint else colors.amber,
+                true
+            )
+            caption(box, "LayerPath", readablePath(entry.path), 14, colors.text, true)
+            if entry.id then
+                caption(box, "RobloxId", "ID " .. entry.id, 13, colors.dim)
+            end
+            if entry.field and not entry.ready then
+                button(box, "FixImage" .. i, "Edit ID", function()
+                    focusArtwork(entry.field)
+                end, "accent")
+            elseif not entry.ready then
+                caption(box, "DirectImage", "Check the source image in Figma.", 13, colors.dim)
+            end
+        end
+        local line = row(foot, "ImageActions")
+        local target = if state.from == "review" then "review" else "images"
+        button(line, "Back", if compact then "Back" else "Back to " .. target, function()
+            page, preview = state.from, nil
+            render(state.scroll)
+        end, "normal", half)
+        button(line, "RetryImages", "Check again", function()
+            state.snapshot = nil
+            page = "preview"
+            render()
+        end, "primary", half)
+    end
+
     local function designPage(head)
         local state = preview
         local function back()
@@ -1286,7 +1365,7 @@ local function makePanel(host, light, active)
             return label
         end
         local heading = if compact then "Incoming design" else "Incoming design  ·  " .. design.root.Name
-        line("Incoming", 6, heading, 15, colors.text, true)
+        local name = line("Incoming", 6, heading, 15, colors.text, true)
         local size = line("Dimensions", 26, "", 12, colors.dim)
         local status = line("Sources", 0, "", 12, colors.dim)
         status.Position = UDim2.new(0, inset, 1, -24)
@@ -1351,12 +1430,33 @@ local function makePanel(host, light, active)
         fit()
 
         local shared, localCount, waiting = {}, 0, {}
+        local timeout = false
+        if state.remote and design.linked > 0 then
+            local width = if compact then 48 else 92
+            name.Size = UDim2.new(1, -2 * inset - width - 6, 0, 20)
+            if compact then
+                name.Text = "Incoming"
+            end
+            local inspect = button(area, "ImageList", if compact then "List" else "Image list", function()
+                state.pan = viewport.CanvasPosition
+                state.snapshot = previewSnapshot(design, pending.art, timeout)
+                page = "imageList"
+                render()
+            end, "accent", UDim2.fromOffset(width, 30))
+            inspect.Position = UDim2.new(1, -inset - width, 0, if compact then 1 else 7)
+            if compact then
+                size.Position = UDim2.fromOffset(inset, 30)
+            else
+                size.Size = name.Size
+            end
+        end
         local function updateStatus(loaded, timedOut)
+            timeout = timedOut
             if state.remote then
                 local count = loaded .. " / " .. design.linked
                 if timedOut then
                     status.Text = count
-                        .. (if compact then "  ·  Check IDs" else " loaded  ·  Check IDs and Roblox access")
+                        .. (if compact then "  ·  Check IDs" else " loaded  ·  Check IDs in Image list")
                 else
                     status.Text = (if compact then "Roblox " else "Roblox images  ·  ") .. count .. " loaded"
                     if not compact and localCount > 0 then
@@ -1501,6 +1601,8 @@ local function makePanel(host, light, active)
             body = nil
             designPage(head)
             return
+        elseif page == "imageList" then
+            imageListPage()
         elseif page == "artwork" then
             artworkPage()
         elseif page == "review" then

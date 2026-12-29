@@ -26,6 +26,14 @@ local function preparePreview(data, art)
         end
     end
     for _, row in ipairs(rows) do
+        -- Keep the useful end of the path. Do not copy a potentially long
+        -- ancestry into every layer of a large layout.
+        local path, parent = row.object.Name, row.object.Parent
+        while parent and parent ~= screen and #path < 200 do
+            path = parent.Name .. " / " .. path
+            parent = parent.Parent
+        end
+        row.path = path
         local entry = art and art.keys[row.key]
         row.preview = entry and entry.preview
         row.asset = if entry
@@ -57,6 +65,43 @@ local function previewSize(design, bounds, original)
         then 1
         else math.min(1, math.max(1, bounds.X - 16) / w, math.max(1, bounds.Y - 16) / h)
     return zoom, Vector2.new(math.ceil(w * zoom), math.ceil(h * zoom))
+end
+
+-- Take a read-only snapshot before the temporary preview tree is destroyed.
+-- Check each layer independently, even when several use the same asset.
+local function previewSnapshot(design, art, timedOut)
+    local checking, missing, loaded, fields = {}, {}, {}, {}
+    if art then
+        for index, entry in ipairs(art.rows) do
+            fields[entry.key] = index
+        end
+    end
+    for index, row in ipairs(design.rows) do
+        local ready = row.asset ~= nil and row.object.IsLoaded == true
+        local entry = {
+            path = row.path,
+            index = index,
+            field = fields[row.key],
+            id = row.asset and row.asset:match("^rbxassetid://(%d+)$"),
+            ready = ready,
+        }
+        table.insert(if not row.asset then missing elseif ready then loaded else checking, entry)
+    end
+    local n = #checking
+    for _, entries in ipairs({ missing, loaded }) do
+        for _, entry in ipairs(entries) do
+            table.insert(checking, entry)
+        end
+    end
+    return {
+        rows = checking,
+        page = 1,
+        linked = design.linked,
+        loaded = #loaded,
+        unresolved = n,
+        missing = #missing,
+        timedOut = timedOut,
+    }
 end
 
 -- A Studio dock can display an image without sending an IsLoaded change

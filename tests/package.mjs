@@ -320,6 +320,7 @@ try {
       'replace-figma',
       ...(windows ? ['restore'] : []),
       'saved-review',
+      'image-check',
       'stop-upload',
       'upload-recovery',
     ]) {

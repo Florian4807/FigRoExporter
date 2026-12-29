@@ -14,7 +14,16 @@ The source is the Figma document ID and root layer ID. Each generated object has
 
 Choose **Preview** from image matching or review. The dock shows a separate, read-only copy of the incoming design at the original frame size. Use **100%** to scroll around it or **Fit** to see the whole frame. Local changes, skipped edits and protected properties appear in the review. **Back** keeps your choices and image IDs.
 
-ZIP previews use small thumbnails when available. A tinted area marks a missing thumbnail. **Load Roblox images** requests linked assets, including any IDs you entered. On a narrow dock, the button reads **Load images**. The counter tracks linked image layers that loaded in Studio. Check IDs and permissions if any stay missing. **Local only** returns to the thumbnail view. Confirm final artwork in Play mode.
+ZIP previews use small thumbnails when available. A tinted area marks a missing thumbnail. **Load Roblox images** requests linked assets, including any IDs you entered. On a narrow dock, the button reads **Load images**. The counter tracks linked image layers that loaded in Studio. **Local only** returns to the thumbnail view.
+
+Choose **Image list** (**List** in a narrow dock) for a snapshot of individual layers. If two layers use the same PNG, each has a result. The list puts unresolved requests first, followed by layers without a valid ID, then loaded layers. A ZIP thumbnail never counts as a loaded Roblox image.
+
+- **Unconfirmed** means the snapshot was taken while loading. Choose **Check again** and wait for the count to settle.
+- **Not loaded** means the preview timed out. Check the ID, permission to use the image and the connection. The preview cannot diagnose a moderation or permission decision.
+- **Needs ID** means the layer has no usable ID. **Edit ID** opens the matching field, even on another page. For IDs supplied directly by Figma, update the original layer there.
+- **Loaded** means this layer loaded in the Studio preview. Check the actual experience and account in Play and Roblox Player before release.
+
+Back returns to the original list or review. Editing a match can change the proposed import. Review the new total before applying.
 
 ## Matching images
 

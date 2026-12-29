@@ -94,7 +94,7 @@ Choose **Preview** during image matching or import review. Switch between **Fit*
 
 ![The Quest badges example in the Studio preview with three local thumbnails](docs/images/studio-preview.png)
 
-ZIP thumbnails are small copies of the exported artwork. **Load Roblox images** requests the linked assets in Studio and shows how many loaded. **Local only** restores the thumbnails. Test your final images in Play mode.
+ZIP thumbnails are small copies of the exported artwork. Choose **Load Roblox images → Image list** to see each layer path, asset ID and loading result in Studio. Unresolved images appear first. **Edit ID** jumps to the matching field for a ZIP. For images linked in Figma, correct the source and export again. **Check again** reopens the preview and requests the linked images. **Local only** restores the thumbnails. Test final access in the published experience with an authorized account.
 
 ### Match artwork in Studio
 

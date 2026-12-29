@@ -47,10 +47,10 @@ env.task = {
         end
     end,
 }
-local read, collect, fill, bind, plan, commit, label, normalize, prepare, fit, crop, track = luau.load(
+local read, collect, fill, bind, plan, commit, label, normalize, prepare, fit, crop, track, snapshot = luau.load(
     "local positionMode\n"
         .. source:sub(first, stop - 1)
-        .. "\nreturn readPackage,collectArtwork,fillArtwork,artworkBindings,planImport,commitChanges,confirmationLabel,imageId,preparePreview,previewSize,previewRect,trackPreviewImages",
+        .. "\nreturn readPackage,collectArtwork,fillArtwork,artworkBindings,planImport,commitChanges,confirmationLabel,imageId,preparePreview,previewSize,previewRect,trackPreviewImages,previewSnapshot",
     { environment = env, injectGlobals = true }
 )()
 local function get(name)
@@ -109,6 +109,18 @@ do
     local linked = prepare(data, preview)
     assert(linked.linked == 2 and linked.rows[6].asset == "rbxassetid://1234")
     assert(linked.rows[6].object.Image == "" and linked.rows[1].object.Image == "")
+    assert(linked.rows[1].path:find("Quest 1 / Badge", 1, true))
+    assert(linked.rows[1].path ~= linked.rows[6].path)
+    linked.rows[6].object = { IsLoaded = false }
+    linked.rows[1].object = { IsLoaded = true }
+    local partial = snapshot(linked, preview, false)
+    assert(partial.missing == 4 and partial.linked == 2 and partial.loaded == 1 and partial.unresolved == 1)
+    assert(partial.rows[1].index == 6 and partial.rows[6].index == 1)
+    assert(partial.rows[1].field == 1 and partial.rows[6].field == 1)
+    assert(not partial.timedOut and not partial.rows[1].ready and partial.rows[6].ready)
+    assert(not partial.rows[1].object and not partial.rows[1].preview and not partial.rows[1].key)
+    linked.rows[6].object.IsLoaded = true
+    assert(not partial.rows[1].ready and snapshot(linked, preview, false).loaded == 2)
     local direct = open("first")
     direct.root.children[1].children[1].assetId = "rbxassetid://987"
     local manual = prepare(direct, collect(direct))

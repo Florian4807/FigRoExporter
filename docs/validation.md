@@ -241,6 +241,10 @@ The Windows, lightweight and hosted instructions are built from the same offline
 
 On Windows, the package tests start each edition through its real Start FigRo.cmd, check a second launch on the occupied port, transfer a layout and hold an HTTP request open during shutdown. The response must complete with the same version before the process exits. Setup and Connect compare the packaged runtime's size before starting it. The Windows test covers a missing service, missing and truncated runtimes, error status propagation, a folder with spaces and punctuation and inherited Node options. The shell fixture runs on Linux in CI. Native macOS launch and platform trust prompts are still separate checks.
 
+### RC22 image results
+
+The compiled dock test opens a five-layer layout, simulates one delayed Roblox image, distinguishes missing IDs, jumps from the second results page to a field, retries, changes theme, resizes across all three dock states and returns to the existing review with a skipped edit. It verifies a 20-digit direct ID, plain text for a layer name containing markup and a separate result for two layers sharing a PNG. The preview timing tests cover delayed loads, timeout and cancellation. These checks simulate image readiness. The live private-place check above used the two earlier approved images.
+
 ## Before public release
 
 Use private development files, an isolated Studio test place and authorized test accounts. Record the exact build and any issues. Keep credentials, pairing codes and design contents out of public test reports.
