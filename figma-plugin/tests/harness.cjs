@@ -1,6 +1,5 @@
 const vm = require('node:vm');
 const fs = require('node:fs');
-const bundle = fs.readFileSync(require.resolve('../code.js'), 'utf8');
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 function layer(id, name, type = 'FRAME', children = []) {
   const meta = {};
@@ -63,6 +62,7 @@ function imageNode(id, name, n) {
   return node;
 }
 function harness(options = {}) {
+  const bundle = options.bundle ?? fs.readFileSync(require.resolve('../code.js'), 'utf8');
   const data = new Map(),
     messages = [],
     uploads = [],

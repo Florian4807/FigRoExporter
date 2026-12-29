@@ -13,7 +13,9 @@ Use Node 22.14 or newer and a clean checkout. On Windows PowerShell you can use 
 5. Verify the SHA-256 digest beside each ZIP. Every archive also has an internal checksum list. Only files explicitly listed by the release script are packed.
 6. In a separate checkout, build the hosted variant using a test HTTPS address and a numeric test plugin ID. Run `node tests/hosted.mjs` to exercise its bundled handler with a local stand-in. Never publish these test settings.
 
-The GitHub Actions workflow runs on a pull request to main, a version tag or a manual build. It stores downloadable artifacts, without deploying services or publishing to stores. Review third-party license terms and your own distribution terms before a commercial launch.
+GitHub Actions checks pull requests to main and figro-2, version tags and manual builds. Only tags beginning with `v` store download artifacts. The `figro-2.*` rollback tags run the checks without distributing downloads. Neither path deploys services or publishes to stores.
+
+Run `npm run check:secrets` after staging changes. It checks the complete Git index for private configuration paths and common credential patterns, including encoded Roblox key wrappers. Packaging checks the selected files again. These checks cannot identify every secret or determine whether a previously exposed key has been revoked. Follow the [migration checklist](deployment.md#migration-from-an-earlier-deployment) for earlier deployments.
 
 ## What automated checks cover
 
@@ -192,6 +194,16 @@ This pass used a local place and Studio simulation. It does not establish access
 ### RC12 follow-up
 
 The live owner switch exposed a missing personal username and an ambiguous repeat upload prompt. RC12 restores the name and describes reuse and moderation checks. Verification is scoped to the active credentials. A new login or replacement key must recheck a saved image before delivery. Automated coverage includes denial after a key change and rejection after disconnecting and reconnecting to the same owner. The live delivery results above are for RC11.
+
+## Asset access and clean package checks on 29 December 2026
+
+**Live, private place.** The two approved images from the earlier personal and group tests were saved as separate ImageLabels in a new private test place. The place contained no scripts. After closing it and reopening the published copy from Roblox, both expected image references were intact. In the owner's Studio Play session, both labels rendered, both reported `IsLoaded` and both returned `Success` from `ContentProvider:PreloadAsync`. Roblox's asset API reported both approved.
+
+A second account received 524 when joining the private place through Roblox Player. That run stopped before any image requests could be checked. A successful standalone Player session still needs an authorized account. The place remains private.
+
+**Simulated service responses.** The packaged Figma panel ran in an isolated Chromium profile after extracting its manifest, HTML and sandbox from the ZIP to a clean directory. The test used sample PNGs, simulated Figma APIs and a real loopback Connect handler with a simulated Roblox upstream. It covered a signed-out ZIP, denied creation, denied verification after creation, resuming the same ID, pending then rejected moderation, offline recovery and approval after replacing the image. A separate paired test restarted the sandbox with its saved history and verified that no incomplete layout reached the receiver.
+
+This exercise leaves three distinct live checks open. Import the current manifest into a fresh Figma desktop profile, exercise an authorized restricted Roblox credential, and verify an existing rejected asset if one is available. Use the simulated fixture for repeatable rejection coverage. Do not upload policy-violating content to provoke a moderation decision.
 
 ## Before public release
 

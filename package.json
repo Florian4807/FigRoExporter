@@ -1,6 +1,6 @@
 {
   "name": "figro",
-  "version": "2.1.0-rc.12",
+  "version": "2.1.0-rc.13",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,6 +10,7 @@
     "setup": "npm --prefix figma-plugin ci --ignore-scripts --no-audit --no-fund",
     "build": "npm --prefix figma-plugin run build",
     "connect": "node backend/server.mjs",
+    "check:secrets": "node scripts/check-secrets.mjs",
     "test": "npm run build && node --test backend/tests/*.test.mjs figma-plugin/tests/*.test.cjs tests/*.test.mjs",
     "test:studio": "node scripts/studio-tests.mjs",
     "test:panel": "node tests/panel.mjs",

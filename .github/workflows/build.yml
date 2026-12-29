@@ -2,9 +2,9 @@ name: Build FigRo
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, figro-2]
   push:
-    tags: ['v*']
+    tags: ['v*', 'figro-2.*']
 
 permissions:
   contents: read
@@ -21,6 +21,8 @@ jobs:
         with:
           node-version: '22.23.1'
           package-manager-cache: false
+      - name: Check tracked files for credential patterns
+        run: npm run check:secrets
       - name: Install locked dependencies
         run: npm run setup
       - name: Install Chromium for offline checks
@@ -34,6 +36,7 @@ jobs:
       - name: Check reproducible plugin outputs
         run: git diff --exit-code -- figma-plugin/code.js figma-plugin/manifest.json figma-plugin/ui.html roblox-plugin/FigRoImporter.lua samples/layouts
       - name: Store verified downloads
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: FigRo-downloads

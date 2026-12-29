@@ -136,7 +136,8 @@ The compatibility reader recognizes older trailing tags such as `_button`, `_ima
 | `npm run check` | Run Node, Luau and headless panel tests. |
 | `npm run release` | Test, build and verify the lightweight ZIP and checksums in dist. |
 | `npm run release:windows` | Also build a Windows x64 ZIP with a verified Node runtime. |
-| `npm run test:packages` | Launch and test both releases and check the offline guide. Stop Connect first so the test port is available. |
+| `npm run test:packages` | Test both packaged services, extracted Figma files in a simulated host, offline guides and Windows setup. Stop Connect first so the test port is available. |
+| `npm run check:secrets` | Check the Git index for private files and credential patterns after staging changes. |
 | `npm run release:hosted` | With the deployment variables set, create separate hosted plugin and server ZIPs. |
 
 Edit [figro.config.json](figro.config.json), [the Figma source](figma-plugin/src), [the Studio source](roblox-plugin/src), [the service](backend/src) and [sample definitions](samples/designs.mjs). The Figma controller is [code.ts](figma-plugin/code.ts). The build generates the manifest, code.js, ui.html, FigRoImporter.lua and sample JSON files for direct use. Avoid editing them directly.

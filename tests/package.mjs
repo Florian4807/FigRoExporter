@@ -7,6 +7,7 @@ import { once } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
 import { requirePlugin, sha256, title } from '../scripts/archive.mjs';
 import { config } from '../scripts/config.mjs';
+import { freshInstall } from './fresh.mjs';
 const { unzipSync } = requirePlugin('fflate');
 const { chromium } = requirePlugin('playwright-core');
 const name = title + (process.argv.includes('--windows') ? '-Windows' : '');
@@ -152,6 +153,7 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || undefined,
 });
 try {
+  await freshInstall(browser, entries, name);
   const page = await browser.newPage({ viewport: { width: 1250, height: 900 } });
   const network = [];
   await page.route(/^https?:/, (route) => {

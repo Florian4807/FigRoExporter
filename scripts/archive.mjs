@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve, dirname, sep } from 'node:path';
 import { config } from './config.mjs';
+import { checkFile } from './credentials.mjs';
 
 export const requirePlugin = createRequire(new URL('../figma-plugin/package.json', import.meta.url));
 const { zipSync, unzipSync } = requirePlugin('fflate');
@@ -30,6 +31,10 @@ export async function archive(name, files) {
     )
       throw Error('Unsafe release path ' + path);
     const data = bytes(content);
+    if (!path.endsWith('.exe')) checkFile(path, data);
+    if (path.endsWith('.zip')) {
+      for (const [inner, contents] of Object.entries(unzipSync(data))) checkFile(inner, contents);
+    }
     if (!/\.(png|jpg|exe|rbxl|rbxm)$/.test(path)) {
       const text = Buffer.from(data).toString('utf8');
       if (badText.test(text)) throw Error('Personal or legacy data in ' + path);
