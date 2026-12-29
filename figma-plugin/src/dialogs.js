@@ -412,13 +412,14 @@ function chooseExport() {
       state.counts.editable +
       ' editable layers · ' +
       state.counts.images +
-      ' images · ' +
+      (state.counts.images === 1 ? ' image · ' : ' images · ') +
       state.counts.skipped +
       ' skipped</p>' +
       (count
-        ? '<div class="hint">Up to <b>' +
+        ? '<div class="hint">Check the owner for <b>' +
           count +
-          '</b> images need uploading for copy, send or file. Review the owner before uploading, or choose ZIP to work offline.</div>'
+          (count === 1 ? '</b> image.' : '</b> images.') +
+          ' FigRo reuses matching uploads. Choose ZIP to work offline.</div>'
         : '') +
       choice(
         'send',
@@ -451,15 +452,15 @@ function proceed(action) {
         esc(state.root.output) +
         '</b><br>Up to ' +
         count +
-        ' new images · ' +
+        (count === 1 ? ' new image · ' : ' new images · ') +
         esc(ownerLabel()) +
         '</div>' +
-        '<p>FigRo checks ownership and moderation before using a new image. Export again to resume unfinished checks. New PNGs, asset names, owner ID and your ' +
+        '<p>FigRo reuses matching images for this owner and rechecks pending uploads. Only new artwork needs an upload. New PNGs, asset names, owner ID and your ' +
         (state.account.signedIn ? 'sign-in token' : 'API key') +
         ' pass through <b>' +
         service() +
         '</b> to Roblox.</p>' +
-        '<p>Check that <b>' +
+        '<p>FigRo checks ownership and moderation before delivery. Confirm that <b>' +
         esc(state.account.name) +
         '</b> should own the new assets. You can review the layout in Studio before applying it.</p>' +
         button(

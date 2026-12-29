@@ -62,8 +62,10 @@ test('denial can be retried, owner switching preserves identity, and disconnect 
   await h.message('change-owner', { kind: 'group', id: '77' });
   assert.equal(account().id, '77');
   assert.equal(account().kind, 'group');
+  assert.equal(account().name, 'Group 77');
   await h.message('change-owner', { kind: 'user', id: '42' });
   assert.equal(account().id, profile.userId);
+  assert.equal(account().name, profile.name);
   await h.message('logout');
   assert.equal(account(), null);
   await h.message('change-owner', { kind: 'group', id: '77' });

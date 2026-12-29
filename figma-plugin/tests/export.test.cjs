@@ -43,6 +43,27 @@ test('changed bytes, owner switch, renamed file, stable document and old cache',
   assert.equal(decodeURIComponent(uploads[3].headers['X-FigRo-Name']), 'Shop - Gem');
   assert.notEqual((await (await create()).send([])).schema.documentId, a.schema.documentId);
 });
+test('cached approval cannot cross a credential change or disconnect for the same owner', async () => {
+  const h = await create();
+  const image = [['Gem', 1]];
+  const first = await h.send(image);
+  assert.equal(first.type, 'export-complete');
+  const exportAgain = () =>
+    h.message('export', { action: 'copy', rootId: h.root.id, owner: 'user:11', approvedImages: 1 });
+  h.service.fail = true;
+  assert.equal((await exportAgain()).type, 'export-complete');
+  await h.message('use-key', { kind: 'user', id: '11', key: 'second-key' });
+  assert.equal((await exportAgain()).type, 'export-error');
+  assert.equal(h.calls.at(-1).route, 'assets/inspect');
+  assert.equal(h.calls.at(-1).headers['X-Api-Key'], 'second-key');
+  h.service.fail = false;
+  assert.equal((await exportAgain()).type, 'export-complete');
+  await h.message('logout');
+  await h.message('use-key', { kind: 'user', id: '11', key: 'second-key' });
+  h.service.moderation = 'rejected';
+  assert.match((await exportAgain()).message, /Roblox rejected/);
+  assert.equal(h.uploads.length, 1);
+});
 test('coalesces duplicates within and across batches, clears both cache versions', async () => {
   const { send, uploads, message, data } = await create();
   const list = [

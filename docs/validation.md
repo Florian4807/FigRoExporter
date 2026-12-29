@@ -179,7 +179,19 @@ For the private live pass, use [the local OAuth setup](deployment.md#browser-sig
 - The simulated checks cover expired links, expired approvals, a failed callback write, successful PKCE exchange, late errors after cancellation, switching owners and disconnecting. A browser callback alone cannot establish successful sign-in. Verify the connected owner in Figma before recording a pass.
 - Verified both archive checksums and internal manifests. Tested install, removal and reinstall in an isolated Windows profile. The package tests also covered rollback and recovery.
 
-Live acceptance, asset creation, owner verification and rendering of newly uploaded artwork remain open.
+### RC11 live image delivery on 28 December 2026
+
+- Started the Windows Connect service with the private app's client ID and PKCE. Granted personal and group asset access on Roblox. The plugin received the signed-in profile. Converted the original Level up sample's Level badge to one ImageLabel.
+- Personal creation returned pending moderation. FigRo withheld the layout. Retrying after approval exported the original asset ID. Another unchanged download reused it. Switching to the authorized group produced a distinct approved ID for the same PNG. Independently checked both IDs and their creator types and IDs against Roblox asset details. Both images were off sale.
+- Sent the group version from Figma through the paired importer. Studio Preview loaded the group image on request. StarterGui stayed empty through review. Applying created 61 objects, and Figma reported the completed import. The ImageLabel loaded in Edit and Play on HD 1080, iPhone 7 and iPad 6th Generation presets.
+- Switched back to the personal owner and sent again. Studio offered one Image property change and zero additions. The personal preview loaded. Applying preserved an ObjectValue reference to the same ImageLabel. The personal asset loaded in Edit and Play on HD 1080, iPhone 17 Pro and iPad 6th Generation presets.
+- With Connect stopped, the already verified badge still exported in the same session. Adding a previously uncached star stopped export before creation. The offline fallback ZIP contained the layout and both PNGs. Restored the star, disconnected the plugin, restored the desktop preset and original importer, and closed the local test place.
+
+This pass used a local place and Studio simulation. It does not establish access from a published experience. Restricted grants, rejected moderation, changed image bytes and rate limits remain simulated. No experience, plugin or service was published.
+
+### RC12 follow-up
+
+The live owner switch exposed a missing personal username and an ambiguous repeat upload prompt. RC12 restores the name and describes reuse and moderation checks. Verification is scoped to the active credentials. A new login or replacement key must recheck a saved image before delivery. Automated coverage includes denial after a key change and rejection after disconnecting and reconnecting to the same owner. The live delivery results above are for RC11.
 
 ## Before public release
 

@@ -1,15 +1,12 @@
 import { hash as sha256 } from '@stablelib/sha256';
 import { config, deadline, emit, requirePair, sendLayout } from './connect';
-import { uploader } from './account';
+import { clearVerifiedImages, uploader } from './account';
 import { sourceDocumentId } from './identity';
 import { fileStem, tree } from './layers';
 import { serialize, type Render, type Settings } from './serialize';
 import { offerRevision } from './sample-revision';
 
 const CACHE_KEY = 'figro.uploads.v2';
-// Keep completed entries readable by RC9. Recheck their metadata on the
-// first use of each session, including before trusting an older cache.
-const verified = new Map<string, string>();
 const CACHE_LIMIT = 2000;
 const PNG_BUDGET = 128 * 1024 * 1024;
 type Destination = 'copy' | 'file' | 'zip' | 'send';
@@ -17,7 +14,7 @@ type Batch = { bytes: Uint8Array; file: string; images: Render[] };
 type Options = Settings & { action: Destination; owner?: string; approvedImages?: number; rootId: string };
 
 export async function clearCache() {
-  verified.clear();
+  clearVerifiedImages();
   await Promise.all([CACHE_KEY, 'uploadCache'].map((k) => figma.clientStorage.deleteAsync(k)));
   emit('cache-cleared');
 }
@@ -146,7 +143,8 @@ async function uploadAll(batches: Map<string, Batch>, account: ReturnType<typeof
       entries.slice(i, i + 3).map(async ([digest, batch]) => {
         const key = account.owner + ':' + digest;
         const saved = cache[key];
-        const cached = !!saved && verified.get(key) === saved;
+        // An approved ID survives logout on disk, but the next credential must verify it again.
+        const cached = !!saved && account.verified.get(key) === saved;
         const report = (state: string, detail = '') =>
           batch.images.forEach((img) => imageStatus(img, state, detail));
         try {
@@ -154,7 +152,7 @@ async function uploadAll(batches: Map<string, Batch>, account: ReturnType<typeof
           const asset = cached
             ? saved
             : await account.upload(label, batch.bytes, saved, (value) => save(key, value), report);
-          verified.set(key, asset);
+          account.verified.set(key, asset);
           if (!saved) uploaded++;
           for (const [j, img] of batch.images.entries()) {
             img.base.assetId = asset;

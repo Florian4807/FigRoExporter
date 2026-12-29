@@ -3,7 +3,13 @@ import { config, deadline, emit, pause, request, ServiceError } from './connect'
 const isId = (value: unknown): value is string => typeof value === 'string' && /^[1-9]\d{0,19}$/.test(value);
 type Kind = 'user' | 'group';
 type Profile = { kind: Kind; id: string; name: string; key: string };
-type Session = Profile & { token?: string; expiresAt?: number; userId?: string };
+type Session = Profile & {
+  token?: string;
+  expiresAt?: number;
+  userId?: string;
+  userName?: string;
+  verified: Map<string, string>;
+};
 const savedKey = 'figro.profiles.v2';
 const legacyKeys = ['activeProfile', 'robloxApiKey', 'robloxUserId', 'robloxUsername', 'robloxProfiles'];
 const identifier = (profile: Profile) => profile.kind + ':' + profile.id;
@@ -74,6 +80,14 @@ export async function checkService() {
   status();
   emit('health', { oauth });
 }
+function activateProfile(profile: Profile) {
+  const verified =
+    current && current.key === profile.key && identifier(current) === identifier(profile)
+      ? current.verified
+      : new Map<string, string>();
+  current = { ...profile, verified };
+  status();
+}
 export async function useKey(kind: Kind, id: string, name: string, key: string, remember: boolean) {
   const profile = { ...destination(kind, id, name), key: key.trim() };
   if (!validProfile(profile)) throw new Error('Paste a valid Open Cloud API key without spaces.');
@@ -89,15 +103,13 @@ export async function useKey(kind: Kind, id: string, name: string, key: string, 
     }
     profiles = next;
   }
-  current = profile;
-  status();
+  activateProfile(profile);
 }
 export function useProfile(key: string) {
   const profile = profiles.get(key);
   if (!profile) throw new Error('This saved account is no longer available.');
   login++;
-  current = profile;
-  status();
+  activateProfile(profile);
 }
 export function cancelLogin() {
   login++;
@@ -129,9 +141,12 @@ async function authorize(attempt: number) {
     if (!isId(result.userId) || !result.accessToken || !(result.expiresAt > Date.now())) {
       throw new Error('Sign-in expired. Try connecting again.');
     }
+    const personal = destination('user', result.userId, result.name || '');
     current = {
-      ...destination('user', result.userId, result.name || ''),
+      ...personal,
       userId: result.userId,
+      userName: personal.name,
+      verified: new Map(),
       key: '',
       token: result.accessToken,
       expiresAt: result.expiresAt,
@@ -145,8 +160,11 @@ async function authorize(attempt: number) {
 export function changeOwner(kind: Kind, id: string) {
   if (!current?.token) throw new Error('Sign in with Roblox or choose a new key and owner.');
   if (kind === 'user') id = current.userId!;
-  current = { ...current, ...destination(kind, id, '') };
+  current = { ...current, ...destination(kind, id, kind === 'user' ? current.userName || '' : '') };
   status();
+}
+export function clearVerifiedImages() {
+  current?.verified.clear();
 }
 export async function disconnect(forget: boolean) {
   login++;
@@ -269,5 +287,5 @@ export function uploader() {
       throw err;
     }
   }
-  return { owner, upload, preflight };
+  return { owner, upload, preflight, verified: account.verified };
 }

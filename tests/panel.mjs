@@ -274,6 +274,8 @@ try {
   await click('#use-key');
   await visible('#upload');
   assert.match(await page.locator('#modal').textContent(), /Group 987/);
+  assert.match(await page.locator('#modal').textContent(), /Up to 1 new image · Group 987/);
+  assert.match(await page.locator('#modal').textContent(), /rechecks pending uploads/);
   assert.equal(h.uploads.length, 0);
   h.service.moderation = 'pending';
   await click('#upload');
